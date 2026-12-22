@@ -10,17 +10,19 @@ export interface FicheEnnemi {
   delaiMorsure: number;
   /** Gouttes de cire lâchées. */
   cire: number;
+  /** Chance de lâcher une fiole d'huile (0 à 1). */
+  fiole: number;
   /** Résistance au recul (1 = normal, 0 = immobile). */
   recul: number;
 }
 
 export const ENNEMIS: Record<TypeEnnemi, FicheEnnemi> = {
-  rampant: { vie: 10, vitesse: 52, rayon: 11, morsure: 7, delaiMorsure: 0.9, cire: 1, recul: 1 },
-  moucheur: { vie: 26, vitesse: 76, rayon: 12, morsure: 7, delaiMorsure: 1, cire: 3, recul: 0.5 },
-  mime: { vie: 120, vitesse: 86, rayon: 15, morsure: 15, delaiMorsure: 1.1, cire: 10, recul: 0.15 },
+  rampant: { vie: 10, vitesse: 52, rayon: 11, morsure: 5, delaiMorsure: 0.9, cire: 1, fiole: 0.006, recul: 1 },
+  moucheur: { vie: 26, vitesse: 76, rayon: 12, morsure: 7, delaiMorsure: 1, cire: 3, fiole: 0.12, recul: 0.5 },
+  mime: { vie: 120, vitesse: 86, rayon: 15, morsure: 12, delaiMorsure: 1.1, cire: 10, fiole: 1, recul: 0.15 },
 };
 
-/** Le Moucheur : il approche, inspire, puis fonce. Son souffle blesse ET mouche une part de la flamme. */
+/** Le Moucheur : il approche, inspire, puis fonce. Il ne charge jamais qui se tient près d'un réverbère. */
 export const MOUCHEUR = {
   distanceCharge: 178,
   inspiration: 0.8,
@@ -29,7 +31,6 @@ export const MOUCHEUR = {
   vitesseCharge: 440,
   dureeCharge: 0.46,
   souffle: 14,
-  flammeMouchee: 25,
   essoufflement: 1.5,
   /** Jamais plus de charges à la fois : un danger qu'on lit, pas un harcèlement. */
   simultanes: 2,
@@ -46,6 +47,6 @@ export const MIME = {
 } as const;
 
 /** Endurcissement des ombres : vie × (1 + parMinute × minutes + parReverbere × allumés). */
-export const ENDURCISSEMENT = { parMinute: 0.35, parReverbere: 0.18 } as const;
+export const ENDURCISSEMENT = { parMinute: 0.3, parReverbere: 0.15 } as const;
 
 export const PLAFOND_ENNEMIS = 300;

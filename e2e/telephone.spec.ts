@@ -3,11 +3,11 @@ import type { Partie } from '../src/moteur/partie';
 
 type Prise = Window & { lampiste: { partie: Partie; etat: string } };
 
-interface Etat { etat: string; phase: string; x: number; y: number; vie: number; flamme: number; embrasements: number; allumes: number; niveau: number }
+interface Etat { etat: string; phase: string; x: number; y: number; vie: number; immobile: boolean; ondes: number; allumes: number; niveau: number }
 
 const lire = (page: Page): Promise<Etat> => page.evaluate(() => {
   const { partie: p, etat } = (window as unknown as Prise).lampiste;
-  return { etat, phase: p.phase, x: p.joueur.x, y: p.joueur.y, vie: p.vie, flamme: p.flamme, embrasements: p.bilan.embrasements, allumes: p.nbAllumes, niveau: p.niveau };
+  return { etat, phase: p.phase, x: p.joueur.x, y: p.joueur.y, vie: p.vie, immobile: p.joueur.immobile, ondes: p.ondes.length, allumes: p.nbAllumes, niveau: p.niveau };
 });
 
 /** Un vrai doigt, par le protocole du navigateur. */
@@ -34,43 +34,39 @@ async function commencer(page: Page): Promise<void> {
   expect(erreurs).toEqual([]);
 }
 
-test('glisser fait marcher, lâcher embrase quand la flamme est pleine', async ({ page }) => {
+test('glisser fait marcher, lâcher arrête, et rien de plus', async ({ page }) => {
   await commencer(page);
   const avant = await lire(page);
   const d = await doigt(page);
   await d.glisser(0, -60);
   await expect.poll(async () => (await lire(page)).y).toBeLessThan(avant.y - 90);
   await d.lacher();
-  await page.waitForTimeout(150);
-  expect((await lire(page)).embrasements).toBe(0); // pas pleine : on s'arrête, sans rien dépenser
-
-  await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.flamme = 100; });
-  await expect(page.locator('.flamme')).toContainText('Lâche');
-  await d.glisser(40, 0);
-  expect((await lire(page)).flamme).toBe(100);
-  await d.lacher();
-  await expect.poll(async () => (await lire(page)).embrasements).toBe(1);
-  expect((await lire(page)).flamme).toBeLessThan(50);
+  await expect.poll(async () => (await lire(page)).immobile).toBe(true);
+  await page.waitForTimeout(250);
+  const arret = await lire(page);
+  await page.waitForTimeout(400);
+  const apres = await lire(page);
+  expect(Math.abs(apres.y - arret.y)).toBeLessThan(2);
+  expect(apres.ondes).toBe(0);
+  expect(apres.vie).toBe(100);
 });
 
-test('la pause et les choix n’embrasent pas à la place du joueur', async ({ page }) => {
+test('la barre de cire annonce le niveau, et se vide quand on choisit', async ({ page }) => {
   await commencer(page);
-  const d = await doigt(page);
-  await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.flamme = 100; });
-  await d.glisser(0, -40);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('heading', { name: 'La Nuit attend' })).toBeVisible();
-  await d.lacher();
-  await page.getByRole('button', { name: 'Reprendre' }).tap();
-  await page.waitForTimeout(250);
-  const e = await lire(page);
-  expect(e.etat).toBe('jeu');
-  expect(e.embrasements).toBe(0);
+  await expect(page.locator('.cire')).toContainText('Niveau 1');
+  await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.cireRecue = 4; });
+  await expect(page.locator('.cire')).toHaveAttribute('aria-valuenow', '80');
+  await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.cireRecue = 5; });
+  await expect(page.getByRole('heading', { name: 'Niveau 2' })).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.locator('.carte').first().tap();
+  await expect(page.locator('.cire')).toContainText('Niveau 2');
+  await expect(page.locator('.cire')).toHaveAttribute('aria-valuenow', '0');
 });
 
 test('la nuit se voit : plus d’écran noir, même blessé', async ({ page }) => {
   await commencer(page);
-  await page.evaluate(() => { const { partie } = (window as unknown as Prise).lampiste; partie.vie = 12; partie.flamme = 0; });
+  await page.evaluate(() => { const { partie } = (window as unknown as Prise).lampiste; partie.vie = 12; });
   await page.waitForTimeout(300);
   // clarté moyenne d'une bande de rue loin du halo, en bas de l'écran
   const clarte = await page.evaluate(() => new Promise<number>((fin) => requestAnimationFrame(() => {
@@ -120,7 +116,7 @@ test('perdre la vie termine la nuit, et l’on peut repartir', async ({ page }) 
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.toucher(999, 0, 0); });
   await expect(page.getByRole('heading', { name: 'La mèche fume encore' })).toBeVisible();
   const record = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
-  expect(record).toMatchObject({ version: 2, nuits: 1 });
+  expect(record).toMatchObject({ version: 3, nuits: 1 });
   await page.getByRole('button', { name: 'Rallumer la mèche' }).tap();
   await expect.poll(async () => (await lire(page)).phase).toBe('jeu');
 });

@@ -63,6 +63,11 @@ export const QUARTIER = {
     { x: 980, y: 450, nom: 'Parvis de Sainte-Veille', murmure: 'La cloche n’a pas sonné. Elle a respiré.' },
   ] as FicheReverbere[],
 
+  /** Une fiole d'huile attend près de chaque réverbère : de quoi se dégager une fois. */
+  fioles: [
+    { x: 488, y: 1742 }, { x: 1632, y: 1300 }, { x: 1040, y: 492 },
+  ],
+
   /** Les fausses lueurs. */
   mimes: [
     { x: 1130, y: 1550 }, { x: 470, y: 1090 }, { x: 1470, y: 860 }, { x: 1560, y: 1980 },
@@ -70,16 +75,16 @@ export const QUARTIER = {
 };
 
 export const REVERBERE = {
-  /** Rayon où il faut tenir pour le rallumer. */
-  rayonTenue: 92,
-  /** Durée selon le nombre déjà allumés (s). Un embrasement sur place l'écourte. */
-  duree: [18, 25, 32],
-  /** Vitesse à laquelle l'effort se perd si l'on s'éloigne (part par seconde). */
-  oubli: 0.035,
-  /** La lumière naissante aide déjà : ralenti et brûlure, proportionnels au progrès. */
-  naissance: { rayon: 130, ralenti: 0.3, brulure: 6 },
+  /** Rayon du cercle où il faut se tenir. Dedans, on peut rester immobile. */
+  rayonTenue: 96,
+  /** Durée selon le nombre déjà allumés (s). L'effort n'est jamais perdu : on peut sortir et revenir. */
+  duree: [15, 21, 27],
+  /** Tant qu'on est dans le cercle, la lumière naissante protège : les ombres y ralentissent et y brûlent. */
+  naissance: { ralenti: 0.35, brulure: 3 },
+  /** À chaque quart du chemin, la lampe repousse tout ce qui s'est approché. */
+  sursauts: { nombre: 4, rayon: 190, degats: 22, recul: 360 },
   /** Le souffle au moment où il se rallume, et la vie qu'il rend. */
-  souffle: { rayon: 280, degats: 90, recul: 230, vie: 25 },
+  souffle: { rayon: 280, degats: 90, recul: 230, vie: 30 },
 
   /** Une fois allumé : un refuge, tant que sa réserve dure. On y souffle, on ne s'y installe pas. */
   refuge: {

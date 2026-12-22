@@ -198,20 +198,22 @@ export class Son {
         this.note(207, 'sawtooth', 0.07, 0.9, 0, 0.6, 1.5);
         this.note(219, 'sawtooth', 0.07, 0.9, 0, 0.6, 1.42);
         break;
-      case 'pleine':
-        this.note(587.33, 'sine', 0.09, 0.9, 0, 0.5);
-        this.note(880, 'sine', 0.06, 1.1, 0.09, 0.5);
+      case 'fioleTombee':
+        this.note(1174.66, 'sine', 0.06, 0.5, 0, 0.5);
+        this.note(1567.98, 'sine', 0.04, 0.6, 0.06, 0.5);
+        break;
+      case 'flambee':
+        this.souffle('lowpass', 300, 2600, 0.24, 0.5);
+        this.note(66, 'sine', 0.22, 0.5, 0, 0, 0.6);
+        break;
+      case 'sursaut':
+        this.note(293.66, 'triangle', 0.1, 1.6, 0, 0.6);
+        this.souffle('lowpass', 300, 3400, 0.18, 0.6);
         break;
       case 'embrasement':
         this.souffle('lowpass', 240, 4200, 0.5, 0.8);
         this.note(58, 'sine', 0.45, 0.8, 0, 0, 0.6);
         this.cloche(146.83, 0.05);
-        break;
-      case 'avertissement':
-        this.note(98, 'sawtooth', 0.06, 0.8, 0, 0.3, 1.7);
-        break;
-      case 'mains':
-        this.souffle('lowpass', 900, 70, 0.3, 0.3);
         break;
       case 'debutTenue':
         this.note(146.83, 'triangle', 0.12, 2.2, 0, 0.6);
@@ -235,18 +237,18 @@ export class Son {
     }
   }
 
-  /** `vie` : plus elle est basse, plus le monde s'étouffe et le cœur s'entend. `flamme` : le feu qui gronde. */
-  suivre(vie: number, flamme: number, enJeu: boolean): void {
+  /** `vie` : plus elle est basse, plus le monde s'étouffe et le cœur s'entend. */
+  suivre(vie: number, enJeu: boolean): void {
     if (!this.ctx || !this.actif || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
     const alerte = Math.max(0, 1 - vie / JOUEUR.seuilAlerte);
     this.filtre.frequency.setTargetAtTime(enJeu ? 9500 - 7600 * alerte : 5000, t, 0.15);
-    this.feu.gain.setTargetAtTime(0.02 + 0.07 * flamme + (flamme >= 1 ? 0.1 : 0), t, 0.12);
+    this.feu.gain.setTargetAtTime(0.055, t, 0.12);
     this.vent.gain.setTargetAtTime(0.055, t, 0.4);
 
     if (t > this.prochainCrepitement) {
-      this.prochainCrepitement = t + 0.05 + Math.random() * (0.5 - 0.3 * flamme);
-      this.souffle('highpass', 1500 + Math.random() * 2600, 1300, 0.018 + Math.random() * 0.035 * (0.5 + flamme), 0.03);
+      this.prochainCrepitement = t + 0.05 + Math.random() * 0.4;
+      this.souffle('highpass', 1500 + Math.random() * 2600, 1300, 0.018 + Math.random() * 0.035, 0.03);
     }
     if (t > this.prochaineNote) {
       this.prochaineNote = t + 3.2 + Math.random() * 5;

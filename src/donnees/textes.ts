@@ -6,10 +6,9 @@ export const TEXTES = {
   pause: 'La Nuit attend',
   reprendre: 'Reprendre',
   abandonner: 'Souffler la mèche',
-  niveau: 'La cire a pris',
-  niveauSous: 'Frapper, embraser ou tenir ?',
+  niveau: 'Niveau',
+  niveauSous: 'La cire a pris. Choisis ce qu’elle devient.',
   familles: { puissance: 'Puissance', lumiere: 'Lumière', vie: 'Vie' },
-  lache: 'Lâche !',
   defaite: {
     titre: 'La mèche fume encore',
     phrases: [
@@ -26,23 +25,22 @@ export const TEXTES = {
     bouton: 'Repartir dans la Nuit',
   },
   retour: 'Revenir au seuil',
-  bilan: { temps: 'Durée', ombres: 'Ombres dissipées', embrasements: 'Embrasements', lampes: 'Réverbères' },
+  bilan: { temps: 'Durée', ombres: 'Ombres dissipées', niveau: 'Niveau atteint', lampes: 'Réverbères' },
 } as const;
 
-export type IdIndice = 'marcher' | 'lueur' | 'cire' | 'pleine' | 'garder' | 'coup' | 'reverbere' | 'avance' | 'refuge' | 'moucheur' | 'mime' | 'mains';
+export type IdIndice = 'marcher' | 'lueur' | 'cire' | 'fiole' | 'coup' | 'reverbere' | 'revenir' | 'refuge' | 'moucheur' | 'mime' | 'afflux';
 
 /** Indices courts, montrés une seule fois chacun, au moment où ils servent. */
 export const INDICES: Record<IdIndice, string> = {
-  marcher: 'Glisse le pouce pour marcher. Ta lanterne tire toute seule.',
+  marcher: 'Glisse le pouce pour marcher. Tu tires tout seul sur ce qui entre dans ton cercle.',
   lueur: 'Les lueurs bleues au bord de l’écran mènent aux réverbères éteints.',
-  cire: 'La cire des ombres remplit ta flamme.',
-  pleine: 'Ta flamme est pleine : lâche le pouce pour tout embraser.',
-  garder: 'Garde-la pleine, et ta lanterne tire plus vite. À toi de choisir.',
-  coup: 'Le cœur, c’est ta vie. Les réverbères t’en rendent un peu.',
-  reverbere: 'Reste dans le cercle pour le rallumer.',
-  avance: 'Embraser près d’un réverbère le rallume bien plus vite.',
+  cire: 'Ramasse la cire : barre pleine, une amélioration à choisir.',
+  fiole: 'Une fiole d’huile. Marche dessus : tout s’embrase autour.',
+  coup: 'Le cœur, c’est ta vie. Chaque réverbère rallumé t’en rend.',
+  reverbere: 'Reste dans le cercle, même sans bouger : sa lumière te protège.',
+  revenir: 'Tu peux sortir du cercle et revenir : rien n’est perdu.',
   refuge: 'Un refuge. Il te soigne un moment, puis il faiblit.',
-  moucheur: 'Un Moucheur inspire. Écarte-toi de son souffle.',
+  moucheur: 'Un Moucheur inspire. Sors de la bande claire.',
+  afflux: 'Les ombres affluent vers qui s’attarde loin des lampes.',
   mime: 'Un Mime. Les vraies lueurs ne clignent pas des yeux.',
-  mains: 'Ne reste pas immobile : la Nuit pousse sous tes pieds.',
 };

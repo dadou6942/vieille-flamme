@@ -1,6 +1,5 @@
 import './interface/style.css';
 import { AMELIORATIONS, type IdAmelioration } from './donnees/ameliorations';
-import { FLAMME } from './donnees/lampiste';
 import { REVERBERE } from './donnees/quartier';
 import { Commandes } from './entree';
 import { Interface } from './interface/interface';
@@ -93,7 +92,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
 function suspendre(): void {
   if (etat !== 'jeu') return;
   etat = 'pause';
-  commandes.oublier();
+  commandes.lacher();
   ui.montrerPause();
 }
 
@@ -109,7 +108,7 @@ function revenirAuSeuil(): void {
 function conclure(victoire: boolean): void {
   etat = 'fin';
   finDans = victoire ? 3.4 : 1.9;
-  commandes.oublier();
+  commandes.lacher();
   save.nuits++;
   save.record = Math.max(save.record, partie.nbAllumes);
   if (victoire) {
@@ -127,15 +126,8 @@ function recevoir(e: Evenement): void {
       gel = e.souffle ? 0.09 : 0.045;
       ui.indiquer('coup');
       break;
-    case 'pleine':
-      ui.indiquer('pleine', true);
-      break;
     case 'embrasement':
       gel = 0.05;
-      ui.indiquer('garder');
-      break;
-    case 'avertissement':
-      ui.indiquer('mains', true);
       break;
     case 'cire':
       ui.indiquer('cire');
@@ -147,7 +139,6 @@ function recevoir(e: Evenement): void {
       ui.indiquer('mime', true);
       break;
     case 'debutTenue':
-      if (save.indicesVus.includes('reverbere')) ui.indiquer('avance');
       ui.indiquer('reverbere', true);
       break;
     case 'allume': {
@@ -158,7 +149,7 @@ function recevoir(e: Evenement): void {
     }
     case 'niveau':
       etat = 'choix';
-      commandes.oublier();
+      commandes.lacher();
       ui.montrerChoix(partie);
       break;
     case 'defaite':
@@ -169,6 +160,14 @@ function recevoir(e: Evenement): void {
       break;
     default:
   }
+}
+
+/** Les indices qui tiennent à une situation, pas à un événement. */
+function observer(): void {
+  const { joueur: j } = partie;
+  if (partie.fioles.some((f) => Math.hypot(f.x - j.x, f.y - j.y) < 170)) ui.indiquer('fiole');
+  if (partie.reverberes.some((r) => !r.allume && !r.enCours && r.progres > 0.05)) ui.indiquer('revenir');
+  if (partie.stagnation > 0.1) ui.indiquer('afflux', true);
 }
 
 // ───────── performances : on baisse la définition plutôt que la fluidité ─────────
@@ -203,6 +202,7 @@ function image(maintenant: number): void {
       }
       if (n === 6) accumulateur = 0;
       for (const e of partie.relever()) recevoir(e);
+      observer();
     }
     ui.suivre(partie);
     ui.animer(dt);
@@ -213,7 +213,7 @@ function image(maintenant: number): void {
 
   const fige = etat === 'pause' || etat === 'choix';
   rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null);
-  son.suivre(partie.vie / partie.stats.vieMax, partie.flamme / FLAMME.max, etat === 'jeu');
+  son.suivre(partie.vie / partie.stats.vieMax, etat === 'jeu');
   requestAnimationFrame(image);
 }
 

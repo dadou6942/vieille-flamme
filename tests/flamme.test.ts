@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { LANTERNE } from '../src/donnees/armes';
+import { FLAMBEE, LANTERNE } from '../src/donnees/armes';
 import { ENNEMIS, MOUCHEUR } from '../src/donnees/ennemis';
-import { EMBRASEMENT, FLAMME, JOUEUR, MAINS } from '../src/donnees/lampiste';
+import { FIOLE, JOUEUR } from '../src/donnees/lampiste';
 import { APPARITION } from '../src/donnees/vagues';
 import { PAS, Partie } from '../src/moteur/partie';
 import { calculerStatistiques, niveauxVides } from '../src/moteur/statistiques';
 import type { Entree } from '../src/moteur/types';
 
-const ARRET: Entree = { x: 0, y: 0, lache: false };
-const NORD: Entree = { x: 0, y: -1, lache: false };
-const LACHE: Entree = { x: 0, y: 0, lache: true };
+const ARRET: Entree = { x: 0, y: 0 };
+const NORD: Entree = { x: 0, y: -1 };
 
 /** Une nuit vide : ni Mimes, ni apparitions. */
 function nuitVide(): Partie {
   const p = new Partie(1);
   p.ennemis = [];
+  p.fioles = [];
   Object.assign(p, { peupler: () => undefined });
   return p;
 }
@@ -24,15 +24,13 @@ function laisser(p: Partie, secondes: number, entree: Entree = ARRET): void {
 }
 
 const sansArme = { tirer: () => undefined };
-const sansMains = { pousserMains: () => undefined };
 
 describe('la vie', () => {
-  it('un coup coûte de la vie, et ni flamme ni portée', () => {
+  it('un coup coûte de la vie, jamais de portée', () => {
     const p = nuitVide();
     const { halo } = p.stats;
     expect(p.toucher(20, 0, 0)).toBe(true);
     expect(p.vie).toBe(JOUEUR.vie - 20);
-    expect(p.flamme).toBe(FLAMME.depart);
     laisser(p, 0.5, NORD);
     expect(p.stats.halo).toBe(halo);
   });
@@ -55,90 +53,46 @@ describe('la vie', () => {
   });
 });
 
-describe('la flamme et l’embrasement', () => {
-  it('lâcher ne fait rien tant que la flamme n’est pas pleine', () => {
+describe('s’arrêter', () => {
+  it('ne déclenche rien et ne coûte rien', () => {
     const p = nuitVide();
-    p.flamme = FLAMME.max - 1;
-    p.avancer(PAS, LACHE);
+    laisser(p, 1, NORD);
+    p.relever();
+    const { vie } = p;
+    laisser(p, 5);
+    expect(p.vie).toBe(vie);
     expect(p.ondes).toHaveLength(0);
-    expect(p.flamme).toBe(FLAMME.max - 1);
+    expect(p.relever()).toHaveLength(0);
   });
+});
 
-  it('pleine, elle attend le geste : s’arrêter ne la dépense pas', () => {
-    const p = nuitVide();
-    p.flamme = FLAMME.max;
-    laisser(p, 1);
-    expect(p.pleine).toBe(true);
-    p.avancer(PAS, LACHE);
-    expect(p.flamme).toBe(0);
-    expect(p.bilan.embrasements).toBe(1);
-    expect(p.relever().filter((e) => e.type === 'embrasement')).toHaveLength(1);
-  });
-
-  it('brûle ce qui est proche, épargne ce qui est loin', () => {
+describe('les fioles d’huile', () => {
+  it('attendent au sol, puis embrasent quand on marche dessus', () => {
     const p = nuitVide();
     Object.assign(p, sansArme);
-    p.flamme = FLAMME.max;
-    for (let i = 0; i < 6; i++) p.faireNaitre('rampant', p.joueur.x + 90 * Math.cos(i), p.joueur.y + 90 * Math.sin(i));
-    const loin = p.faireNaitre('rampant', p.joueur.x, p.joueur.y - EMBRASEMENT.rayon - 90);
-    p.avancer(PAS, LACHE);
-    laisser(p, 0.5);
+    p.fioles = [{ x: p.joueur.x, y: p.joueur.y - 100, age: 0 }];
+    for (let i = 0; i < 6; i++) p.faireNaitre('rampant', p.joueur.x + 90 * Math.cos(i), p.joueur.y - 100 + 90 * Math.sin(i));
+    const loin = p.faireNaitre('mime', p.joueur.x, p.joueur.y - 100 - FIOLE.rayon - 60);
+    laisser(p, 0.3);
+    expect(p.fioles).toHaveLength(1);
+    expect(p.bilan.ombres).toBe(0);
+    laisser(p, 1, NORD);
+    expect(p.fioles).toHaveLength(0);
+    expect(p.relever().filter((e) => e.type === 'embrasement')).toHaveLength(1);
     expect(p.bilan.ombres).toBe(6);
     expect(loin.vie).toBe(loin.vieMax);
   });
 
-  it('gardée pleine, elle accélère la lanterne', () => {
-    const tirs = (flamme: number): number => {
-      const p = nuitVide();
-      Object.assign(p, sansMains, { nourrir: () => undefined });
-      p.flamme = flamme;
-      const cible = p.faireNaitre('mime', p.joueur.x + 90, p.joueur.y);
-      Object.assign(cible, { etat: 'emerge', t: -99, vie: 1e9 });
-      laisser(p, 8);
-      return p.relever().filter((e) => e.type === 'salve').length;
-    };
-    expect(tirs(FLAMME.max)).toBeGreaterThan(tirs(20));
+  it('un Mime vaincu en laisse toujours une', () => {
+    const p = nuitVide();
+    p.blesser(p.faireNaitre('mime', p.joueur.x + 200, p.joueur.y), 1e6, true);
+    expect(p.fioles).toHaveLength(1);
   });
 
-  it('annonce une seule fois qu’elle est pleine', () => {
+  it('ne s’accumulent pas sans fin', () => {
     const p = nuitVide();
-    p.flamme = FLAMME.max - 1;
-    for (let i = 0; i < 3; i++) p.blesser(p.faireNaitre('rampant', p.joueur.x + 20, p.joueur.y), 999, true);
-    laisser(p, 1);
-    expect(p.relever().filter((e) => e.type === 'pleine')).toHaveLength(1);
-    expect(p.flamme).toBe(FLAMME.max);
-  });
-});
-
-describe('les Mains de suie', () => {
-  it('préviennent, puis frappent qui reste immobile', () => {
-    const p = nuitVide();
-    laisser(p, MAINS.sursis + MAINS.patience + 0.1);
-    expect(p.relever().some((e) => e.type === 'avertissement')).toBe(true);
-    expect(p.vie).toBe(JOUEUR.vie);
-    laisser(p, MAINS.preavis);
-    expect(p.vie).toBe(JOUEUR.vie - MAINS.degats);
-  });
-
-  it('s’évitent d’un pas de côté pendant l’avertissement', () => {
-    const p = nuitVide();
-    laisser(p, MAINS.sursis + MAINS.patience + 0.1);
-    laisser(p, 0.5, NORD);
-    laisser(p, 1);
-    expect(p.relever().some((e) => e.type === 'mains')).toBe(true);
-    expect(p.vie).toBe(JOUEUR.vie);
-  });
-
-  it('laissent en paix qui marche, et qui embrase', () => {
-    const p = nuitVide();
-    laisser(p, MAINS.sursis);
-    for (let i = 0; i < 20; i++) laisser(p, 0.5, { x: i % 4 < 2 ? 1 : -1, y: 0, lache: false });
-    expect(p.relever().some((e) => e.type === 'avertissement')).toBe(false);
-    laisser(p, MAINS.patience + 0.3);
-    expect(p.mains).toHaveLength(1);
-    p.flamme = FLAMME.max;
-    p.avancer(PAS, LACHE);
-    expect(p.mains).toHaveLength(0);
+    for (let i = 0; i < FIOLE.maximum + 5; i++) p.blesser(p.faireNaitre('mime', 100 + i * 60, 400), 1e6, true);
+    expect(p.fioles).toHaveLength(FIOLE.maximum);
   });
 });
 
@@ -150,13 +104,25 @@ describe('les améliorations', () => {
     expect(avec('huile').degats).toBeGreaterThan(base.degats);
     expect(avec('verre').halo).toBeGreaterThan(base.halo);
     expect(avec('verre').ralentiHalo).toBeGreaterThan(0);
-    expect(avec('meche').flammeParCire).toBeGreaterThan(base.flammeParCire);
-    expect(avec('flambee').embrasement.rayon).toBeGreaterThan(base.embrasement.rayon);
+    expect(avec('meche').cadence).toBeLessThan(base.cadence);
     expect(avec('manteau').vieMax).toBeGreaterThan(base.vieMax);
     for (const id of Object.keys(niveauxVides()) as (keyof ReturnType<typeof niveauxVides>)[]) {
       expect(avec(id).halo).toBeGreaterThanOrEqual(base.halo);
       expect(avec(id).vieMax).toBeGreaterThanOrEqual(base.vieMax);
     }
+  });
+
+  it('la Grande Flambée part toute seule, seulement si une ombre est proche', () => {
+    const p = nuitVide();
+    Object.assign(p, sansArme);
+    p.niveaux.flambee = 1;
+    laisser(p, FLAMBEE[0].delai + 1);
+    expect(p.relever().some((e) => e.type === 'flambee')).toBe(false);
+    const e = p.faireNaitre('mime', p.joueur.x + 70, p.joueur.y);
+    Object.assign(e, { etat: 'emerge', t: -99 });
+    laisser(p, 0.6);
+    expect(p.relever().filter((ev) => ev.type === 'flambee')).toHaveLength(1);
+    expect(e.vie).toBeLessThan(e.vieMax);
   });
 
   it('le Manteau soigne autant qu’il ajoute', () => {
@@ -192,26 +158,23 @@ describe('les ombres', () => {
     expect(p.relever().some((e) => e.type === 'salve')).toBe(true);
   });
 
-  it('vaincues, elles lâchent une cire qui remplit la flamme et fait monter de niveau', () => {
+  it('vaincues, elles lâchent une cire qui ne sert qu’à monter de niveau', () => {
     const p = nuitVide();
     p.blesser(p.faireNaitre('rampant', p.joueur.x + 40, p.joueur.y), 999, true);
     expect(p.cires).toHaveLength(ENNEMIS.rampant.cire);
     laisser(p, 1);
     expect(p.cires).toHaveLength(0);
-    expect(p.flamme).toBe(FLAMME.depart + FLAMME.parCire);
     expect(p.cireRecue).toBe(1);
   });
 
-  it('le Moucheur inspire, puis fonce : il blesse et mouche une part de la flamme', () => {
+  it('le Moucheur inspire, puis fonce et blesse', () => {
     const p = nuitVide();
     Object.assign(p, sansArme);
-    p.flamme = 60;
     const e = p.faireNaitre('moucheur', p.joueur.x + 150, p.joueur.y);
     laisser(p, APPARITION.emergence + 0.9);
     expect(e.etat).toBe('inspire');
     laisser(p, 1.2);
     expect(p.vie).toBe(JOUEUR.vie - MOUCHEUR.souffle);
-    expect(p.flamme).toBe(60 - MOUCHEUR.flammeMouchee);
     expect(p.relever().some((ev) => ev.type === 'touche' && ev.souffle)).toBe(true);
   });
 
@@ -226,7 +189,7 @@ describe('les ombres', () => {
 
   it('jamais plus de deux Moucheurs ne chargent à la fois', () => {
     const p = nuitVide();
-    Object.assign(p, sansArme, sansMains, { vie: 1e9 });
+    Object.assign(p, sansArme, { vie: 1e9 });
     for (let i = 0; i < 9; i++) p.faireNaitre('moucheur', p.joueur.x + 150 * Math.cos(i), p.joueur.y + 60 * Math.sin(i));
     let max = 0;
     for (let i = 0; i < 60 * 6; i++) {

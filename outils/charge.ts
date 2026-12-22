@@ -14,7 +14,6 @@ await page.evaluate('globalThis.__name = (f) => f'); // tsx annote les fonctions
 const mesurer = (n: number) => page.evaluate((n) => {
   const l = (window as unknown as { lampiste: { partie: import('../src/moteur/partie').Partie; rendu: import('../src/rendu/rendu').Rendu } }).lampiste;
   const p = l.partie;
-  p.flamme = 100;
   p.ennemis = [];
   for (let i = 0; i < n; i++) {
     const a = i * 2.4;
@@ -25,10 +24,9 @@ const mesurer = (n: number) => page.evaluate((n) => {
   const dessin: number[] = [];
   const nb = p.ennemis.length;
   for (let i = 0; i < 90; i++) {
-    p.flamme = 100;
     let t = performance.now();
     p.vie = 100;
-    p.avancer(1 / 60, { x: 0, y: 0, lache: false });
+    p.avancer(1 / 60, { x: 0, y: 0 });
     pas.push(performance.now() - t);
     p.relever();
     if (p.phase === 'choix') p.choisir(p.choix[0]!);
@@ -45,7 +43,6 @@ const cadence = (n: number) => page.evaluate((n) => new Promise<string>((fin) =>
   let images = 0;
   const t0 = performance.now();
   const suivre = (): void => {
-    p.flamme = 100;
     p.vie = 100;
     p.cireRecue = 0;
     for (let i = p.ennemis.length; i < n; i++) {

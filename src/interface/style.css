@@ -106,17 +106,10 @@ button:focus-visible { outline: 2px solid var(--lune); outline-offset: 3px; }
 .vie i { background: linear-gradient(#ff7d91, var(--sang) 45%, #b32f49); }
 .vie.basse > div { border-color: var(--sang); }
 .vie.basse > svg { animation: battre 0.55s ease-in-out infinite alternate; }
-.flamme > svg { color: var(--ambre); }
-.flamme i { background: linear-gradient(#ffd08a, var(--ambre) 45%, #b5601f); }
-.flamme.pleine > div { border-color: var(--ambre-clair); box-shadow: 0 0 14px rgba(255, 160, 60, 0.75); }
-.flamme.pleine i { background: linear-gradient(#fff0cf, var(--ambre-clair) 45%, var(--ambre)); }
-.flamme.pleine b { color: #2a1202; text-shadow: none; font: 400 15px/1 var(--capitales); right: auto; left: 27px; width: calc(100% - 27px); text-align: center; }
-.flamme.pleine > svg { color: var(--ambre-clair); animation: battre 0.4s ease-in-out infinite alternate; }
+.cire > svg { color: var(--ambre); }
+.cire i { background: linear-gradient(#ffd08a, var(--ambre) 45%, #b5601f); }
+.cire b { right: auto; left: 36px; font: 400 15px/1 var(--capitales); }
 @keyframes battre { from { scale: 1; } to { scale: 1.3; } }
-
-.niveau { display: flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: 7px; white-space: nowrap; }
-.cire { flex: 0 1 74px; width: 74px; min-width: 14px; height: 5px; background: rgba(5, 7, 15, 0.82); outline: 1px solid var(--trait); }
-.cire i { display: block; height: 100%; width: calc(100% * var(--c, 0)); background: var(--lune); transition: width 0.15s; }
 
 .sous { gap: 9px; display: flex; justify-content: space-between; align-items: center; margin-top: 2px; padding-left: 27px; color: var(--lune); font-size: 16px; text-shadow: 0 0 4px var(--nuit), 0 1px 2px var(--nuit); }
 .lampes { display: flex; gap: 6px; }

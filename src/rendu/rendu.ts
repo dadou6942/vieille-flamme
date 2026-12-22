@@ -1,10 +1,10 @@
 import { MIME, MOUCHEUR } from '../donnees/ennemis';
-import { JOUEUR, MAINS } from '../donnees/lampiste';
+import { JOUEUR } from '../donnees/lampiste';
 import { QUARTIER, REVERBERE } from '../donnees/quartier';
 import { APPARITION } from '../donnees/vagues';
 import { borner, melanger } from '../moteur/geometrie';
 import type { Partie } from '../moteur/partie';
-import type { Ennemi, Evenement, Main } from '../moteur/types';
+import type { Ennemi, Evenement } from '../moteur/types';
 import { DALLE, Decor } from './decor';
 import { dessinerLampiste, lanterne, type Pose } from './lampiste';
 import { Lumiere, type Fanal } from './lumiere';
@@ -67,8 +67,6 @@ export class Rendu {
   /** 0 → 1 : le quartier se rallume après la victoire. */
   private aube = 0;
   private extinction = 0;
-  /** 0 → 1 : la flamme est pleine et attend. */
-  private pret = 0;
   mouvementReduit = false;
   /** Hauteur occupée par les jauges, en pixels : les présages restent dessous. */
   hautLibre = 84;
@@ -131,16 +129,21 @@ export class Rendu {
       case 'cire':
         P.naitre('braise', e.x, e.y - 10, 0, -40, 0.3, 5);
         break;
-      case 'pleine':
-        P.gerbe('braise', p.joueur.x, p.joueur.y - 20, 16, 120, 0.6, 4);
-        break;
       case 'embrasement':
         P.gerbe('braise', e.x, e.y - 12, 60, e.r * 2.6, 0.9, 6.5);
         if (!this.mouvementReduit) this.secousse = Math.max(this.secousse, 7);
         break;
-      case 'mains':
-        P.gerbe('encre', e.x, e.y - 10, 7, 90, 0.5, 10);
+      case 'flambee':
+        P.gerbe('braise', e.x, e.y - 8, 22, e.r * 2.4, 0.6, 5);
         break;
+      case 'fioleTombee':
+        P.gerbe('braise', e.x, e.y - 8, 10, 90, 0.5, 4);
+        break;
+      case 'sursaut': {
+        const q = p.reverberes[e.indice]!;
+        P.gerbe('braise', q.x, q.y - 70, 26, 260, 0.8, 5);
+        break;
+      }
       case 'reveilMime':
         P.gerbe('froid', e.x, e.y - 68, 16, 120, 0.6, 5);
         break;
@@ -182,7 +185,6 @@ export class Rendu {
 
     // ── scène, en encre et en pierre
     this.dessinerSol(c);
-    for (const m of p.mains) this.dessinerFlaque(c, m);
     this.dessinerOmbresPortees(c, p, alpha, jx, jy);
     this.dessinerBatiments(c);
     this.dessinerDebout(c, p, alpha, jx, jy);
@@ -202,7 +204,7 @@ export class Rendu {
     this.particules.dessinerFeux(c);
     c.globalCompositeOperation = 'source-over';
     this.dessinerTenue(c, p);
-    this.dessinerMenaces(c, p);
+    if (this.presages) this.dessinerPortee(c, p, jx, jy);
     if (this.presages) this.dessinerVie(c, p, jx, jy);
     c.globalCompositeOperation = 'lighter';
     this.dessinerPresages(c, p, jx, jy);
@@ -232,7 +234,6 @@ export class Rendu {
     this.pose.marche += dt * 11 * this.pose.allure;
     if (Math.abs(j.vx) > 14) this.pose.sens = Math.sign(j.vx);
     this.pose.concentration += ((j.immobile ? 0.7 : 0) - this.pose.concentration) * Math.min(1, dt * 9);
-    this.pret += ((p.pleine && p.phase !== 'defaite' ? 1 : 0) - this.pret) * Math.min(1, dt * 7);
     this.pose.repit = j.repit;
     this.balancierV += (-this.pose.balancier * 46 - this.balancierV * 3 + Math.sin(this.pose.marche) * 16 * this.pose.allure) * dt;
     this.pose.balancier += this.balancierV * dt;
@@ -252,11 +253,6 @@ export class Rendu {
     if (Math.random() < dt * 7) {
       const l = lanterne(this.pose);
       P.naitre('braise', jx + l.x, jy + l.y - 4, (Math.random() - 0.5) * 26, -26, 0.9, 2.4);
-    }
-    // flamme pleine : elle déborde
-    if (p.pleine && Math.random() < dt * 30 * P.densite) {
-      const a = Math.random() * T;
-      P.naitre('braise', jx + Math.cos(a) * 17, jy + Math.sin(a) * 8, Math.cos(a) * 12, -46, 0.6, 3.8);
     }
     for (const r of p.reverberes) {
       if (r.enCours && Math.random() < dt * 34 * P.densite) {
@@ -483,7 +479,7 @@ export class Rendu {
         L.fanal(f, naissance * reserve * (1 + Math.sin(this.horloge * 5 + i) * 0.03), 0.6 + 0.4 * naissance);
       } else {
         L.point(q.x, q.y - 30, 62, 0.75 * horsHalo(q.x, q.y), true);
-        if (q.progres > 0) L.point(q.x, q.y - 20, 50 + REVERBERE.naissance.rayon * q.progres, 0.25 + q.progres * 0.75);
+        if (q.progres > 0) L.point(q.x, q.y, REVERBERE.rayonTenue * 1.25, (q.enCours ? 0.55 : 0.2) + q.progres * 0.4);
       }
     }
     for (const e of p.ennemis) {
@@ -600,6 +596,27 @@ export class Rendu {
       c.quadraticCurveTo(x - 3, y, x, y - 4);
       c.fill();
     }
+    // fioles d'huile : elles brillent et tournent, pour qu'on ait envie de marcher dessus
+    for (const f of p.fioles) {
+      if (!this.visible(f.x - 40, f.y - 40, 80, 80)) continue;
+      const saut = Math.sin(this.horloge * 3 + f.x) * 2.5;
+      const pouls = 0.5 + 0.5 * Math.sin(this.horloge * 4 + f.x);
+      c.globalAlpha = 0.65 + 0.25 * pouls;
+      c.drawImage(GLOIRE, f.x - 34, f.y - 44 + saut, 68, 68);
+      c.strokeStyle = AMBRE;
+      c.lineWidth = 2;
+      c.setLineDash([7, 6]);
+      c.lineDashOffset = -this.horloge * 16;
+      c.beginPath();
+      c.ellipse(f.x, f.y, 20 + pouls * 2, 9 + pouls, 0, 0, T);
+      c.stroke();
+      c.setLineDash([]);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      const image = this.sil.fiole;
+      c.drawImage(image, f.x - 14, f.y - 32 + saut, 28, 36);
+      c.globalCompositeOperation = 'lighter';
+    }
     // braises lancées
     for (const t of p.projectiles) {
       const x = melanger(t.ox, t.x, alpha);
@@ -639,44 +656,43 @@ export class Rendu {
     c.globalAlpha = 0.16 * (1 - this.extinction);
     c.drawImage(GLOIRE, jx - p.stats.halo, jy - p.stats.halo, p.stats.halo * 2, p.stats.halo * 2);
 
-    // flamme pleine : le cercle de ce qui va s'embraser, et des langues de feu à ses pieds
-    if (this.pret > 0.03) {
-      const R = p.stats.embrasement.rayon;
-      const pouls = 0.5 + 0.5 * Math.sin(this.horloge * 5);
-      c.strokeStyle = AMBRE;
-      c.globalAlpha = this.pret * (0.3 + 0.2 * pouls);
-      c.lineWidth = 1.6;
-      c.beginPath();
-      for (let i = 0; i < 40; i++) {
-        const a = (i / 40) * T + this.horloge * 0.12;
-        c.moveTo(jx + Math.cos(a) * R, jy + Math.sin(a) * R);
-        c.lineTo(jx + Math.cos(a) * (R - 8), jy + Math.sin(a) * (R - 8));
-      }
-      c.stroke();
-      c.fillStyle = AMBRE;
-      for (let i = 0; i < 11; i++) {
-        const a = (i / 11) * T + this.horloge * 0.9;
-        const x = jx + Math.cos(a) * 25;
-        const y = jy + 3 + Math.sin(a) * 11;
-        const hl = (11 + 5 * Math.sin(this.horloge * 11 + i * 2.1)) * this.pret;
-        c.globalAlpha = this.pret * (Math.sin(a) > 0 ? 0.6 : 0.3);
-        c.beginPath();
-        c.moveTo(x - 3, y);
-        c.quadraticCurveTo(x - 3.4, y - hl * 0.5, x + 1, y - hl);
-        c.quadraticCurveTo(x + 3.8, y - hl * 0.4, x + 3, y);
-        c.fill();
-      }
-    }
-    // la flamme elle-même : plus elle est pleine, plus elle brille
+    // la lanterne
     const l = lanterne(this.pose);
-    const part = borner(p.flamme / 100, 0, 1) * (1 - this.extinction);
-    const r = (13 + 9 * part + 3 * this.pret) * (1 + 0.05 * Math.sin(this.horloge * 17));
-    c.globalAlpha = 0.55 + 0.4 * part;
+    const r = 20 * (1 + 0.06 * Math.sin(this.horloge * 17));
+    c.globalAlpha = 0.85 * (1 - this.extinction);
     c.drawImage(GLOIRE, jx + l.x - r, jy + l.y - r, r * 2, r * 2);
     c.globalAlpha = 1;
   }
 
-  // ───────────────────────── vie et Mains de suie ─────────────────────────
+  // ───────────────────────── portée et vie ─────────────────────────
+
+  /** La portée exacte de la lanterne : une ligne claire, cernée d'encre pour se lire sur la pierre comme sur l'ambre. */
+  private dessinerPortee(c: Pinceau, p: Partie, jx: number, jy: number): void {
+    if (p.phase !== 'jeu' && p.phase !== 'choix') return;
+    const R = p.stats.halo;
+    c.beginPath();
+    c.arc(jx, jy, R, 0, T);
+    c.strokeStyle = ENCRE;
+    c.globalAlpha = 0.38;
+    c.lineWidth = 5;
+    c.stroke();
+    c.strokeStyle = '#fff0cd';
+    c.globalAlpha = 0.9;
+    c.lineWidth = 2;
+    c.stroke();
+    // graduations gravées, tournées vers l'intérieur
+    c.globalAlpha = 0.6;
+    c.lineWidth = 1.3;
+    c.beginPath();
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * T;
+      const long = i % 4 === 0 ? 8 : 4;
+      c.moveTo(jx + Math.cos(a) * R, jy + Math.sin(a) * R);
+      c.lineTo(jx + Math.cos(a) * (R - long), jy + Math.sin(a) * (R - long));
+    }
+    c.stroke();
+    c.globalAlpha = 1;
+  }
 
   /** La vie, sous les pieds, dès qu'elle est entamée : l'œil n'a pas à quitter le Lampiste. */
   private dessinerVie(c: Pinceau, p: Partie, jx: number, jy: number): void {
@@ -690,67 +706,6 @@ export class Rendu {
     c.fillRect(jx - l / 2, y, l * part, 4);
   }
 
-  /** L'avertissement au sol : une flaque d'encre qui grandit. */
-  private dessinerFlaque(c: Pinceau, m: Main): void {
-    const t = borner(m.t / MAINS.preavis, 0, 1);
-    const fin = m.frappe ? borner((m.t - MAINS.preavis) / 0.5, 0, 1) : 0;
-    c.fillStyle = ENCRE;
-    c.globalAlpha = 0.8 * (1 - fin);
-    c.beginPath();
-    for (let i = 0; i <= 26; i++) {
-      const a = (i / 26) * T;
-      const r = MAINS.rayon * t * (0.9 + 0.1 * Math.sin(i * 3.1 + m.x));
-      c.lineTo(m.x + Math.cos(a) * r, m.y + Math.sin(a) * r);
-    }
-    c.fill();
-    c.globalAlpha = 1;
-  }
-
-  /** Le cercle froid qui dit où ne pas être, puis les mains qui se referment. */
-  private dessinerMenaces(c: Pinceau, p: Partie): void {
-    for (const m of p.mains) {
-      if (!m.frappe) {
-        const t = m.t / MAINS.preavis;
-        c.strokeStyle = '#dfe9ff';
-        c.lineWidth = 2;
-        c.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(m.t * 12));
-        c.beginPath();
-        c.arc(m.x, m.y, MAINS.rayon, 0, T);
-        c.stroke();
-        c.lineWidth = 1.2;
-        c.globalAlpha = 0.8;
-        c.beginPath();
-        c.arc(m.x, m.y, MAINS.rayon * (1.7 - 0.7 * t), 0, T);
-        c.stroke();
-        continue;
-      }
-      const t = borner((m.t - MAINS.preavis) / 0.5, 0, 1);
-      const jet = Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.62);
-      c.globalAlpha = 1 - t * t;
-      c.strokeStyle = ENCRE;
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * T + 0.3;
-        const x = m.x + Math.cos(a) * MAINS.rayon * 0.72;
-        const y = m.y + Math.sin(a) * MAINS.rayon * 0.5;
-        const h = (30 + (i % 3) * 9) * jet;
-        const px = melanger(x, m.x, 0.5);
-        c.lineWidth = 4.4;
-        c.beginPath();
-        c.moveTo(x, y);
-        c.quadraticCurveTo(x + (x - m.x) * 0.3, y - h * 0.7, px, y - h);
-        c.stroke();
-        c.lineWidth = 1.7;
-        c.beginPath();
-        for (const d of [-0.9, -0.4, 0.1, 0.6]) {
-          c.moveTo(px, y - h);
-          c.lineTo(px + Math.sin(d) * 10, y - h - Math.cos(d) * 10);
-        }
-        c.stroke();
-      }
-    }
-    c.globalAlpha = 1;
-  }
-
   /** Cercle à tenir autour d'un réverbère, gradué comme un cadran. */
   private dessinerTenue(c: Pinceau, p: Partie): void {
     if (!this.presages) return;
@@ -762,9 +717,17 @@ export class Rendu {
       const presence = borner((260 - d) / 120, 0, 1);
       c.save();
       c.translate(r.x, r.y);
-      c.globalAlpha = presence * 0.75;
+      if (r.enCours) {
+        // dedans, on est protégé : le cercle s'emplit
+        c.globalAlpha = 0.13 + 0.04 * Math.sin(this.horloge * 4);
+        c.fillStyle = AMBRE_CLAIR;
+        c.beginPath();
+        c.arc(0, 0, R, 0, T);
+        c.fill();
+      }
+      c.globalAlpha = presence * 0.9;
       c.strokeStyle = FROID;
-      c.lineWidth = 1;
+      c.lineWidth = 1.6;
       c.beginPath();
       c.arc(0, 0, R, 0, T);
       for (let i = 0; i < 48; i++) {
@@ -777,7 +740,7 @@ export class Rendu {
       if (r.progres > 0) {
         c.globalAlpha = 1;
         c.strokeStyle = AMBRE;
-        c.lineWidth = 4;
+        c.lineWidth = 6;
         c.beginPath();
         c.arc(0, 0, R + 1, -Math.PI / 2, -Math.PI / 2 + r.progres * T);
         c.stroke();

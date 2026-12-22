@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { AMELIORATIONS, IDS_AMELIORATIONS } from '../src/donnees/ameliorations';
 import { ENNEMIS, PLAFOND_ENNEMIS } from '../src/donnees/ennemis';
-import { cirePourNiveau, EMBRASEMENT, FLAMME, MAINS } from '../src/donnees/lampiste';
+import { cirePourNiveau } from '../src/donnees/lampiste';
 import { QUARTIER, REVERBERE } from '../src/donnees/quartier';
-import { RYTHME, VAGUES } from '../src/donnees/vagues';
+import { RYTHME, STAGNATION, VAGUES } from '../src/donnees/vagues';
 import { Champ } from '../src/moteur/champ';
 import { dansRect } from '../src/moteur/geometrie';
 import { PAS, Partie } from '../src/moteur/partie';
 import { calculerStatistiques } from '../src/moteur/statistiques';
-import { Pilote, type Style } from '../outils/pilote';
+import { Pilote, REACTION, voir, type Style } from '../outils/pilote';
 
-const ARRET = { x: 0, y: 0, lache: false };
+const ARRET = { x: 0, y: 0 };
 
 function sansApparitions(): Partie {
   const p = new Partie(1);
   p.ennemis = [];
-  Object.assign(p, { peupler: () => undefined, pousserMains: () => undefined });
+  p.fioles = [];
+  Object.assign(p, { peupler: () => undefined });
   return p;
 }
 
@@ -32,20 +33,38 @@ describe('les réverbères', () => {
     for (let t = 0; t < REVERBERE.duree[0] - 0.5; t += PAS) p.avancer(PAS, ARRET);
     expect(p.reverberes[0]!.allume).toBe(false);
     expect(p.vie).toBe(40);
-    expect(p.flamme).toBe(FLAMME.depart); // tenir ne coûte rien d'autre que le danger
     for (let t = 0; t < 1; t += PAS) p.avancer(PAS, ARRET);
     expect(p.reverberes[0]!.allume).toBe(true);
     expect(p.nbAllumes).toBe(1);
     expect(p.vie).toBeGreaterThanOrEqual(40 + REVERBERE.souffle.vie);
   });
 
-  it('avancent d’un bond quand on embrase dans leur cercle', () => {
+  it('gardent l’effort de qui s’éloigne un moment', () => {
     const p = sansApparitions();
     aller(p, 0);
-    p.flamme = FLAMME.max;
-    p.avancer(PAS, { ...ARRET, lache: true });
-    expect(p.reverberes[0]!.progres).toBeCloseTo(EMBRASEMENT.avanceReverbere, 1);
-    expect(p.reverberes[1]!.progres).toBe(0);
+    for (let t = 0; t < 4; t += PAS) p.avancer(PAS, ARRET);
+    const { progres } = p.reverberes[0]!;
+    aller(p, 1);
+    for (let t = 0; t < 5; t += PAS) p.avancer(PAS, ARRET);
+    expect(p.reverberes[0]!.progres).toBe(progres);
+    expect(progres).toBeGreaterThan(0.2);
+  });
+
+  it('repoussent les ombres à chaque quart du chemin', () => {
+    const p = sansApparitions();
+    Object.assign(p, { tirer: () => undefined });
+    aller(p, 0);
+    for (let t = 0; t < REVERBERE.duree[0] + 0.5; t += PAS) p.avancer(PAS, ARRET);
+    expect(p.relever().filter((e) => e.type === 'sursaut')).toHaveLength(REVERBERE.sursauts.nombre - 1);
+  });
+
+  it('tiennent les Moucheurs en respect : aucun ne charge qui est dans le cercle', () => {
+    const p = sansApparitions();
+    Object.assign(p, { tirer: () => undefined });
+    aller(p, 0);
+    for (let i = 0; i < 4; i++) p.faireNaitre('moucheur', p.joueur.x + 140 * Math.cos(i), p.joueur.y + 100 * Math.sin(i));
+    for (let t = 0; t < 6; t += PAS) p.avancer(PAS, ARRET);
+    expect(p.relever().some((e) => e.type === 'inspire')).toBe(false);
   });
 
   it('allumés, ils soignent un moment, puis faiblissent', () => {
@@ -114,8 +133,8 @@ describe('la Nuit', () => {
   it('se rejoue à l’identique avec la même graine', () => {
     const jouer = (): number[] => {
       const p = new Partie(42);
-      for (let i = 0; i < 60 * 25 && p.phase === 'jeu'; i++) p.avancer(PAS, { x: Math.sin(i / 90), y: Math.cos(i / 70), lache: i % 200 === 0 });
-      return [p.vie, p.flamme, p.joueur.x, p.joueur.y, p.ennemis.length, p.bilan.ombres];
+      for (let i = 0; i < 60 * 25 && p.phase === 'jeu'; i++) p.avancer(PAS, { x: Math.sin(i / 90), y: Math.cos(i / 70) });
+      return [p.vie, p.joueur.x, p.joueur.y, p.ennemis.length, p.bilan.ombres];
     };
     expect(jouer()).toEqual(jouer());
   });
@@ -161,35 +180,48 @@ describe('la Nuit', () => {
     let e = ARRET;
     for (let i = 0; i < 60 * 300 && (p.phase === 'jeu' || p.phase === 'choix'); i++) {
       if (p.phase === 'choix') p.choisir(p.choix[0]!);
-      e = i % 9 === 0
-        ? pilote.decider({ x: p.joueur.x, y: p.joueur.y, vie: p.vie / p.stats.vieMax, pleine: p.pleine, niveau: p.niveau, ennemis: p.ennemis, cires: p.cires, mains: p.mains, reverberes: p.reverberes })
-        : { ...e, lache: false };
+      if (i % REACTION[style] === 0) e = pilote.decider(voir(p));
       p.avancer(PAS, e);
     }
     return p;
   };
 
-  it('peut être gagnée par un joueur correct', () => {
-    expect([1000, 1001, 1002, 1003, 1004].some((g) => jouer('moyen', g).phase === 'victoire')).toBe(true);
+  it('laisse un novice tenir les réverbères sans bouger', () => {
+    // le défaut signalé sur le deuxième essai : impossible de rester sous une lampe
+    const nuits = [3000, 3001, 3002, 3003].map((g) => jouer('novice', g));
+    for (const p of nuits) expect(p.nbAllumes).toBeGreaterThanOrEqual(2);
+    expect(nuits.some((p) => p.phase === 'victoire')).toBe(true);
   }, 30_000);
 
   it('ne se gagne pas sans bouger', () => {
     for (const g of [1000, 1001, 1002]) expect(jouer('immobile', g).phase).toBe('defaite');
   }, 30_000);
 
-  it('punit l’immobilité même quand on est très amélioré', () => {
-    // le défaut signalé sur le premier prototype : quelques améliorations, et l'on tenait sans un geste
+  it('fait affluer les ombres vers qui s’installe loin des lampes, jamais vers qui tient une lampe', () => {
+    const p = sansApparitions();
+    for (let t = 0; t < STAGNATION.debut - 0.5; t += PAS) p.avancer(PAS, ARRET);
+    expect(p.stagnation).toBe(0); // souffler quelques secondes ne coûte rien
+    for (let t = 0; t < STAGNATION.plein; t += PAS) p.avancer(PAS, ARRET);
+    expect(p.stagnation).toBe(1);
+    aller(p, 2);
+    for (let t = 0; t < STAGNATION.plein; t += PAS) p.avancer(PAS, ARRET);
+    expect(p.reverberes[2]!.allume).toBe(true);
+    expect(p.stagnation).toBeLessThan(0.1);
+  });
+
+  it('ne laisse pas un joueur très amélioré tenir immobile loin des lampes', () => {
+    // le défaut signalé sur le premier essai : quelques améliorations, et l'on tenait sans un geste
     for (const g of [500, 501, 502]) {
       const p = new Partie(g);
-      Object.assign(p.niveaux, { eclats: 4, huile: 5, verre: 4, flambee: 2 });
+      Object.assign(p.niveaux, { eclats: 3, huile: 3, verre: 2, meche: 1, flambee: 1 });
       p.stats = calculerStatistiques(p.niveaux);
       p.temps = 60;
-      while (p.temps < 120 && p.phase !== 'defaite') {
+      while (p.temps < 125 && p.phase !== 'defaite') {
         if (p.phase === 'choix') p.choisir(p.choix[0]!);
-        p.avancer(PAS, { ...ARRET, lache: true });
+        p.avancer(PAS, ARRET);
       }
       expect(p.phase).toBe('defaite');
-      expect(p.temps - 60).toBeGreaterThan(MAINS.patience + MAINS.intervalle * 3); // mais pas d'un coup
+      expect(p.temps - 60).toBeGreaterThan(STAGNATION.debut); // mais on a le temps de repartir
     }
   }, 30_000);
 

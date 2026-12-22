@@ -1,6 +1,8 @@
+import { FLAMBEE } from './armes';
+
 export type IdAmelioration = 'eclats' | 'huile' | 'verre' | 'meche' | 'flambee' | 'manteau';
 
-/** Chaque choix pèse entre frapper (Puissance), embraser (Lumière) et tenir (Vie). */
+/** Chaque choix pèse entre frapper plus fort (Puissance), régner plus loin (Lumière) et tenir (Vie). */
 export type Famille = 'puissance' | 'lumiere' | 'vie';
 
 /** Effets additifs, par niveau. Les parts sont relatives (0.3 = +30 %). */
@@ -10,9 +12,8 @@ export interface Effets {
   portee?: number;
   /** Ralentissement des ombres dans le halo. */
   ralenti?: number;
-  gainFlamme?: number;
-  degatsEmbrasement?: number;
-  rayonEmbrasement?: number;
+  /** Tirs par seconde en plus. */
+  cadence?: number;
   vieMax?: number;
 }
 
@@ -24,6 +25,8 @@ export interface FicheAmelioration {
   texte: string;
   /** Ce qu'elle fait, en une phrase. */
   effet: string;
+  /** La même chose à partir du deuxième niveau, si la phrase change. */
+  effetSuivant?: string;
   niveauMax: number;
   effets: Effets;
 }
@@ -33,8 +36,7 @@ const pc = (v: number): string => `${Math.round(Math.abs(v) * 100)} %`;
 const E = {
   huile: { degats: 0.3 },
   verre: { portee: 0.12, ralenti: 0.1 },
-  meche: { gainFlamme: 0.3 },
-  flambee: { degatsEmbrasement: 0.45, rayonEmbrasement: 0.14 },
+  meche: { cadence: 0.2 },
   manteau: { vieMax: 20 },
 } satisfies Record<string, Effets>;
 
@@ -44,7 +46,7 @@ export const AMELIORATIONS: Record<IdAmelioration, FicheAmelioration> = {
     famille: 'puissance',
     nom: 'Éclats jumeaux',
     texte: 'Ouvrir la lanterne un peu plus grand. Laisser partir ce qui veut partir.',
-    effet: 'Une braise de plus à chaque tir',
+    effet: 'Tu tires une braise de plus à chaque fois',
     niveauMax: 4,
     effets: { braises: 1 },
   },
@@ -53,25 +55,25 @@ export const AMELIORATIONS: Record<IdAmelioration, FicheAmelioration> = {
     famille: 'puissance',
     nom: 'Huile lourde',
     texte: 'Elle brûle bas, elle brûle noir, elle brûle longtemps.',
-    effet: `Tes braises frappent ${pc(E.huile.degats)} plus fort`,
+    effet: `Tes tirs frappent ${pc(E.huile.degats)} plus fort`,
     niveauMax: 5,
     effets: E.huile,
   },
   verre: {
     id: 'verre',
-    famille: 'puissance',
+    famille: 'lumiere',
     nom: 'Verre clair',
     texte: 'Tu as essuyé la suie. Maintenant on te voit de loin.',
-    effet: `Ton halo porte ${pc(E.verre.portee)} plus loin et y ralentit les ombres de ${pc(E.verre.ralenti)}`,
+    effet: `Ton cercle de tir s’agrandit de ${pc(E.verre.portee)} et ralentit les ombres`,
     niveauMax: 4,
     effets: E.verre,
   },
   meche: {
     id: 'meche',
-    famille: 'lumiere',
+    famille: 'puissance',
     nom: 'Mèche vive',
     texte: 'Tressée avec les lacets de ceux qui ne marcheront plus.',
-    effet: `Ta flamme se remplit ${pc(E.meche.gainFlamme)} plus vite`,
+    effet: `Tu tires ${pc(E.meche.cadence)} plus vite`,
     niveauMax: 4,
     effets: E.meche,
   },
@@ -80,9 +82,10 @@ export const AMELIORATIONS: Record<IdAmelioration, FicheAmelioration> = {
     famille: 'lumiere',
     nom: 'Grande Flambée',
     texte: 'Une seconde de plein jour. La Nuit s’en souviendra, toi aussi.',
-    effet: `Ton embrasement brûle ${pc(E.flambee.degatsEmbrasement)} plus fort et ${pc(E.flambee.rayonEmbrasement)} plus loin`,
-    niveauMax: 4,
-    effets: E.flambee,
+    effet: `Toutes les ${FLAMBEE[0].delai} secondes, un cercle de feu repousse les ombres`,
+    effetSuivant: 'Ton cercle de feu revient plus vite, et brûle plus fort',
+    niveauMax: FLAMBEE.length,
+    effets: {}, // voir FLAMBEE dans armes.ts
   },
   manteau: {
     id: 'manteau',

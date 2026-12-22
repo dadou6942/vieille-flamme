@@ -16,8 +16,8 @@ describe('la sauvegarde', () => {
     expect(s).toEqual({ ...sauvegardeVide(), indicesVus: ['cire'] });
   });
 
-  it('fait relire les indices à qui a connu les anciennes règles', () => {
-    const s = decoder(JSON.stringify({ version: 1, son: false, nuits: 5, victoires: 2, record: 3, meilleurTemps: 80, indicesVus: ['cire', 'coup'] }));
+  it.each([1, 2])('fait relire les indices à qui a connu les règles de la version %i', (version) => {
+    const s = decoder(JSON.stringify({ version, son: false, nuits: 5, victoires: 2, record: 3, meilleurTemps: 80, indicesVus: ['cire', 'coup'] }));
     expect(s).toEqual({ ...sauvegardeVide(), son: false, nuits: 5, victoires: 2, record: 3 });
   });
 

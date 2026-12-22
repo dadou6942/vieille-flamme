@@ -1,6 +1,6 @@
 import { INDICES, type IdIndice } from './donnees/textes';
 
-export const VERSION = 2;
+export const VERSION = 3;
 const CLE = 'dernier-lampiste';
 
 export interface Sauvegarde {
@@ -28,6 +28,8 @@ type Brut = Record<string, unknown>;
 const MIGRATIONS: Record<number, (s: Brut) => Brut> = {
   // la vie s'est séparée de la flamme : les indices sont à relire, et l'ancien temps ne se compare plus
   1: (s) => ({ ...s, indicesVus: [], meilleurTemps: null }),
+  // la flamme à remplir a disparu et les réverbères protègent : mêmes raisons
+  2: (s) => ({ ...s, indicesVus: [], meilleurTemps: null }),
 };
 
 const nombre = (v: unknown, defaut: number): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : defaut);

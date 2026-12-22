@@ -6,8 +6,6 @@ export interface Entree {
   /** Direction, de norme 0 à 1. (0, 0) = à l'arrêt. */
   x: number;
   y: number;
-  /** Vrai au seul pas où le joueur vient de lever le pouce : c'est le geste de l'embrasement. */
-  lache: boolean;
 }
 
 export type EtatEnnemi =
@@ -81,7 +79,7 @@ export interface Onde {
   degats: number;
   recul: number;
   touches: Set<number>;
-  type: 'embrasement' | 'reverbere';
+  type: 'fiole' | 'flambee' | 'reverbere';
 }
 
 export interface Reverbere extends FicheReverbere {
@@ -94,12 +92,11 @@ export interface Reverbere extends FicheReverbere {
   allumeDepuis: number;
 }
 
-/** Une main de suie : d'abord un avertissement au sol, puis la frappe. */
-export interface Main {
+/** Une fiole d'huile posée au sol. */
+export interface Fiole {
   x: number;
   y: number;
-  t: number;
-  frappe: boolean;
+  age: number;
 }
 
 export type Evenement =
@@ -111,10 +108,10 @@ export type Evenement =
   | { type: 'inspire'; x: number; y: number }
   | { type: 'charge'; x: number; y: number }
   | { type: 'reveilMime'; x: number; y: number }
-  | { type: 'pleine' }
   | { type: 'embrasement'; x: number; y: number; r: number }
-  | { type: 'avertissement'; x: number; y: number }
-  | { type: 'mains'; x: number; y: number }
+  | { type: 'flambee'; x: number; y: number; r: number }
+  | { type: 'fioleTombee'; x: number; y: number }
+  | { type: 'sursaut'; indice: number }
   | { type: 'debutTenue'; indice: number }
   | { type: 'allume'; indice: number }
   | { type: 'niveau'; niveau: number }

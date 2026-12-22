@@ -1,15 +1,15 @@
 import { AMELIORATIONS, IDS_AMELIORATIONS, type IdAmelioration } from '../donnees/ameliorations';
-import { LANTERNE } from '../donnees/armes';
+import { FLAMBEE, LANTERNE } from '../donnees/armes';
 import { ENDURCISSEMENT, ENNEMIS, MIME, MOUCHEUR, PLAFOND_ENNEMIS, type TypeEnnemi } from '../donnees/ennemis';
-import { cirePourNiveau, EMBRASEMENT, FLAMME, JOUEUR, MAINS } from '../donnees/lampiste';
+import { cirePourNiveau, FIOLE, JOUEUR } from '../donnees/lampiste';
 import { QUARTIER, REVERBERE } from '../donnees/quartier';
-import { APPARITION, ASSAUTS, RYTHME, VAGUES } from '../donnees/vagues';
+import { APPARITION, ASSAUTS, RYTHME, STAGNATION, VAGUES } from '../donnees/vagues';
 import { Alea } from './alea';
 import { Champ } from './champ';
 import { borner, dansRect, melanger, sortirDuRect, sortirDuRond, vueLibre } from './geometrie';
 import { Grille } from './grille';
 import { calculerStatistiques, niveauxVides, type Niveaux, type Statistiques } from './statistiques';
-import type { Cire, Ennemi, Entree, Evenement, Main, Onde, Phase, Projectile, Reverbere } from './types';
+import type { Cire, Ennemi, Entree, Evenement, Fiole, Onde, Phase, Projectile, Reverbere } from './types';
 
 export const PAS = 1 / 60;
 
@@ -37,8 +37,6 @@ export class Partie {
 
   /** À zéro, la nuit est finie. */
   vie: number = JOUEUR.vie;
-  /** Réserve de puissance. Pleine, elle attend qu'on lève le pouce. */
-  flamme: number = FLAMME.depart;
 
   niveau = 1;
   cireRecue = 0;
@@ -50,13 +48,13 @@ export class Partie {
   projectiles: Projectile[] = [];
   cires: Cire[] = [];
   ondes: Onde[] = [];
-  mains: Main[] = [];
+  fioles: Fiole[] = QUARTIER.fioles.map((f) => ({ ...f, age: 0 }));
   reverberes: Reverbere[] = QUARTIER.reverberes.map((r) => ({
     ...r, allume: false, progres: 0, enCours: false, reserve: 0, allumeDepuis: 0,
   }));
 
   evenements: Evenement[] = [];
-  bilan = { ombres: 0, embrasements: 0 };
+  bilan = { ombres: 0 };
 
   private readonly murs = QUARTIER.batiments;
   private readonly champ = new Champ(QUARTIER.largeur, QUARTIER.hauteur, QUARTIER.batiments);
@@ -65,10 +63,12 @@ export class Partie {
   private prochainId = 1;
   private rechargeLanterne = 0.4;
   private apparitions = 0;
-  private rechargeMains = 0;
+  private rechargeFlambee = 1;
   /** Moucheurs en train d'inspirer ou de foncer. */
   private souffleurs = 0;
-  /** Où et depuis quand le joueur s'attarde. */
+  /** Le joueur est-il sous la protection d'un réverbère ? */
+  private abrite = false;
+  /** Où et depuis quand il s'attarde. */
   private halte = { x: QUARTIER.depart.x, y: QUARTIER.depart.y, t: 0 };
 
   constructor(graine: number) {
@@ -88,14 +88,14 @@ export class Partie {
     this.grille.vider();
     for (let i = 0; i < this.ennemis.length; i++) this.grille.ajouter(i, this.ennemis[i]!.x, this.ennemis[i]!.y);
 
-    if (entree.lache && this.pleine) this.embraser();
     this.tenirReverberes(dt);
-    this.pousserMains(dt);
     this.bougerEnnemis(dt);
     this.tirer(dt);
+    this.flamber(dt);
     this.bougerProjectiles(dt);
     this.etendreOndes(dt);
     this.ramasserCire(dt);
+    this.briserFioles(dt);
     this.peupler(dt);
     this.ennemis = this.ennemis.filter((e) => !e.mort);
 
@@ -119,16 +119,12 @@ export class Partie {
     return e;
   }
 
-  get pleine(): boolean {
-    return this.flamme >= FLAMME.max;
-  }
-
   /** Chemin parcouru vers la prochaine amélioration (0 → 1). */
   get progresNiveau(): number {
     return borner(this.cireRecue / cirePourNiveau(this.niveau), 0, 1);
   }
 
-  // ───────────────────────── joueur, vie et flamme ─────────────────────────
+  // ───────────────────────── joueur ─────────────────────────
 
   private bougerJoueur(dt: number, entree: Entree): void {
     const j = this.joueur;
@@ -154,57 +150,30 @@ export class Partie {
     j.x = borner(j.x, MARGE_BORD, QUARTIER.largeur - MARGE_BORD);
     j.y = borner(j.y, MARGE_BORD, QUARTIER.hauteur - MARGE_BORD);
     j.repit = Math.max(0, j.repit - dt);
-
+    this.halte.t += dt;
+    if (this.abrite || Math.hypot(j.x - this.halte.x, j.y - this.halte.y) > STAGNATION.rayon) this.halte = { x: j.x, y: j.y, t: 0 };
   }
 
-  private nourrir(v: number): void {
-    if (this.pleine) return;
-    this.flamme = Math.min(FLAMME.max, this.flamme + v);
-    if (this.pleine) this.evenements.push({ type: 'pleine' });
+  /** 0 → 1 : à quel point il s'est installé loin de toute lampe. */
+  get stagnation(): number {
+    return borner((this.halte.t - STAGNATION.debut) / (STAGNATION.plein - STAGNATION.debut), 0, 1);
   }
 
   private soigner(v: number): void {
     this.vie = Math.min(this.stats.vieMax, this.vie + v);
   }
 
-  /** Toute la flamme d'un coup : brûle, repousse, chasse les Mains de suie et avance un réverbère proche. */
-  private embraser(): void {
+  private briserFioles(dt: number): void {
     const j = this.joueur;
-    const { degats, rayon } = this.stats.embrasement;
-    this.flamme = 0;
-    this.bilan.embrasements++;
-    j.repit = Math.max(j.repit, 0.5);
-    this.mains = [];
-    this.halte = { x: j.x, y: j.y, t: 0 };
-    this.ondes.push({ x: j.x, y: j.y, r: 10, rMax: rayon, degats, recul: EMBRASEMENT.recul, touches: new Set(), type: 'embrasement' });
-    this.evenements.push({ type: 'embrasement', x: j.x, y: j.y, r: rayon });
-    for (const r of this.reverberes) {
-      if (!r.allume && Math.hypot(r.x - j.x, r.y - j.y) < REVERBERE.rayonTenue) r.progres += EMBRASEMENT.avanceReverbere;
+    for (const f of this.fioles) {
+      f.age += dt;
+      if (Math.hypot(f.x - j.x, f.y - j.y) > FIOLE.ramassage) continue;
+      f.age = Infinity;
+      j.repit = Math.max(j.repit, 0.5);
+      this.ondes.push({ x: f.x, y: f.y, r: 10, rMax: FIOLE.rayon, degats: FIOLE.degats, recul: FIOLE.recul, touches: new Set(), type: 'fiole' });
+      this.evenements.push({ type: 'embrasement', x: f.x, y: f.y, r: FIOLE.rayon });
     }
-  }
-
-  /** Qui s'attarde voit la suie s'ouvrir sous ses pieds. Un pas de côté suffit, mais il faut le faire. */
-  private pousserMains(dt: number): void {
-    const j = this.joueur;
-    const h = this.halte;
-    h.t += dt;
-    this.rechargeMains = Math.max(0, this.rechargeMains - dt);
-    const abri = this.refugeDe(j.x, j.y);
-    if (Math.hypot(j.x - h.x, j.y - h.y) > MAINS.ecart || (abri && abri.reserve > 0) || this.temps < MAINS.sursis) {
-      this.halte = { x: j.x, y: j.y, t: 0 };
-    } else if (h.t >= MAINS.patience && this.rechargeMains <= 0) {
-      this.rechargeMains = MAINS.intervalle;
-      this.mains.push({ x: j.x, y: j.y, t: 0, frappe: false });
-      this.evenements.push({ type: 'avertissement', x: j.x, y: j.y });
-    }
-    for (const m of this.mains) {
-      m.t += dt;
-      if (m.frappe || m.t < MAINS.preavis) continue;
-      m.frappe = true;
-      this.evenements.push({ type: 'mains', x: m.x, y: m.y });
-      if (Math.hypot(j.x - m.x, j.y - m.y) < MAINS.rayon) this.toucher(MAINS.degats, m.x, m.y);
-    }
-    this.mains = this.mains.filter((m) => m.t < MAINS.preavis + 0.5);
+    this.fioles = this.fioles.filter((f) => f.age !== Infinity);
   }
 
   /** Un coup porté au Lampiste. */
@@ -212,7 +181,6 @@ export class Partie {
     const j = this.joueur;
     if (j.repit > 0) return false;
     this.vie -= perte;
-    if (souffle) this.flamme = Math.max(0, this.flamme - MOUCHEUR.flammeMouchee);
     j.repit = JOUEUR.repit;
     this.evenements.push({ type: 'touche', perte, x, y, souffle });
     return true;
@@ -238,8 +206,7 @@ export class Partie {
     }
     cibles.sort((a, b) => a.d - b.d);
 
-    // garder sa flamme pleine a du bon : la lanterne s'emballe
-    this.rechargeLanterne = LANTERNE.cadence / (this.pleine ? FLAMME.ardeur : 1);
+    this.rechargeLanterne = this.stats.cadence;
     const base = Math.atan2(cibles[0]!.e.y - j.y, cibles[0]!.e.x - j.x);
     for (let k = 0; k < this.stats.braises; k++) {
       const c = cibles[k];
@@ -258,6 +225,25 @@ export class Partie {
       });
     }
     this.evenements.push({ type: 'salve', x: j.x, y: j.y });
+  }
+
+  /** Grande Flambée : elle attend qu'une ombre soit à portée, puis part toute seule. */
+  private flamber(dt: number): void {
+    const f = FLAMBEE[this.niveaux.flambee - 1];
+    if (!f) return;
+    this.rechargeFlambee -= dt;
+    if (this.rechargeFlambee > 0) return;
+    const j = this.joueur;
+    let proche = false;
+    this.grille.autour(j.x, j.y, f.rayon, (i) => {
+      const e = this.ennemis[i]!;
+      if (e.etat !== 'feinte' && Math.hypot(e.x - j.x, e.y - j.y) < f.rayon * 0.8) proche = true;
+      return proche;
+    });
+    if (!proche) return;
+    this.rechargeFlambee = f.delai;
+    this.ondes.push({ x: j.x, y: j.y, r: 10, rMax: f.rayon, degats: f.degats, recul: f.recul, touches: new Set(), type: 'flambee' });
+    this.evenements.push({ type: 'flambee', x: j.x, y: j.y, r: f.rayon });
   }
 
   private bougerProjectiles(dt: number): void {
@@ -321,6 +307,11 @@ export class Partie {
     e.mort = true;
     this.bilan.ombres++;
     this.evenements.push({ type: 'mort', x: e.x, y: e.y, ennemi: e.type, taille: e.taille });
+    if (this.alea.suivant() < ENNEMIS[e.type].fiole) {
+      this.fioles.push({ x: e.x, y: e.y, age: 0 });
+      if (this.fioles.length > FIOLE.maximum) this.fioles.shift();
+      this.evenements.push({ type: 'fioleTombee', x: e.x, y: e.y });
+    }
     let reste = ENNEMIS[e.type].cire;
     while (reste > 0) {
       const valeur = Math.min(reste, reste > 5 ? 2 : 1);
@@ -351,7 +342,6 @@ export class Partie {
       c.x += (dx / d) * pas;
       c.y += (dy / d) * pas;
       if (d - pas < JOUEUR.ramassage) {
-        this.nourrir(c.valeur * this.stats.flammeParCire);
         this.cireRecue += c.valeur;
         c.valeur = 0;
         this.evenements.push({ type: 'cire', x: c.x, y: c.y });
@@ -414,12 +404,17 @@ export class Partie {
       const dedans = Math.hypot(r.x - j.x, r.y - j.y) < REVERBERE.rayonTenue;
       if (!dedans) {
         r.enCours = false;
-        r.progres = Math.max(0, r.progres - REVERBERE.oubli * dt);
         continue;
       }
       if (!r.enCours && r.progres === 0) this.evenements.push({ type: 'debutTenue', indice: i });
       r.enCours = true;
+      const S = REVERBERE.sursauts;
+      const quart = Math.floor(r.progres * S.nombre);
       r.progres += dt / REVERBERE.duree[rang]!;
+      if (r.progres < 1 && Math.floor(r.progres * S.nombre) > quart) {
+        this.ondes.push({ x: r.x, y: r.y, r: 10, rMax: S.rayon, degats: S.degats, recul: S.recul, touches: new Set(), type: 'reverbere' });
+        this.evenements.push({ type: 'sursaut', indice: i });
+      }
       if (r.progres >= 1) this.allumer(i);
     }
   }
@@ -444,7 +439,7 @@ export class Partie {
     }
     this.ennemis = [];
     this.projectiles = [];
-    this.mains = [];
+    this.fioles = [];
     this.phase = 'victoire';
     this.evenements.push({ type: 'victoire' });
   }
@@ -453,7 +448,7 @@ export class Partie {
 
   faireNaitre(type: TypeEnnemi, x: number, y: number): Ennemi {
     const fiche = ENNEMIS[type];
-    const dur = 1 + ENDURCISSEMENT.parMinute * (this.temps / 60) + ENDURCISSEMENT.parReverbere * this.nbAllumes;
+    const dur = 1 + ENDURCISSEMENT.parMinute * (this.temps / 60) + ENDURCISSEMENT.parReverbere * this.nbAllumes + STAGNATION.vie * this.stagnation;
     const vie = fiche.vie * dur;
     const e: Ennemi = {
       id: this.prochainId++,
@@ -480,6 +475,7 @@ export class Partie {
   private bougerEnnemis(dt: number): void {
     const j = this.joueur;
     const naissant = this.reverberes.find((r) => r.enCours);
+    this.abrite = naissant !== undefined || (this.refugeDe(j.x, j.y)?.reserve ?? 0) > 0;
     let souffleurs = 0;
     for (const e of this.ennemis) if (e.etat === 'inspire' || e.etat === 'fonce') souffleurs++;
     this.souffleurs = souffleurs;
@@ -530,9 +526,9 @@ export class Partie {
         this.blesser(e, REVERBERE.refuge.brulure * dt, false);
         if (e.mort) continue;
       }
-      if (naissant && Math.hypot(e.x - naissant.x, e.y - naissant.y) < REVERBERE.naissance.rayon) {
-        vitesse *= 1 - REVERBERE.naissance.ralenti * naissant.progres;
-        this.blesser(e, REVERBERE.naissance.brulure * naissant.progres * dt, false);
+      if (naissant && Math.hypot(e.x - naissant.x, e.y - naissant.y) < REVERBERE.rayonTenue) {
+        vitesse *= 1 - REVERBERE.naissance.ralenti;
+        this.blesser(e, REVERBERE.naissance.brulure * dt, false);
         if (e.mort) continue;
       }
 
@@ -613,7 +609,7 @@ export class Partie {
         }
         return true;
       default:
-        if (d < MOUCHEUR.distanceCharge && e.vueLibre && e.t > 0.6 && this.souffleurs < MOUCHEUR.simultanes) {
+        if (d < MOUCHEUR.distanceCharge && e.vueLibre && e.t > 0.6 && !this.abrite && this.souffleurs < MOUCHEUR.simultanes + STAGNATION.charges * this.stagnation) {
           this.souffleurs++;
           e.etat = 'inspire';
           e.t = 0;
@@ -689,6 +685,8 @@ export class Partie {
       debit += assaut.debit;
       moucheurs = Math.max(moucheurs, assaut.moucheurs);
     }
+    debit *= 1 + STAGNATION.debit * this.stagnation;
+    moucheurs += STAGNATION.moucheurs * this.stagnation;
     return { debit, moucheurs };
   }
 

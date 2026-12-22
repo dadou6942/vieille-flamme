@@ -87,6 +87,52 @@ function rampant(c: Pinceau, p: number): void {
   trait(c, 2.4, -7, -5, -10 - o * 3, -8, -12 - o * 4, 0);
 }
 
+/** Fiole d'huile : un flacon ventru, bouché de cire, où dort une petite flamme. */
+function fiole(): HTMLCanvasElement {
+  const { toile, c } = calque(28, 36, 3);
+  c.translate(14, 32);
+  c.beginPath();
+  c.moveTo(-3.4, -22);
+  c.lineTo(-3.4, -17);
+  c.bezierCurveTo(-13, -13, -12, 0, -6, 0);
+  c.lineTo(6, 0);
+  c.bezierCurveTo(12, 0, 13, -13, 3.4, -17);
+  c.lineTo(3.4, -22);
+  c.closePath();
+  c.fillStyle = '#5a2a10';
+  c.fill();
+  c.save();
+  c.clip();
+  c.fillStyle = '#ff9d38';
+  c.fillRect(-13, -11, 26, 12);
+  c.fillStyle = '#ffd27e';
+  c.beginPath();
+  c.ellipse(0, -11, 11, 2.2, 0, 0, T);
+  c.fill();
+  c.fillStyle = '#fff3d2';
+  c.beginPath();
+  c.moveTo(0, -12);
+  c.quadraticCurveTo(5, -5, 0, -2);
+  c.quadraticCurveTo(-5, -5, 0, -12);
+  c.fill();
+  c.restore();
+  c.strokeStyle = ENCRE;
+  c.lineWidth = 2;
+  c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.75)';
+  c.lineWidth = 1.3;
+  c.beginPath();
+  c.moveTo(-7.4, -11);
+  c.quadraticCurveTo(-8.6, -6, -6.6, -3);
+  c.stroke();
+  c.fillStyle = '#e9d3a6';
+  c.fillRect(-4.6, -26, 9.2, 5);
+  c.strokeStyle = ENCRE;
+  c.lineWidth = 1.4;
+  c.strokeRect(-4.6, -26, 9.2, 5);
+  return toile;
+}
+
 /** Moucheur : un éteignoir pour tête, une robe de fumée. */
 function moucheur(c: Pinceau, p: number, inspire: boolean): void {
   const o = Math.sin(p * T);
@@ -261,6 +307,7 @@ export class Silhouettes {
   readonly mime = serie(8, (p) => cuire(76, 92, 38, 88, (c) => mime(c, p, 1)));
   readonly mimeEveil = [0.25, 0.55, 0.85].map((e) => cuire(76, 92, 38, 88, (c) => mime(c, 0.1, e)));
   readonly reverbere = cuire(30, 100, 15, 97, reverbere);
+  readonly fiole = fiole();
 
   readonly yeux: Record<TypeEnnemi, HTMLCanvasElement> = {
     rampant: yeux((c) => {
