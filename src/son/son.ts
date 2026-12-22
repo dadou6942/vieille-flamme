@@ -1,3 +1,4 @@
+import { JOUEUR } from '../donnees/lampiste';
 import type { Evenement } from '../moteur/types';
 
 /** Gamme mineure clairsemée (Hz) : quelques notes de boîte à musique dans le vent. */
@@ -197,9 +198,20 @@ export class Son {
         this.note(207, 'sawtooth', 0.07, 0.9, 0, 0.6, 1.5);
         this.note(219, 'sawtooth', 0.07, 0.9, 0, 0.6, 1.42);
         break;
-      case 'flambee':
-        this.souffle('lowpass', 240, 3000, 0.42, 0.6);
-        this.note(58, 'sine', 0.4, 0.7, 0, 0, 0.6);
+      case 'pleine':
+        this.note(587.33, 'sine', 0.09, 0.9, 0, 0.5);
+        this.note(880, 'sine', 0.06, 1.1, 0.09, 0.5);
+        break;
+      case 'embrasement':
+        this.souffle('lowpass', 240, 4200, 0.5, 0.8);
+        this.note(58, 'sine', 0.45, 0.8, 0, 0, 0.6);
+        this.cloche(146.83, 0.05);
+        break;
+      case 'avertissement':
+        this.note(98, 'sawtooth', 0.06, 0.8, 0, 0.3, 1.7);
+        break;
+      case 'mains':
+        this.souffle('lowpass', 900, 70, 0.3, 0.3);
         break;
       case 'debutTenue':
         this.note(146.83, 'triangle', 0.12, 2.2, 0, 0.6);
@@ -223,17 +235,18 @@ export class Son {
     }
   }
 
-  /** Suit la flamme : plus elle baisse, plus le monde s'étouffe, plus le cœur s'entend. */
-  suivre(part: number, concentration: number, enJeu: boolean): void {
+  /** `vie` : plus elle est basse, plus le monde s'étouffe et le cœur s'entend. `flamme` : le feu qui gronde. */
+  suivre(vie: number, flamme: number, enJeu: boolean): void {
     if (!this.ctx || !this.actif || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
-    this.filtre.frequency.setTargetAtTime(enJeu ? 700 + 9000 * Math.pow(Math.min(1, part), 0.8) : 5000, t, 0.15);
-    this.feu.gain.setTargetAtTime(0.02 + 0.08 * Math.min(1, part) + 0.09 * concentration, t, 0.12);
-    this.vent.gain.setTargetAtTime(0.045 + 0.06 * (1 - Math.min(1, part)), t, 0.4);
+    const alerte = Math.max(0, 1 - vie / JOUEUR.seuilAlerte);
+    this.filtre.frequency.setTargetAtTime(enJeu ? 9500 - 7600 * alerte : 5000, t, 0.15);
+    this.feu.gain.setTargetAtTime(0.02 + 0.07 * flamme + (flamme >= 1 ? 0.1 : 0), t, 0.12);
+    this.vent.gain.setTargetAtTime(0.055, t, 0.4);
 
     if (t > this.prochainCrepitement) {
-      this.prochainCrepitement = t + 0.05 + Math.random() * (0.5 - 0.3 * concentration);
-      this.souffle('highpass', 1500 + Math.random() * 2600, 1300, 0.018 + Math.random() * 0.035 * (0.5 + part), 0.03);
+      this.prochainCrepitement = t + 0.05 + Math.random() * (0.5 - 0.3 * flamme);
+      this.souffle('highpass', 1500 + Math.random() * 2600, 1300, 0.018 + Math.random() * 0.035 * (0.5 + flamme), 0.03);
     }
     if (t > this.prochaineNote) {
       this.prochaineNote = t + 3.2 + Math.random() * 5;
@@ -241,8 +254,8 @@ export class Son {
       this.note(f, 'sine', 0.045, 2.8, 0, 0.9);
       if (Math.random() < 0.4) this.note(f * 0.75, 'sine', 0.032, 2.8, 0.42, 0.9);
     }
-    if (enJeu && part < 0.28 && t > this.prochainBattement) {
-      this.prochainBattement = t + 0.62 + part * 1.7;
+    if (enJeu && alerte > 0 && t > this.prochainBattement) {
+      this.prochainBattement = t + 1.1 - 0.45 * alerte;
       this.note(56, 'sine', 0.42, 0.16, 0, 0, 0.7);
       this.note(50, 'sine', 0.3, 0.2, 0.17, 0, 0.7);
     }

@@ -27,14 +27,15 @@ export const ICONES: Record<IdAmelioration, string> = {
     <path d="M32 31c-3-3 3-5 0-9" />
     <path class="a" d="M32 22c-7-5-3-11 0-18 3 7 7 13 0 18z"/>
     <path d="M28 48v8M36 46v10" stroke-width="1.3"/>`),
-  recueil: svg(`
-    <path d="M10 58c0-13 5-20 13-22l5 6M54 58c0-13-5-20-13-22l-5 6"/>
-    <path d="M20 47c4-1 7 2 12 2s8-3 12-2" stroke-width="1.4"/>
-    <path class="a" d="M32 40c-7-5-3-11 0-18 3 7 7 13 0 18z"/>
-    <g class="a" stroke-width="1.3"><path d="M32 14V8M22 18l-4-4M42 18l4-4"/></g>`),
+  manteau: svg(`
+    <path d="M25 10c2 4 12 4 14 0l9 6 5 38c-6 3-9-1-13 2-3-3-13-3-16 0-4-3-7 1-13-2l5-38z"/>
+    <path d="M25 10c0 8 3 14 7 18 4-4 7-10 7-18M32 28v26"/>
+    <path d="M21 26l-3 22M43 26l3 22M26 34l-2 18M38 34l2 18" stroke-width="1.2"/>
+    <path class="v" d="M32 46c-5-4-7-6-7-9 0-4 5-5 7-1 2-4 7-3 7 1 0 3-2 5-7 9z"/>`),
 };
 
 export const FLAMMECHE = svg('<path d="M8 15C2.500 11.500 5 7 8 1c3 6 5.500 10.500 0 14z" fill="currentColor" stroke="none"/>', '0 0 16 16');
+export const COEUR = svg('<path d="M8 14.500C3 10.500 1 8 1 5.200 1 1.500 6 .8 8 4.300 10 .8 15 1.500 15 5.200c0 2.800-2 5.300-7 9.300z" fill="currentColor" stroke="none"/>', '0 0 16 16');
 export const LAMPE = svg(
   '<path d="M4 7l6-5 6 5M5 7l1.500 11h7L15 7M10 18v10M7 28h6" stroke-width="1.500"/><path class="feu" d="M10 16c-3.500-2.500-1.500-5 0-8 1.500 3 3.500 5.500 0 8z" stroke="none"/>',
   '0 0 20 30',

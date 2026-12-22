@@ -4,10 +4,12 @@ import { calque, ENCRE, FROID, lueur, teinter, type Pinceau } from './outils';
 const RES = 2.2;
 const T = Math.PI * 2;
 
-/** Une image d'animation : silhouette d'encre + sa version ambre pour le liseré. */
+/** Une image d'animation : silhouette d'encre + ses liserés, ambre dans le halo, lune au-dehors. */
 export interface Image {
   encre: HTMLCanvasElement;
   lisere: HTMLCanvasElement;
+  /** Tout en un : ombre au sol, liseré de lune, encre. Un seul dessin par ombre hors du halo. */
+  lune: HTMLCanvasElement;
   /** Point d'ancrage (pieds) et taille, en unités. */
   ax: number;
   ay: number;
@@ -15,13 +17,32 @@ export interface Image {
   h: number;
 }
 
-function cuire(l: number, h: number, ax: number, ay: number, dessin: (c: Pinceau) => void): Image {
+/** `sol` : rayon de l'ombre posée au sol. */
+function cuire(l: number, h: number, ax: number, ay: number, dessin: (c: Pinceau) => void, sol = 13): Image {
   const k = calque(l, h, RES);
   k.c.translate(ax, ay);
   k.c.fillStyle = ENCRE;
   k.c.strokeStyle = ENCRE;
   dessin(k.c);
-  return { encre: k.toile, lisere: teinter(k.toile, '#ffb65c'), ax, ay, l, h };
+  const lisere = teinter(k.toile, '#ffc67a');
+  const nue = document.createElement('canvas');
+  nue.width = k.toile.width;
+  nue.height = k.toile.height;
+  nue.getContext('2d')!.drawImage(k.toile, 0, 0);
+  const lune = calque(l, h, RES);
+  if (sol > 0) for (const c of [lune.c, k.c]) {
+    c.save();
+    if (c === lune.c) c.translate(ax, ay);
+    else c.globalCompositeOperation = 'destination-over';
+    c.fillStyle = 'rgba(4,5,12,0.62)';
+    c.beginPath();
+    c.ellipse(0, 0, sol, sol * 0.38, 0, 0, T);
+    c.fill();
+    c.restore();
+  }
+  lune.c.drawImage(teinter(nue, '#e6eeff'), -0.7, -1.1, l, h);
+  lune.c.drawImage(nue, 0, 0, l, h);
+  return { encre: k.toile, lisere, lune: lune.toile, ax, ay, l, h };
 }
 
 function trait(c: Pinceau, largeur: number, ...pts: number[]): void {

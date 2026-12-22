@@ -1,62 +1,58 @@
 /**
- * Joue des centaines de nuits sans affichage pour régler l'équilibrage.
+ * Joue des nuits sans affichage pour régler l'équilibrage.
  * Usage : npm run equilibrage [nuits par style] [style] [première graine]
  * Pour aller vite, lancer un processus par style.
  */
 import { Partie, PAS } from '../src/moteur/partie';
+import type { Entree } from '../src/moteur/types';
 import { Pilote, type Style, type Vue } from './pilote';
 
-const N = Number(process.argv[2] ?? 60);
-const STYLES: Style[] = process.argv[3] ? [process.argv[3] as Style] : ['presse', 'moyen', 'prudent', 'fuyard', 'immobile'];
-const LIMITE = 420;
+const N = Number(process.argv[2] ?? 40);
+const STYLES: Style[] = process.argv[3] ? [process.argv[3] as Style] : ['moyen', 'presse', 'avare', 'fuyard', 'immobile', 'campeur'];
 const DEBUT = Number(process.argv[4] ?? 1000);
+const LIMITE = 420;
 
 /** Un humain ne réagit pas à 60 Hz : le pilote décide 7 fois par seconde. */
 const REACTION = 9;
 
 const vue = (p: Partie): Vue => ({
-  x: p.joueur.x, y: p.joueur.y, flamme: p.flamme, flammeMax: p.stats.flammeMax,
-  ennemis: p.ennemis, cires: p.cires, reverberes: p.reverberes,
+  x: p.joueur.x, y: p.joueur.y, vie: p.vie / p.stats.vieMax, pleine: p.pleine, niveau: p.niveau,
+  ennemis: p.ennemis, cires: p.cires, mains: p.mains, reverberes: p.reverberes,
 });
 
 const mediane = (t: number[]): number => [...t].sort((a, b) => a - b)[Math.floor(t.length / 2)] ?? NaN;
-const f = (v: number): string => (Number.isFinite(v) ? v.toFixed(0) : '–').padStart(6);
+const moy = (t: number[]): number => t.reduce((a, b) => a + b, 0) / t.length;
+const f = (v: number, l = 8): string => (Number.isFinite(v) ? v.toFixed(0) : '–').padStart(l);
 
-if (!process.argv[3]) console.log('style      victoires  durée(v)  durée(d)  niveau  ombres  flamme moy.  basse  <30 %  lampes  ennemis max');
+if (!process.argv[3]) console.log('style     gagnées %  durée(v)  durée(d)  niveau  ombres  vie moy.  lampes  embras.  max  sans bouger');
 for (const style of STYLES) {
-  const victoires: number[] = [];
-  const defaites: number[] = [];
-  const s = { niveau: [] as number[], ombres: [] as number[], moyenne: [] as number[], basse: [] as number[], sombre: [] as number[], lampes: [] as number[], max: [] as number[] };
+  const s = { v: [] as number[], d: [] as number[], niveau: [] as number[], ombres: [] as number[], vie: [] as number[], lampes: [] as number[], emb: [] as number[], max: [] as number[], tenu: [] as number[] };
   for (let n = 0; n < N; n++) {
     const p = new Partie(DEBUT + n);
     const pilote = new Pilote(style);
-    let dir = { x: 0, y: 0 };
+    let entree: Entree = { x: 0, y: 0, lache: false };
     let somme = 0;
-    let sombre = 0;
     let pas = 0;
     let max = 0;
+    let arret = 0; // instant du dernier mouvement
     while (p.temps < LIMITE && p.phase !== 'defaite' && p.phase !== 'victoire') {
       if (p.phase === 'choix') p.choisir(p.choix[0]!);
-      if (pas % REACTION === 0) dir = pilote.decider(vue(p));
-      p.avancer(PAS, dir);
-      somme += p.flamme;
-      if (p.flamme < 30) sombre++;
+      entree = pas % REACTION === 0 ? pilote.decider(vue(p)) : { ...entree, lache: false };
+      if (entree.x || entree.y) arret = p.temps;
+      p.avancer(PAS, entree);
+      somme += Math.max(0, p.vie) / p.stats.vieMax;
       max = Math.max(max, p.ennemis.length);
       pas++;
       p.relever();
     }
-    if (p.phase === 'victoire') victoires.push(p.temps);
-    else defaites.push(p.temps);
+    (p.phase === 'victoire' ? s.v : s.d).push(p.temps);
     s.niveau.push(p.niveau);
     s.ombres.push(p.bilan.ombres);
-    s.moyenne.push(somme / pas);
-    s.basse.push(p.bilan.flammeBasse);
-    s.sombre.push((100 * sombre) / pas);
+    s.vie.push((100 * somme) / pas);
     s.lampes.push(p.nbAllumes);
+    s.emb.push(p.bilan.embrasements);
     s.max.push(max);
+    s.tenu.push(p.temps - arret);
   }
-  const moy = (t: number[]): number => t.reduce((a, b) => a + b, 0) / t.length;
-  console.log(
-    `${style.padEnd(10)} ${f((100 * victoires.length) / N)} %  ${f(mediane(victoires))} s  ${f(mediane(defaites))} s ${f(moy(s.niveau))}  ${f(mediane(s.ombres))}       ${f(moy(s.moyenne))} ${f(moy(s.basse))} ${f(moy(s.sombre))}  ${moy(s.lampes).toFixed(1).padStart(6)}  ${f(moy(s.max))}`,
-  );
+  console.log(`${style.padEnd(9)} ${f((100 * s.v.length) / N, 6)} % ${f(mediane(s.v))} s ${f(mediane(s.d))} s ${f(moy(s.niveau), 6)} ${f(mediane(s.ombres))} ${f(moy(s.vie))} ${moy(s.lampes).toFixed(1).padStart(8)} ${moy(s.emb).toFixed(1).padStart(8)} ${f(moy(s.max), 5)} ${f(mediane(s.tenu), 5)} s (max ${Math.max(...s.tenu).toFixed(0)})`);
 }

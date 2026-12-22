@@ -71,27 +71,25 @@ export const QUARTIER = {
 
 export const REVERBERE = {
   /** Rayon où il faut tenir pour le rallumer. */
-  rayonTenue: 68,
-  /** Durée et flamme donnée, selon le nombre déjà allumés. */
-  duree: [9, 12, 15],
-  don: [20, 32, 44],
-  /** On ne partage pas une flamme trop faible. */
-  flammeMin: 12,
+  rayonTenue: 92,
+  /** Durée selon le nombre déjà allumés (s). Un embrasement sur place l'écourte. */
+  duree: [18, 25, 32],
   /** Vitesse à laquelle l'effort se perd si l'on s'éloigne (part par seconde). */
   oubli: 0.035,
   /** La lumière naissante aide déjà : ralenti et brûlure, proportionnels au progrès. */
-  naissance: { rayon: 120, ralenti: 0.4, brulure: 9 },
-  /** L'embrasement : souffle au moment où il se rallume. */
-  embrasement: { rayon: 280, degats: 90, flamme: 14 },
+  naissance: { rayon: 130, ralenti: 0.3, brulure: 6 },
+  /** Le souffle au moment où il se rallume, et la vie qu'il rend. */
+  souffle: { rayon: 280, degats: 90, recul: 230, vie: 25 },
 
-  /** Une fois allumé : un refuge. */
+  /** Une fois allumé : un refuge, tant que sa réserve dure. On y souffle, on ne s'y installe pas. */
   refuge: {
     rayon: 150,
     brulure: 7,
-    ralenti: 0.55,
-    /** Il rend de la flamme, mais sa réserve est limitée : on ne s'y installe pas. */
-    soin: 7,
-    reserve: 45,
-    recharge: 0.8,
+    ralenti: 0.45,
+    /** Vie rendue par seconde. */
+    soin: 4,
+    /** Secondes de protection avant que la lampe ne faiblisse, et recharge par seconde d'absence. */
+    reserve: 9,
+    recharge: 0.2,
   },
 } as const;

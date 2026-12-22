@@ -551,14 +551,14 @@ export class Decor {
 function eauNoire(): HTMLCanvasElement {
   const k = calque(240, 240, RES);
   const a = new Alea(12);
-  k.c.fillStyle = '#0d1226';
+  k.c.fillStyle = '#39456b';
   k.c.fillRect(0, 0, 240, 240);
   k.c.lineWidth = 1.2;
   for (let i = 0; i < 34; i++) {
     const x = a.entre(6, 180);
     const y = a.entre(6, 234);
     const l = a.entre(14, 52);
-    k.c.strokeStyle = `rgba(120,140,200,${a.entre(0.25, 0.6)})`;
+    k.c.strokeStyle = `rgba(176,194,240,${a.entre(0.3, 0.7)})`;
     k.c.beginPath();
     k.c.moveTo(x, y);
     k.c.quadraticCurveTo(x + l / 2, y - 3, x + l, y);

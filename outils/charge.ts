@@ -27,7 +27,8 @@ const mesurer = (n: number) => page.evaluate((n) => {
   for (let i = 0; i < 90; i++) {
     p.flamme = 100;
     let t = performance.now();
-    p.avancer(1 / 60, { x: 0, y: 0 });
+    p.vie = 100;
+    p.avancer(1 / 60, { x: 0, y: 0, lache: false });
     pas.push(performance.now() - t);
     p.relever();
     if (p.phase === 'choix') p.choisir(p.choix[0]!);
@@ -45,6 +46,7 @@ const cadence = (n: number) => page.evaluate((n) => new Promise<string>((fin) =>
   const t0 = performance.now();
   const suivre = (): void => {
     p.flamme = 100;
+    p.vie = 100;
     p.cireRecue = 0;
     for (let i = p.ennemis.length; i < n; i++) {
       const a = i * 2.4;

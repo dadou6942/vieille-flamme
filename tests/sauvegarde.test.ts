@@ -7,13 +7,18 @@ describe('la sauvegarde', () => {
   });
 
   it('se relit telle quelle', () => {
-    const s = { ...sauvegardeVide(), son: false, nuits: 4, victoires: 1, record: 3, meilleurTemps: 201.5, indicesVus: ['yeux' as const] };
+    const s = { ...sauvegardeVide(), son: false, nuits: 4, victoires: 1, record: 3, meilleurTemps: 201.5, indicesVus: ['cire' as const] };
     expect(decoder(JSON.stringify(s))).toEqual(s);
   });
 
   it('écarte les valeurs impossibles', () => {
-    const s = decoder(JSON.stringify({ version: 1, son: 'oui', nuits: -3, record: 'x', meilleurTemps: -1, indicesVus: ['yeux', 'inconnu', 7] }));
-    expect(s).toEqual({ ...sauvegardeVide(), indicesVus: ['yeux'] });
+    const s = decoder(JSON.stringify({ version: VERSION, son: 'oui', nuits: -3, record: 'x', meilleurTemps: -1, indicesVus: ['cire', 'inconnu', 7] }));
+    expect(s).toEqual({ ...sauvegardeVide(), indicesVus: ['cire'] });
+  });
+
+  it('fait relire les indices à qui a connu les anciennes règles', () => {
+    const s = decoder(JSON.stringify({ version: 1, son: false, nuits: 5, victoires: 2, record: 3, meilleurTemps: 80, indicesVus: ['cire', 'coup'] }));
+    expect(s).toEqual({ ...sauvegardeVide(), son: false, nuits: 5, victoires: 2, record: 3 });
   });
 
   it('porte toujours la version courante', () => {

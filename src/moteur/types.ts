@@ -1,13 +1,17 @@
 import type { TypeEnnemi } from '../donnees/ennemis';
 import type { FicheReverbere } from '../donnees/quartier';
 
-/** Ce que le pouce (ou le clavier) demande : un vecteur de norme 0 à 1. (0,0) = pouce levé. */
+/** Ce que le pouce (ou le clavier) demande pendant un pas. */
 export interface Entree {
+  /** Direction, de norme 0 à 1. (0, 0) = à l'arrêt. */
   x: number;
   y: number;
+  /** Vrai au seul pas où le joueur vient de lever le pouce : c'est le geste de l'embrasement. */
+  lache: boolean;
 }
 
 export type EtatEnnemi =
+  | 'emerge' // elle sort des pavés : visible, encore inoffensive
   | 'marche'
   | 'inspire' | 'fonce' | 'essouffle' // Moucheur
   | 'feinte' | 'reveil'; // Mime
@@ -36,11 +40,11 @@ export interface Ennemi {
   delaiMorsure: number;
   /** Éclair de blessure (1 → 0). */
   choc: number;
-  /** Est-il dans une lumière ? Recalculé quelques fois par seconde. */
+  /** Est-il dans le halo, sans mur entre lui et la lanterne ? Recalculé quelques fois par seconde. */
   eclaire: boolean;
   vueLibre: boolean;
   aSouffle: boolean;
-  /** Lissage d’affichage : 0 = dans le noir, 1 = pleinement visible. Sans effet sur les règles. */
+  /** Lissage d’affichage : 0 = liseré de nuit, 1 = liseré d’ambre. Sans effet sur les règles. */
   lum: number;
   phase: number;
   taille: number;
@@ -75,8 +79,9 @@ export interface Onde {
   r: number;
   rMax: number;
   degats: number;
+  recul: number;
   touches: Set<number>;
-  type: 'flambee' | 'embrasement';
+  type: 'embrasement' | 'reverbere';
 }
 
 export interface Reverbere extends FicheReverbere {
@@ -84,10 +89,17 @@ export interface Reverbere extends FicheReverbere {
   /** 0 → 1 pendant qu'on le rallume. */
   progres: number;
   enCours: boolean;
-  bloque: boolean;
-  /** Flamme que le refuge peut encore rendre. */
+  /** Secondes de protection que le refuge peut encore offrir. */
   reserve: number;
   allumeDepuis: number;
+}
+
+/** Une main de suie : d'abord un avertissement au sol, puis la frappe. */
+export interface Main {
+  x: number;
+  y: number;
+  t: number;
+  frappe: boolean;
 }
 
 export type Evenement =
@@ -99,7 +111,10 @@ export type Evenement =
   | { type: 'inspire'; x: number; y: number }
   | { type: 'charge'; x: number; y: number }
   | { type: 'reveilMime'; x: number; y: number }
-  | { type: 'flambee'; x: number; y: number; r: number }
+  | { type: 'pleine' }
+  | { type: 'embrasement'; x: number; y: number; r: number }
+  | { type: 'avertissement'; x: number; y: number }
+  | { type: 'mains'; x: number; y: number }
   | { type: 'debutTenue'; indice: number }
   | { type: 'allume'; indice: number }
   | { type: 'niveau'; niveau: number }

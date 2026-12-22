@@ -1,6 +1,6 @@
 import { INDICES, type IdIndice } from './donnees/textes';
 
-export const VERSION = 1;
+export const VERSION = 2;
 const CLE = 'dernier-lampiste';
 
 export interface Sauvegarde {
@@ -25,7 +25,10 @@ type Brut = Record<string, unknown>;
  * Migrations : MIGRATIONS[n] fait passer une sauvegarde de la version n à n+1.
  * Ne jamais modifier une migration déjà publiée ; en ajouter une.
  */
-const MIGRATIONS: Record<number, (s: Brut) => Brut> = {};
+const MIGRATIONS: Record<number, (s: Brut) => Brut> = {
+  // la vie s'est séparée de la flamme : les indices sont à relire, et l'ancien temps ne se compare plus
+  1: (s) => ({ ...s, indicesVus: [], meilleurTemps: null }),
+};
 
 const nombre = (v: unknown, defaut: number): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : defaut);
 

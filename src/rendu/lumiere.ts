@@ -6,12 +6,11 @@ const K = 0.5;
 const RAYON_MAX = 340;
 
 const HALO = lueur(256, [
-  [0, 'rgb(255,206,138)'], [0.18, 'rgb(255,184,106)'], [0.42, 'rgb(232,142,70)'], [0.66, 'rgb(178,97,46)'],
-  [0.84, 'rgb(116,60,33)'], [0.94, 'rgb(56,30,24)'], [1, 'rgb(0,0,0)'],
+  [0, 'rgba(255,222,164,1)'], [0.3, 'rgba(255,200,130,0.96)'], [0.6, 'rgba(250,172,102,0.86)'], [0.84, 'rgba(236,150,92,0.6)'],
+  [0.95, 'rgba(220,144,100,0.3)'], [1, 'rgba(200,140,110,0)'],
 ]);
-const COEUR = lueur(128, [[0, 'rgb(255,226,168)'], [0.55, 'rgb(255,190,108)'], [0.8, 'rgb(214,124,56)'], [1, 'rgb(0,0,0)']]);
-const POINT = lueur(64, [[0, 'rgb(255,176,92)'], [0.4, 'rgb(120,64,26)'], [1, 'rgb(0,0,0)']]);
-const POINT_FROID = lueur(64, [[0, 'rgb(120,152,226)'], [0.4, 'rgb(44,60,112)'], [1, 'rgb(0,0,0)']]);
+const POINT = lueur(64, [[0, 'rgba(255,196,112,1)'], [0.45, 'rgba(250,160,84,0.5)'], [1, 'rgba(230,140,80,0)']]);
+const POINT_FROID = lueur(64, [[0, 'rgba(206,222,255,1)'], [0.45, 'rgba(160,188,255,0.45)'], [1, 'rgba(130,160,240,0)']]);
 
 /** Trace l'ombre portée d'un rectangle, vue depuis (lx, ly). */
 function ombre(c: Pinceau, r: Rect, lx: number, ly: number): void {
@@ -37,19 +36,16 @@ function ombre(c: Pinceau, r: Rect, lx: number, ly: number): void {
 const touche = (r: Rect, x: number, y: number, rayon: number): boolean =>
   r.x < x + rayon && r.x + r.l > x - rayon && r.y < y + rayon && r.y + r.h > y - rayon;
 
-/** Peint un halo occulté par les murs dans un calque dont le centre est la source. */
-function peindreHalo(c: Pinceau, taille: number, x: number, y: number, r: number, murs: readonly Rect[], coeur: number): void {
+/** Peint un halo occulté par les murs dans un calque transparent dont le centre est la source. */
+function peindreHalo(c: Pinceau, taille: number, x: number, y: number, r: number, murs: readonly Rect[]): void {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalCompositeOperation = 'source-over';
-  c.fillStyle = '#000';
-  c.fillRect(0, 0, taille, taille);
+  c.clearRect(0, 0, taille, taille);
   c.setTransform(K, 0, 0, K, taille / 2 - x * K, taille / 2 - y * K);
   c.drawImage(HALO, x - r, y - r, r * 2, r * 2);
-  if (coeur > 0) {
-    c.globalCompositeOperation = 'lighten';
-    c.drawImage(COEUR, x - coeur, y - coeur, coeur * 2, coeur * 2);
-    c.globalCompositeOperation = 'source-over';
-  }
+  // derrière un mur, l'ambre s'efface : il reste le bleu de la nuit
+  c.globalCompositeOperation = 'destination-out';
+  c.fillStyle = '#000';
   for (const m of murs) if (touche(m, x, y, r)) ombre(c, m, x, y);
 }
 
@@ -60,7 +56,7 @@ export interface Fanal {
   y: number;
 }
 
-/** Carte de lumière : la scène est multipliée par elle. Sans flamme, il ne reste que la Nuit. */
+/** Carte de lumière : la scène est multipliée par elle. Partout une nuit bleue lisible, et de l'ambre posé dessus. */
 export class Lumiere {
   readonly toile = document.createElement('canvas');
   private readonly c = this.toile.getContext('2d')!;
@@ -83,13 +79,11 @@ export class Lumiere {
     this.c.globalAlpha = 1;
     this.c.fillStyle = ambiance;
     this.c.fillRect(0, 0, w, hh);
-    // le maximum plutôt que la somme : deux feux voisins restent ambre au lieu de blanchir
-    this.c.globalCompositeOperation = 'lighten';
   }
 
-  halo(x: number, y: number, r: number, coeur: number, murs: readonly Rect[], force = 1): void {
+  halo(x: number, y: number, r: number, murs: readonly Rect[], force = 1): void {
     const t = this.tampon.toile.width;
-    peindreHalo(this.tampon.c, t, x, y, Math.min(r, RAYON_MAX), murs, coeur);
+    peindreHalo(this.tampon.c, t, x, y, Math.min(r, RAYON_MAX), murs);
     this.c.globalAlpha = force;
     this.c.drawImage(this.tampon.toile, (x - this.gx) * K - t / 2, (y - this.gy) * K - t / 2);
     this.c.globalAlpha = 1;
@@ -99,7 +93,7 @@ export class Lumiere {
   static fanal(x: number, y: number, r: number, murs: readonly Rect[]): Fanal {
     const taille = Math.ceil(r * 2 * K);
     const k = calque(taille, taille, 1);
-    peindreHalo(k.c, taille, x, y, r, murs, r * 0.4);
+    peindreHalo(k.c, taille, x, y, r, murs);
     return { toile: k.toile, taille, x, y };
   }
 

@@ -1,9 +1,9 @@
 import { AMELIORATIONS, type IdAmelioration } from '../donnees/ameliorations';
-import { FLAMME } from '../donnees/flamme';
+import { FLAMME, JOUEUR } from '../donnees/lampiste';
 import { INDICES, TEXTES, type IdIndice } from '../donnees/textes';
 import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
-import { FILET, FLAMMECHE, ICONES, LAMPE, PAUSE, SON_NON, SON_OUI } from './icones';
+import { COEUR, FILET, FLAMMECHE, ICONES, LAMPE, PAUSE, SON_NON, SON_OUI } from './icones';
 
 const ROMAINS = ['', 'I', 'II', 'III', 'IV', 'V'];
 
@@ -27,14 +27,16 @@ export interface Actions {
 
 export class Interface {
   private readonly hud: HTMLElement;
-  private readonly chandelle: HTMLElement;
+  private readonly vie: HTMLElement;
+  private readonly flamme: HTMLElement;
+  private readonly rang: HTMLElement;
   private readonly cire: HTMLElement;
   private readonly lampes: HTMLElement;
   private readonly minuteur: HTMLElement;
   private readonly indice: HTMLElement;
   private readonly lieu: HTMLElement;
   private ecran: HTMLElement | null = null;
-  private dernier = { f: -1, c: -1, l: -1, t: -1, basse: false };
+  private dernier = { v: -1, f: -1, c: -1, n: -1, l: -1, t: -1, basse: false, pleine: false };
   private finIndice = 0;
   private finLieu = 0;
   private file: string[] = [];
@@ -46,13 +48,15 @@ export class Interface {
       <div class="hud" hidden>
         <button class="rond" data-pause aria-label="Pause">${PAUSE}</button>
         <div class="jauges">
-          <div class="chandelle" role="meter" aria-label="Flamme" aria-valuemin="0" aria-valuemax="100"><i></i><b>${FLAMMECHE}</b></div>
-          <div class="cire" aria-hidden="true"><i></i></div>
-          <div class="sous"><span class="lampes"></span><span class="minuteur"></span></div>
+          <div class="jauge vie" role="meter" aria-label="Vie" aria-valuemin="0">${COEUR}<div><i></i></div><b></b></div>
+          <div class="jauge flamme" role="meter" aria-label="Flamme" aria-valuemin="0" aria-valuemax="100">${FLAMMECHE}<div><i></i></div><b></b></div>
+          <div class="sous"><span class="lampes"></span><span class="niveau"><span class="rang"></span><span class="cire" aria-hidden="true"><i></i></span></span><span class="minuteur"></span></div>
         </div>
         ${this.boutonSon()}
       </div>`);
-    this.chandelle = this.hud.querySelector('.chandelle')!;
+    this.vie = this.hud.querySelector('.vie')!;
+    this.flamme = this.hud.querySelector('.flamme')!;
+    this.rang = this.hud.querySelector('.rang')!;
     this.cire = this.hud.querySelector('.cire')!;
     this.lampes = this.hud.querySelector('.lampes')!;
     this.minuteur = this.hud.querySelector('.minuteur')!;
@@ -137,14 +141,12 @@ export class Interface {
     const cartes = p.choix.map((id) => {
       const a = AMELIORATIONS[id];
       return `
-        <button class="carte" data-id="${id}">
+        <button class="carte ${a.famille}" data-id="${id}">
           ${ICONES[id]}
           <div>
+            <small class="famille">${TEXTES.familles[a.famille]}</small>
             <h3>${a.nom}<small>${ROMAINS[p.niveaux[id] + 1]}</small></h3>
-            <dl>
-              <div class="gain"><dt>${TEXTES.puissance}</dt><dd>${a.gain}</dd></div>
-              <div class="prix"><dt>${TEXTES.lumiere}</dt><dd>${a.prix}</dd></div>
-            </dl>
+            <p>${a.effet}</p>
           </div>
         </button>`;
     });
@@ -176,7 +178,7 @@ export class Interface {
           <dt>${b.lampes}</dt><dd>${p.nbAllumes} sur ${p.reverberes.length}</dd>
           <dt>${b.temps}</dt><dd>${duree(p.temps)}</dd>
           <dt>${b.ombres}</dt><dd>${p.bilan.ombres}</dd>
-          ${victoire ? `<dt>${b.basse}</dt><dd>${Math.round(p.bilan.flammeBasse)}</dd>` : ''}
+          <dt>${b.embrasements}</dt><dd>${p.bilan.embrasements}</dd>
         </dl>
         <div class="actions">
           <button class="principal" data-jouer>${t.bouton}</button>
@@ -195,21 +197,36 @@ export class Interface {
   entrerEnJeu(): void {
     this.fermer();
     this.hud.hidden = false;
-    this.dernier = { f: -1, c: -1, l: -1, t: -1, basse: false };
+    this.dernier = { v: -1, f: -1, c: -1, n: -1, l: -1, t: -1, basse: false, pleine: false };
+    this.vie.classList.remove('basse');
+    this.flamme.classList.remove('pleine');
   }
 
   suivre(p: Partie): void {
-    const f = Math.round((p.flamme / p.stats.flammeMax) * 200) / 200;
+    const v = Math.ceil(p.vie);
+    const f = Math.round(p.flamme);
     const c = Math.round(p.progresNiveau * 100) / 100;
     const t = Math.floor(p.temps);
     const d = this.dernier;
-    if (f !== d.f) {
-      this.chandelle.style.setProperty('--f', String(f));
-      this.chandelle.setAttribute('aria-valuenow', String(Math.round(f * 100)));
-      d.f = f;
+    if (v !== d.v) {
+      d.v = v;
+      this.vie.style.setProperty('--p', String(Math.min(1, v / p.stats.vieMax)));
+      this.vie.setAttribute('aria-valuenow', String(v));
+      this.vie.setAttribute('aria-valuemax', String(p.stats.vieMax));
+      this.vie.querySelector('b')!.textContent = String(v);
+      const basse = v < p.stats.vieMax * JOUEUR.seuilAlerte;
+      if (basse !== d.basse) this.vie.classList.toggle('basse', (d.basse = basse));
     }
-    const basse = p.flamme < FLAMME.seuilAlerte;
-    if (basse !== d.basse) this.chandelle.classList.toggle('basse', (d.basse = basse));
+    if (f !== d.f) {
+      d.f = f;
+      this.flamme.style.setProperty('--p', String(f / FLAMME.max));
+      this.flamme.setAttribute('aria-valuenow', String(f));
+      if (p.pleine !== d.pleine) {
+        this.flamme.classList.toggle('pleine', (d.pleine = p.pleine));
+        this.flamme.querySelector('b')!.textContent = p.pleine ? TEXTES.lache : '';
+      }
+    }
+    if (p.niveau !== d.n) this.rang.textContent = `Niv. ${(d.n = p.niveau)}`;
     if (c !== d.c) this.cire.style.setProperty('--c', String((d.c = c)));
     if (t !== d.t) {
       d.t = t;

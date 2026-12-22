@@ -1,5 +1,6 @@
 import './interface/style.css';
 import { AMELIORATIONS, type IdAmelioration } from './donnees/ameliorations';
+import { FLAMME } from './donnees/lampiste';
 import { REVERBERE } from './donnees/quartier';
 import { Commandes } from './entree';
 import { Interface } from './interface/interface';
@@ -61,7 +62,6 @@ const ui = new Interface(document.querySelector('#interface')!, {
     etat = 'jeu';
     ui.entrerEnJeu();
     ui.indiquer('marcher');
-    ui.indiquer('lacher');
     ui.indiquer('lueur');
   },
   pause: suspendre,
@@ -93,7 +93,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
 function suspendre(): void {
   if (etat !== 'jeu') return;
   etat = 'pause';
-  commandes.lacher();
+  commandes.oublier();
   ui.montrerPause();
 }
 
@@ -109,7 +109,7 @@ function revenirAuSeuil(): void {
 function conclure(victoire: boolean): void {
   etat = 'fin';
   finDans = victoire ? 3.4 : 1.9;
-  commandes.lacher();
+  commandes.oublier();
   save.nuits++;
   save.record = Math.max(save.record, partie.nbAllumes);
   if (victoire) {
@@ -127,6 +127,16 @@ function recevoir(e: Evenement): void {
       gel = e.souffle ? 0.09 : 0.045;
       ui.indiquer('coup');
       break;
+    case 'pleine':
+      ui.indiquer('pleine', true);
+      break;
+    case 'embrasement':
+      gel = 0.05;
+      ui.indiquer('garder');
+      break;
+    case 'avertissement':
+      ui.indiquer('mains', true);
+      break;
     case 'cire':
       ui.indiquer('cire');
       break;
@@ -137,6 +147,7 @@ function recevoir(e: Evenement): void {
       ui.indiquer('mime', true);
       break;
     case 'debutTenue':
+      if (save.indicesVus.includes('reverbere')) ui.indiquer('avance');
       ui.indiquer('reverbere', true);
       break;
     case 'allume': {
@@ -147,7 +158,7 @@ function recevoir(e: Evenement): void {
     }
     case 'niveau':
       etat = 'choix';
-      commandes.lacher();
+      commandes.oublier();
       ui.montrerChoix(partie);
       break;
     case 'defaite':
@@ -158,12 +169,6 @@ function recevoir(e: Evenement): void {
       break;
     default:
   }
-}
-
-function observer(): void {
-  if (partie.reverberes.some((r) => r.bloque)) ui.indiquer('faible', true);
-  const j = partie.joueur;
-  if (partie.temps > 4 && partie.ennemis.some((e) => e.etat !== 'feinte' && !e.eclaire && Math.hypot(e.x - j.x, e.y - j.y) < 260)) ui.indiquer('yeux');
 }
 
 // ───────── performances : on baisse la définition plutôt que la fluidité ─────────
@@ -198,7 +203,6 @@ function image(maintenant: number): void {
       }
       if (n === 6) accumulateur = 0;
       for (const e of partie.relever()) recevoir(e);
-      observer();
     }
     ui.suivre(partie);
     ui.animer(dt);
@@ -209,7 +213,7 @@ function image(maintenant: number): void {
 
   const fige = etat === 'pause' || etat === 'choix';
   rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null);
-  son.suivre(partie.phase === 'defaite' ? 0 : partie.flamme / 100, partie.joueur.concentration, etat === 'jeu');
+  son.suivre(partie.vie / partie.stats.vieMax, partie.flamme / FLAMME.max, etat === 'jeu');
   requestAnimationFrame(image);
 }
 

@@ -45,7 +45,7 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string): void
   c.rotate(penche);
 
   // écharpe : seul bleu clair de la silhouette
-  c.strokeStyle = '#8ea6dc';
+  c.strokeStyle = '#e9efff';
   c.lineWidth = 2.6;
   c.beginPath();
   c.moveTo(-1, -29);
@@ -53,7 +53,8 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string): void
   c.stroke();
 
   // manteau
-  c.fillStyle = '#0d1222';
+  // un bleu de drap, pas de l'encre : on ne le confond jamais avec une ombre
+  c.fillStyle = '#35447a';
   c.beginPath();
   c.moveTo(-5, -30);
   c.quadraticCurveTo(-10, -18, -11.5 - traine, -4 + m);
@@ -72,7 +73,7 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string): void
   c.moveTo(5.2, -29.4);
   c.quadraticCurveTo(8.6, -18, 9.5 - traine * 0.3, -5);
   c.stroke();
-  c.strokeStyle = 'rgba(150,172,226,0.5)';
+  c.strokeStyle = 'rgba(190,208,250,0.6)';
   c.lineWidth = 0.8;
   c.beginPath();
   for (const [x0, x1] of [[-2.4, -6.5], [0.2, -1.4], [2.6, 3.8]] as const) {
@@ -84,13 +85,13 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string): void
   // bras et perche
   const l = lanterne({ ...p, sens: 1 });
   const py = -l.y > 22 ? -43 : l.y - 9;
-  c.strokeStyle = '#0a0d18';
+  c.strokeStyle = '#2a3663';
   c.lineWidth = 3;
   c.beginPath();
   c.moveTo(3, -25);
   c.lineTo(9 - p.concentration * 3, -20 + p.concentration * 2);
   c.stroke();
-  c.strokeStyle = '#2a2235';
+  c.strokeStyle = '#8a6a52';
   c.lineWidth = 1.7;
   c.beginPath();
   c.moveTo(6, -8);
@@ -110,14 +111,14 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string): void
   c.arc(0.6, -32.5, 4.3, 0, T);
   c.fill();
   // le col remonté : on ne voit jamais son visage
-  c.fillStyle = '#8ea6dc';
+  c.fillStyle = '#e9efff';
   c.beginPath();
   c.moveTo(-4, -30.6);
   c.quadraticCurveTo(1, -26.6, 5, -30.4);
   c.quadraticCurveTo(4.6, -27, 1, -26.4);
   c.quadraticCurveTo(-3, -26.8, -4, -30.6);
   c.fill();
-  c.fillStyle = '#0a0d18';
+  c.fillStyle = '#232d54';
   c.beginPath();
   c.ellipse(0.4, -35.4, 9.4, 2.3, 0.06, 0, T);
   c.fill();
@@ -136,7 +137,7 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string): void
   c.moveTo(5.4, -45.8);
   c.quadraticCurveTo(4.3, -41, 5.7, -36.6);
   c.stroke();
-  c.strokeStyle = '#8ea6dc';
+  c.strokeStyle = '#e9efff';
   c.lineWidth = 1.2;
   c.beginPath();
   c.moveTo(-4.6, -37.6);

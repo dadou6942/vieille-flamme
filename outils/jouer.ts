@@ -36,19 +36,20 @@ const prendre = async (nom: string): Promise<void> => {
   await page.screenshot({ path: `${dossier}/${String(n++).padStart(2, '0')}-${nom}.png` });
 };
 
-interface Instantane extends Vue { etat: string; phase: string; temps: number; niveau: number; concentration: number; progres: number; inspire: boolean; reveil: boolean; onde: boolean; morts: number; allumes: number }
+interface Instantane extends Vue { etat: string; phase: string; temps: number; flamme: number; frappe: boolean; progres: number; inspire: boolean; reveil: boolean; onde: boolean; morts: number; allumes: number }
 const lire = (): Promise<Instantane> => page.evaluate(() => {
   const l = (window as unknown as { lampiste: { partie: import('../src/moteur/partie').Partie; etat: string } }).lampiste;
   const p = l.partie;
   return {
-    etat: l.etat, phase: p.phase, temps: p.temps, niveau: p.niveau, concentration: p.joueur.concentration,
-    x: p.joueur.x, y: p.joueur.y, flamme: p.flamme, flammeMax: p.stats.flammeMax,
+    etat: l.etat, phase: p.phase, temps: p.temps, niveau: p.niveau,
+    x: p.joueur.x, y: p.joueur.y, vie: p.vie / p.stats.vieMax, pleine: p.pleine, flamme: p.flamme,
     ennemis: p.ennemis.map(({ x, y, type, etat, viseX, viseY }) => ({ x, y, type, etat, viseX, viseY })),
     cires: p.cires.map(({ x, y }) => ({ x, y })),
-    reverberes: p.reverberes.map(({ x, y, allume, bloque }) => ({ x, y, allume, bloque })),
+    reverberes: p.reverberes.map(({ x, y, allume, progres }) => ({ x, y, allume, progres })),
+    mains: p.mains.map(({ x, y, frappe }) => ({ x, y, frappe })), frappe: p.mains.some((m) => m.frappe && m.t < 1.2),
     progres: Math.max(...p.reverberes.map((r) => (r.allume ? 0 : r.progres))),
     inspire: p.ennemis.some((e) => e.etat === 'inspire' && e.t > 0.45), reveil: p.ennemis.some((e) => e.type === 'mime' && e.etat !== 'feinte' && Math.hypot(e.x - p.joueur.x, e.y - p.joueur.y) < 150),
-    onde: p.ondes.length > 0, morts: p.bilan.ombres, allumes: p.nbAllumes,
+    onde: p.ondes.some((o) => o.type === 'embrasement' && o.r > 70), morts: p.bilan.ombres, allumes: p.nbAllumes,
   };
 });
 
@@ -68,18 +69,28 @@ while ((Date.now() - debut) / 1000 < limite) {
     continue;
   }
   const d = pilote.decider(v);
-  if (d.x || d.y) {
+  if (d.lache) {
+    // l'embrasement demande un pouce posé, puis levé
+    if (!pose) await toucher('touchStart', base.x, base.y);
+    await prendre('pleine');
+    await toucher('touchEnd');
+    pose = false;
+    if (!prises.has('embrasement')) {
+      await page.waitForTimeout(110);
+      await prendre('embrasement');
+    }
+  } else if (d.x || d.y) {
     if (!pose) { await toucher('touchStart', base.x, base.y); pose = true; }
     await toucher('touchMove', base.x + d.x * 40, base.y + d.y * 40);
   } else if (pose) { await toucher('touchEnd'); pose = false; }
   if (v.temps > 3) await prendre('marche');
-  if (v.concentration === 1 && v.temps > 5) await prendre('concentration');
   if (v.progres > 0.5) await prendre('tenue');
   if (v.allumes > 0) await prendre('allume');
   if (v.inspire) await prendre('moucheur');
   if (v.reveil) await prendre('mime');
-  if (v.onde && v.allumes === 0) await prendre('flambee');
-  if (v.flamme < 22) await prendre('flamme-basse');
+  if (v.mains.some((m) => !m.frappe)) await prendre('mains-avertissement');
+  if (v.frappe) await prendre('mains');
+  if (v.vie < 0.3) await prendre('vie-basse');
   if (v.ennemis.length > 45) await prendre('foule');
   if (v.allumes > 1) await prendre('deux-lampes');
   await page.waitForTimeout(70);
@@ -87,5 +98,5 @@ while ((Date.now() - debut) / 1000 < limite) {
 if (pose) await toucher('touchEnd');
 await prendre('dernier-instant');
 if (v.etat === 'fin') { await page.waitForTimeout(4200); await prendre(`fin-${v.phase}`); }
-console.log(JSON.stringify({ phase: v.phase, etat: v.etat, temps: Math.round(v.temps), niveau: v.niveau, flamme: Math.round(v.flamme), ombres: v.morts, allumes: v.allumes, erreurs }));
+console.log(JSON.stringify({ phase: v.phase, etat: v.etat, temps: Math.round(v.temps), niveau: v.niveau, vie: Math.round(v.vie * 100), flamme: Math.round(v.flamme), ombres: v.morts, allumes: v.allumes, erreurs }));
 await nav.close();

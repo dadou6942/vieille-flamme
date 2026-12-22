@@ -2,6 +2,8 @@ export const ENCRE = '#05070f';
 export const AMBRE = '#ffae4a';
 export const AMBRE_CLAIR = '#ffe2ab';
 export const FROID = '#a9c4ff';
+/** La vie : seul rouge du jeu, pour qu'on ne la confonde jamais avec la flamme. */
+export const SANG = '#ee5a72';
 
 export type Pinceau = CanvasRenderingContext2D;
 
