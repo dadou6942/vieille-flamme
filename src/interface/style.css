@@ -39,6 +39,16 @@
 }
 
 :root[data-court] { --bas: 0px; }
+/*
+  Jeu installé sur iPhone : une page haute de 100 % est mesurée sans la barre d'état, et rien ne se dessine dans la bande
+  qui manque. Une racine haute de 100vh, elle, fait grandir la page à tout l'écran une demi-seconde après l'ouverture.
+*/
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh !important; }
+}
+:root[data-installe], :root[data-installe] body { height: 100vh; }
+/* et si une bande reste malgré tout, elle prend la couleur de ce qui la touche */
+:root:has(#interface[data-ecran]) { background: var(--fond); }
 /* jeu installé sur iPhone : la barre d'état floute un peu plus bas que la zone sûre */
 @media (orientation: portrait) {
   :root[data-installe] { --haut: calc(env(safe-area-inset-top, 0px) + 12px); }

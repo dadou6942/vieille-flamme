@@ -127,7 +127,7 @@ Refaite après l’étape 3, qui la montrait vieillie : une seule police ancienn
 - **L’ambre plein est réservé** au geste principal de l’écran et à ce qui attend. Il reste la couleur de la flamme.
 - **Le détail monte du bas** dans une feuille, là où est le pouce. Toucher à côté la referme. La fonte s’y lit en image : trois places, une flèche, le résultat.
 - **En jeu, tout part de la médaille du niveau** : la vie et la cire s’y accrochent. Un conseil est une étiquette ; une phrase du récit reste gravée sur la rue.
-- **La taille de l’écran se relit à chaque image** (`src/ecran.ts`). Sur iPhone, Safari annonce une rotation avant d’en connaître le résultat, et peut mesurer la page trop courte de la hauteur de la barre d’état : l’image s’étirait, avec une bande vide en bas. Un test joue ce scénario.
+- **La taille de l’écran se relit à chaque image** (`src/ecran.ts`). Sur iPhone, Safari annonce une rotation avant d’en connaître le résultat, et peut mesurer la page trop courte de la hauteur de la barre d’état : l’image s’étirait, avec une bande vide en bas. Un test joue ce scénario. Et comme rien ne se dessine hors de la page, la racine fait `100vh` quand le jeu est installé : la page grandit alors à tout l’écran une demi-seconde après l’ouverture ([mesures et explication](https://github.com/LivingSparks10/ios-pwa-status-bar-gap)).
 - **Ce qui a été regardé** : l’organisation des écrans de jeux de téléphone récents (Survivor.io, Archero 2, Bonfire Survivors, Pokémon JCC Pocket, mo.co) et la sobriété de *Hollow Knight: Silksong* et de *Warhammer Survivors*. Des principes seulement : aucun visuel, icône, texte ou nom n’en vient.
 
 ### Le reste
