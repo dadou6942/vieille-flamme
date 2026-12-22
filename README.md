@@ -2,7 +2,7 @@
 
 *Le soleil est mort un mardi. Il restait quelqu’un pour allumer les lampes.*
 
-Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toutes seules ce qui entre dans ton **cercle** ; la **cire** des ombres te fait monter de niveau ; les **réverbères** que tu rallumes te protègent. Au cinquième, quelqu’un vient. Après lui, l’aube.
+Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toutes seules ce qui entre dans ton **cercle** ; la **cire** des ombres te fait monter de niveau ; les **réverbères** que tu rallumes te protègent. Au cinquième, quelqu’un vient. Après lui, l’aube. Et entre les nuits, une **cité** qui se rallume fenêtre par fenêtre.
 
 **Jouer :** https://dadou6942.github.io/vieille-flamme/
 
@@ -11,11 +11,11 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | Étape | Contenu | État |
 |---|---|---|
 | 1. Prototype | Un quartier, 3 ennemis, 6 améliorations, 3 réverbères | Validé |
-| 2. La nuit complète | 5 réverbères, le Veilleur Creux, l’aube, 6 armes et leurs évolutions, les Veuves de suie, et déjà un atelier entre les nuits | En attente de retour |
-| 3. Entre les nuits | Équipement à raretés, la cité qui se rallume et ses habitants | À faire |
+| 2. La nuit complète | 5 réverbères, le Veilleur Creux, l’aube, 6 armes et leurs évolutions, les Veuves de suie, et déjà un atelier entre les nuits | Validé |
+| 3. Entre les nuits | Équipement à quatre grades et fusion par trois, la cité qui se rallume, ses trois habitants et leurs demandes, les présages | En attente de retour |
 | 4. Finition | Son, effets, équilibrage, accessibilité, performances | À faire |
 
-La question posée par l’étape 2 : **une fois la nuit finie, a-t-on envie d’en lancer une autre ?**
+La question posée par l’étape 3 : **après quelques nuits, sait-on toujours pourquoi on y retourne ?**
 
 ## Jouer
 
@@ -27,7 +27,14 @@ La question posée par l’étape 2 : **une fois la nuit finie, a-t-on envie d�
 - **Faire évoluer une arme** : au niveau V, avec l’objet qui lui répond. La carte dit lequel.
 - **Ouvrir les coffrets** : trois par nuit, signalés par une lueur dorée. Chacun offre un choix.
 - **Marcher sur une fiole d’huile** : tout s’embrase autour. Il y en a une près de chaque réverbère, et les gros ennemis en lâchent.
-- **Entre les nuits** : les étincelles gagnées, même en perdant, s’échangent à l’atelier contre des talents qui restent. Les lampes rallumées, toutes nuits comptées, ouvrent d’autres armes de départ. Chaque aube ouvre une nuit plus profonde.
+
+Entre les nuits, tout se gagne en jouant, même une nuit perdue :
+
+- **L’atelier** : les étincelles s’échangent contre des talents qui restent.
+- **La malle** : les lampes rallumées, les coffrets et l’aube laissent des objets. On en porte quatre : coiffe, habit, outil, souvenir. Chacun a un effet, et un pouvoir qui se réveille au grade Braise. **Trois objets pareils en font un meilleur** : Cendre, Braise, Flamme, Soleil. S’il n’en manque qu’un, le fondeur le remplace contre des étincelles.
+- **La cité** : les lampes, toutes nuits comptées, font revenir les habitants et rallument les grandes silhouettes de la ville. Blanche la cirière, Anselme le fondeur et Mahaut la veuve du guet ont chacun quatre demandes, et donnent des armes de départ et des objets introuvables autrement.
+- **Les présages** : Mahaut annonce des nuits plus rudes sur un point, et mieux payées. On les choisit, ou non.
+- **Les nuits profondes** : chaque aube en ouvre une de plus, plus dure et plus généreuse.
 
 Au clavier : flèches ou ZQSD pour marcher, `1` `2` `3` pour choisir, `Échap` pour la pause, `M` pour le son.
 
@@ -48,18 +55,20 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 `npx tsx outils/jouer.ts moyen 7 60` joue une vraie partie au toucher et range des captures dans `captures/` ;
 `npx tsx outils/charge.ts` mesure le jeu avec 300 ombres, trois armes évoluées et le Veilleur.
 
+`npx tsx outils/carriere.ts curieux 20` enchaîne vingt nuits avec la même sauvegarde : c’est l’outil pour régler le rythme de la progression.
+
 ### Organisation
 
 | Dossier | Rôle |
 |---|---|
-| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, objets, talents, vagues, quartier |
-| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes, `veilleur.ts` pour le boss |
-| `src/rendu/` | Canvas 2D : décor et silhouettes dessinés en code, carte de lumière, particules |
+| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues, quartier. `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts` |
+| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes, `veilleur.ts` pour le boss, `cite.ts` pour ce qui se passe entre les nuits |
+| `src/rendu/` | Canvas 2D : décor et silhouettes dessinés en code, carte de lumière, particules. `cite.ts` pour le panorama de la ville |
 | `src/son/` | Ambiance et effets synthétisés (WebAudio) |
-| `src/interface/` | Jauges, écrans, choix d’amélioration, atelier |
+| `src/interface/` | Jauges, écrans, choix d’amélioration, atelier, malle, cité |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
 
-Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`.
+Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la profondeur, l’équipement et le présage : `… cloche 2 3 a1 ailes`.
 
 ## Choix de conception
 
@@ -82,16 +91,31 @@ Les règles actuelles :
 
 ### L’étape 2
 
-- **Une première version de l’atelier dès maintenant**, alors qu’elle était prévue à l’étape 3 : sans rien à gagner d’une nuit à l’autre, on ne relançait pas. L’équipement à raretés et les habitants restent pour l’étape 3.
+- **Une première version de l’atelier dès maintenant**, alors qu’elle était prévue à l’étape 3 : sans rien à gagner d’une nuit à l’autre, on ne relançait pas. L’équipement à grades et les habitants sont venus à l’étape 3.
 - **On gagne toujours quelque chose.** Une nuit perdue, ou abandonnée, rapporte ses étincelles et ses lampes. L’écran de fin dit ce que la suivante peut ouvrir. Rien ne s’achète autrement qu’en jouant, rien ne fait attendre.
 - **La première nuit n’est pas faite pour être gagnée à coup sûr.** Sans talent, le pilote `curieux` voit l’aube entre une fois sur six et une fois sur deux, selon l’arme de départ ; avec deux rangs partout, 12 fois sur 12.
 - **La cinquième lampe ne termine rien, elle réveille.** Le Veilleur a une vie fixe : arriver tôt est possible, mais on y arrive moins armé.
 - **Tous les coups du Veilleur sont marqués au sol avant de tomber**, et un test l’exige. L’attirer près d’une lampe allumée lui fait perdre moitié plus de vie : les lampes servent encore à la fin.
 - **La Veuve de suie est lente, ses larmes aussi.** La lumière d’un réverbère qu’on tient les sèche, pour ne jamais retrouver le défaut du deuxième essai.
 - **La Grande Flambée est devenue la cloche**, une arme à part entière. Le bronze résonne dans les grands corps creux : l’Ancien et le Veilleur en souffrent davantage.
-- **Quatre armes peuvent ouvrir la nuit** (lanterne, encensoir, cloche, perche). Les cierges et les phalènes ne se trouvent qu’en chemin.
+- **Quatre armes peuvent ouvrir la nuit** (lanterne, encensoir, cloche, perche). Les cierges et les phalènes ne se trouvaient qu’en chemin ; depuis l’étape 3, Blanche et Mahaut peuvent les confier.
 - **Une évolution prête est toujours proposée** au niveau suivant : aucune chance à tenter.
 - **Trois guides au plus au bord de l’écran**, la lampe la plus proche en premier : cinq se mélangeaient.
+
+### L’étape 3
+
+- **La cité est l’écran d’accueil.** C’est elle qu’on rallume, on doit donc la voir changer à chaque retour, sans ouvrir de menu. Chaque réverbère allume des fenêtres, chaque habitant rentré la sienne, et sept monuments s’éclairent un par un.
+- **Quatre places et douze objets, pas davantage.** Trois objets par place suffisent pour hésiter, et l’on retrouve vite des pareils. La malle tient sur un écran.
+- **Le grade se lit deux fois**, par la couleur et par quatre losanges : la couleur seule exclut une partie des joueurs.
+- **Un objet de Cendre dit déjà ce qu’il deviendra.** Son pouvoir est écrit, en gris, avant de se réveiller.
+- **Le hasard choisit les trouvailles, mais il est bordé.** On retrouve plus souvent ce qu’on porte et ce qu’on a déjà en double, et la première trouvaille d’une aube est toujours au moins une Braise.
+- **Rien ne se perd.** Fondre ne retire jamais au Lampiste un meilleur objet, et « tout fondre » ne dépense jamais d’étincelles.
+- **Les demandes se comptent toutes seules en jouant**, plusieurs nuits s’il le faut. Elles se relisent pendant la pause.
+- **L’équipement ne remplace pas la marche.** Les pouvoirs qui figent, repoussent ou soignent s’usent quand on s’installe loin des lampes. Un test le vérifie, tout équipé au grade Soleil.
+- **Les nuits 1 et 2 n’ont pas changé.** À partir de la troisième, la Nuit durcit de plus en plus vite, pour garder un adversaire à qui a tout. Le pilote `curieux`, équipement et talents au plus haut, gagne environ deux nuits 5 sur trois, une nuit 6 sur deux, et aucune nuit 8 (14 essais chacune).
+- **Les derniers rangs de l’atelier coûtent plus cher** : tout s’achetait en une dizaine de nuits. Les talents déjà pris restent acquis.
+- **Une sauvegarde de l’étape 2 est reprise telle quelle**, avec en cadeau un objet par nuit déjà jouée, huit au plus.
+- **Le Veilleur Creux a une histoire.** Elle se lit dans ce que dit Mahaut, à qui veut bien l’aider.
 
 ### Le reste
 

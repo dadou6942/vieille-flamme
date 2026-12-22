@@ -21,7 +21,8 @@ const E = {
   flair: { cire: 0.06 },
 } satisfies Partial<Record<IdTalent, Effets>>;
 
-const RANGS = [12, 22, 36, 54, 78];
+/** Les premiers rangs se prennent dès la première nuit ; les derniers accompagnent les nuits profondes. */
+const RANGS = [12, 22, 45, 100, 200];
 
 export const TALENTS: Record<IdTalent, FicheTalent> = {
   coeur: { nom: 'Cœur de cire', effet: `${E.coeur.vieMax} de vie en plus`, prix: RANGS, effets: E.coeur },
@@ -30,7 +31,7 @@ export const TALENTS: Record<IdTalent, FicheTalent> = {
   jambes: { nom: 'Bonnes jambes', effet: `Tu marches ${pc(E.jambes.vitesse)} plus vite`, prix: RANGS, effets: E.jambes },
   patience: { nom: 'Main patiente', effet: `Les réverbères prennent ${pc(E.patience.tenue)} plus vite`, prix: RANGS, effets: E.patience },
   flair: { nom: 'Flair', effet: `La cire compte ${pc(E.flair.cire)} de plus`, prix: RANGS, effets: E.flair },
-  relance: { nom: 'Autre idée', effet: 'Une fois de plus par nuit, tu peux changer les trois cartes', prix: [18, 40, 80] },
+  relance: { nom: 'Autre idée', effet: 'Une fois de plus par nuit, tu peux changer les trois cartes', prix: [18, 60, 150] },
   souffle: { nom: 'Deuxième mèche', effet: 'Une fois par nuit, tu te relèves avec la moitié de ta vie', prix: [120] },
 };
 
@@ -45,7 +46,10 @@ export const prixTalent = (id: IdTalent, r: RangsTalents): number | null => TALE
 export const ETINCELLES = { parLampe: 7, ombresPourUne: 40, parNiveau: 1, aube: 45, parProfondeur: 0.5 } as const;
 
 /** Chaque aube ouvre une nuit plus profonde, plus dure et mieux payée. */
-export const PROFONDEUR = { vie: 0.3, debit: 0.12, degats: 0.15 } as const;
+export const PROFONDEUR = { vie: 0.3, debit: 0.12, degats: 0.15, raideur: 0.35 } as const;
+
+/** Combien de fois appliquer PROFONDEUR : 0, 1, puis de plus en plus vite. L'équipement complet doit garder un adversaire. */
+export const durete = (profondeur: number): number => (profondeur - 1) * (1 + (PROFONDEUR.raideur * Math.max(0, profondeur - 2)) / 2);
 
 export const etincellesGagnees = (n: { lampes: number; ombres: number; niveau: number; aube: boolean; profondeur: number }): number =>
   Math.round(

@@ -1,9 +1,13 @@
 /**
  * Joue des nuits sans affichage pour régler l'équilibrage.
- * Usage : npm run equilibrage [nuits par style] [style] [première graine] [arme de départ] [rang de tous les talents] [profondeur]
+ * Usage : npm run equilibrage [nuits par style] [style] [première graine] [arme de départ] [rang de tous les talents] [profondeur] [tenue] [présage]
+ * La tenue : une lettre (a, b ou c) et un grade de 0 à 3, par exemple a1 ; « - » pour rien.
  * Pour aller vite, lancer un processus par style.
  */
 import { IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from '../src/donnees/armes';
+import type { BilanNuit } from '../src/donnees/cite';
+import type { IdObjet, Grade, Piece } from '../src/donnees/objets';
+import type { IdPresage } from '../src/donnees/presages';
 import { IDS_TALENTS, TALENTS, type RangsTalents } from '../src/donnees/talents';
 import { Partie, PAS } from '../src/moteur/partie';
 import type { Entree } from '../src/moteur/types';
@@ -15,6 +19,12 @@ const DEBUT = Number(process.argv[4] ?? 1000);
 const arme = (process.argv[5] ?? 'lanterne') as IdArme;
 const rang = Number(process.argv[6] ?? 0);
 const profondeur = Number(process.argv[7] ?? 1);
+const TENUES: Record<string, IdObjet[]> = {
+  a: ['chapeau', 'gabardine', 'burette', 'montre'], b: ['miroir', 'redingote', 'mouchettes', 'medaillon'], c: ['capuche', 'tablier', 'cle', 'alliance'],
+};
+const tenue = process.argv[8] ?? '-';
+const pieces: Piece[] = (TENUES[tenue[0]!] ?? []).map((id) => ({ id, grade: Number(tenue[1]) as Grade }));
+const presage = (process.argv[9] ?? null) as IdPresage | null;
 const LIMITE = 780;
 
 const talents = Object.fromEntries(IDS_TALENTS.map((id) => [id, Math.min(rang, TALENTS[id].prix.length)])) as RangsTalents;
@@ -24,9 +34,9 @@ const f = (v: number, l = 6): string => (Number.isFinite(v) ? v.toFixed(0) : '�
 
 if (!process.argv[3]) console.log('style      aubes %  durée(v) durée(d) niveau ombres  vie% lampes   max étinc. évo | combat (s, vie du Veilleur restante si perdu) | vie perdue par lampe tenue');
 for (const style of STYLES) {
-  const s = { v: [] as number[], d: [] as number[], niveau: [] as number[], ombres: [] as number[], vie: [] as number[], lampes: [] as number[], max: [] as number[], etinc: [] as number[], combat: [] as number[], reste: [] as number[], arrivee: [] as number[], evo: [] as number[], perte: [[], [], [], [], []] as number[][] };
+  const s = { v: [] as number[], d: [] as number[], niveau: [] as number[], ombres: [] as number[], vie: [] as number[], lampes: [] as number[], max: [] as number[], etinc: [] as number[], combat: [] as number[], reste: [] as number[], arrivee: [] as number[], evo: [] as number[], bilan: [] as BilanNuit[], perte: [[], [], [], [], []] as number[][] };
   for (let n = 0; n < N; n++) {
-    const p = new Partie(DEBUT + n, { arme, talents, profondeur });
+    const p = new Partie(DEBUT + n, { arme, talents, profondeur, pieces, presage });
     const pilote = new Pilote(style, n);
     let entree: Entree = { x: 0, y: 0 };
     let somme = 0;
@@ -57,6 +67,7 @@ for (const style of STYLES) {
       if (gagne) s.combat.push(p.temps - arrivee);
       else s.reste.push((100 * p.veilleur!.e.vie) / p.veilleur!.e.vieMax);
     }
+    s.bilan.push(p.nuit);
     s.niveau.push(p.niveau);
     s.ombres.push(p.bilan.ombres);
     s.vie.push((100 * somme) / pas);
@@ -65,5 +76,7 @@ for (const style of STYLES) {
     s.etinc.push(p.etincelles);
     s.evo.push(IDS_ARMES.filter((id) => p.niveaux[id] === NIVEAU_EVOLUE).length);
   }
-  console.log(`${`${style}/${arme}${rang || ''}${profondeur > 1 ? ` n${profondeur}` : ''}`.padEnd(19)}${f((100 * s.v.length) / N, 4)} % ${f(mediane(s.v))} s ${f(mediane(s.d))} s ${f(moy(s.niveau), 5)} ${f(mediane(s.ombres))} ${f(moy(s.vie), 5)} ${moy(s.lampes).toFixed(1).padStart(6)} ${f(moy(s.max), 5)} ${f(moy(s.etinc), 5)} ${moy(s.evo).toFixed(1).padStart(4)} | arrivée ${f(mediane(s.arrivee), 4)} s, combat ${f(mediane(s.combat), 4)} s, reste ${s.reste.map((x) => x.toFixed(0)).join(' ') || '–'} | ${s.perte.map((t) => (t.length ? moy(t).toFixed(0) : '–')).join(' / ')}`);
+  console.log(`${`${style}/${arme}${rang || ''}${profondeur > 1 ? ` n${profondeur}` : ''}${tenue === '-' ? '' : ` ${tenue}`}${presage ? ` ${presage}` : ''}`.padEnd(27)}${f((100 * s.v.length) / N, 4)} % ${f(mediane(s.v))} s ${f(mediane(s.d))} s ${f(moy(s.niveau), 5)} ${f(mediane(s.ombres))} ${f(moy(s.vie), 5)} ${moy(s.lampes).toFixed(1).padStart(6)} ${f(moy(s.max), 5)} ${f(moy(s.etinc), 5)} ${moy(s.evo).toFixed(1).padStart(4)} | arrivée ${f(mediane(s.arrivee), 4)} s, combat ${f(mediane(s.combat), 4)} s, reste ${s.reste.map((x) => x.toFixed(0)).join(' ') || '–'} | ${s.perte.map((t) => (t.length ? moy(t).toFixed(0) : '–')).join(' / ')}`);
+  const parNuit = (cle: 'cire' | 'veuves' | 'anciens' | 'fioles' | 'coffrets'): string => moy(s.bilan.map((b) => b[cle])).toFixed(cle === 'cire' ? 0 : 1);
+  console.log(`   par nuit : cire ${parNuit('cire')}, veuves ${parNuit('veuves')}, anciens ${parNuit('anciens')}, fioles ${parNuit('fioles')}, coffrets ${parNuit('coffrets')}, vie jamais sous 25 % : ${s.bilan.filter((b) => b.vieMin >= 0.25).length}/${N}`);
 }

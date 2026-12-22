@@ -19,8 +19,10 @@ export interface Statistiques {
   tenue: number;
 }
 
-export function calculerStatistiques(niveaux: Niveaux, talents?: RangsTalents): Statistiques {
+/** `enPlus` : ce qu'on porte d'une nuit à l'autre, et ce que la nuit y ajoute. */
+export function calculerStatistiques(niveaux: Niveaux, talents?: RangsTalents, enPlus: Effets = {}): Statistiques {
   const total = (cle: keyof Effets): number =>
+    (enPlus[cle] ?? 0) +
     IDS_PASSIFS.reduce((s, id) => s + (PASSIFS[id].effets[cle] ?? 0) * niveaux[id], 0) +
     (talents ? IDS_TALENTS.reduce((s, id) => s + (TALENTS[id].effets?.[cle] ?? 0) * talents[id], 0) : 0);
   const zone = 1 + total('portee');

@@ -66,6 +66,8 @@ export class Rendu {
   private gx = 0;
   private gy = 0;
   private secousse = 0;
+  /** Le cadran de la Montre, tant que les ombres restent figées. */
+  private cadran = { x: 0, y: 0, r: 0, t: 0, duree: 1 };
   /** 0 → 1 : le Veilleur sort des pavés. */
   private entree = 1;
   private horloge = 0;
@@ -81,10 +83,8 @@ export class Rendu {
   mouvementReduit = false;
   /** Hauteur occupée par les jauges, en pixels : les présages restent dessous. */
   hautLibre = 84;
-  /** Montrer les lueurs au bord de l'écran. */
-  presages = true;
-  /** Décalage vertical du cadre, en part de la hauteur (écran de seuil). */
-  cadrage = 0.045;
+  /** Décalage vertical du cadre, en part de la hauteur : un peu plus de vue vers le haut. */
+  private readonly cadrage = 0.045;
   /** 2 = tout ; 1 = sans liserés ni ombres longues ; 0 = définition réduite. */
   qualite = 2;
 
@@ -105,6 +105,11 @@ export class Rendu {
     this.vh = this.hauteur / this.echelle;
   }
 
+  /** Laisse une autre vue peindre tout l'écran. */
+  peindre(vue: (c: Pinceau, l: number, h: number, dpr: number) => void): void {
+    vue(this.ctx, this.largeur, this.hauteur, this.dpr);
+  }
+
   /** Nouvelle nuit. */
   recommencer(p: Partie): void {
     this.fanaux.clear();
@@ -116,6 +121,7 @@ export class Rendu {
     this.spectre = null;
     this.coup = 0;
     this.secousse = 0;
+    this.cadran.t = 0;
   }
 
   recevoir(e: Evenement, p: Partie): void {
@@ -140,6 +146,13 @@ export class Rendu {
       }
       case 'cire':
         P.naitre('braise', e.x, e.y - 10, 0, -40, 0.3, 5);
+        break;
+      case 'arret':
+        this.cadran = { x: e.x, y: e.y, r: p.stats.halo, t: p.pouvoirs.arret + 0.3, duree: p.pouvoirs.arret };
+        break;
+      case 'pare':
+        P.gerbe('froid', e.x, e.y - 46, 22, 210, 0.5, 5);
+        if (!this.mouvementReduit) this.secousse = Math.max(this.secousse, 3);
         break;
       case 'embrasement':
         P.gerbe('braise', e.x, e.y - 12, 60, e.r * 2.6, 0.9, 6.5);
@@ -248,8 +261,8 @@ export class Rendu {
     this.particules.dessinerFeux(c);
     c.globalCompositeOperation = 'source-over';
     this.dessinerTenue(c, p);
-    if (this.presages) this.dessinerPortee(c, p, jx, jy);
-    if (this.presages) this.dessinerVie(c, p, jx, jy);
+    this.dessinerPortee(c, p, jx, jy);
+    this.dessinerVie(c, p, jx, jy);
     if (this.aube > 0) this.dessinerAube(c);
     c.globalCompositeOperation = 'lighter';
     this.dessinerPresages(c, p, jx, jy);
@@ -284,6 +297,7 @@ export class Rendu {
     this.pose.balancier += this.balancierV * dt;
 
     this.secousse = Math.max(0, this.secousse - dt * 26);
+    this.cadran.t = Math.max(0, this.cadran.t - dt);
     this.coup = Math.max(0, this.coup - dt * 2.6);
     if (p.phase === 'victoire') this.aube = Math.min(1, this.aube + dt / 5);
     if (p.phase === 'defaite') this.extinction = Math.min(1, this.extinction + dt / 1.3);
@@ -488,7 +502,8 @@ export class Rendu {
     const entree = e.type === 'veilleur' ? this.entree : 1;
     const leve = e.etat === 'emerge' ? 0.15 + 0.85 * Math.min(1, e.t / APPARITION.emergence) : entree;
     // dans le halo, le liseré est d'ambre et tourné vers la flamme ; au-dehors, c'est la lune
-    const dedans = e.lum > 0.5;
+    // figée par la Montre ou la Clé, l'ambre la quitte
+    const dedans = e.lum > 0.5 && e.fige <= 0;
     this.poser(c, this.imageDe(e), x, y + dy, sens, e.taille, 1.2 + e.choc * 1.6, (jx - x) / d, (jy - y) / d, penche, leve, dedans, e.choc);
   }
 
@@ -506,6 +521,28 @@ export class Rendu {
       c.globalAlpha = 1;
     }
     c.restore();
+  }
+
+  /** La Montre arrêtée : un cadran pâle, à cinq heures dix. */
+  private dessinerCadran(c: Pinceau, x: number, y: number, r: number, force: number): void {
+    c.strokeStyle = FROID;
+    c.globalAlpha = force;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(x, y, r, 0, T);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * T;
+      const long = i % 3 ? 0.94 : 0.88;
+      c.moveTo(x + Math.cos(a) * r * long, y + Math.sin(a) * r * long);
+      c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    for (const [heure, long] of [[5 + 1 / 6, 0.42], [2, 0.66]] as const) {
+      const a = (heure / 12) * T - T / 4;
+      c.moveTo(x + Math.cos(a) * r * 0.2, y + Math.sin(a) * r * 0.2);
+      c.lineTo(x + Math.cos(a) * r * long, y + Math.sin(a) * r * long);
+    }
+    c.stroke();
+    c.globalAlpha = 1;
   }
 
   /** Cendres en suspens. */
@@ -565,7 +602,7 @@ export class Rendu {
     for (const f of p.arsenal.phalenes) L.point(melanger(f.ox, f.x, alpha), melanger(f.oy, f.y, alpha) + 10, 30, 0.7);
     for (const q of p.coffrets) if (!q.pris) L.point(q.x, q.y - 8, 60, 0.8);
     for (const t of p.arsenal.projectiles) L.point(melanger(t.ox, t.x, alpha), melanger(t.oy, t.y, alpha), 34, 0.8);
-    for (const o of p.ondes) if (o.type !== 'cloche') L.point(o.x, o.y, o.r * 1.6, 1 - (o.r / o.rMax) * 0.5);
+    for (const o of p.ondes) if (o.type !== 'cloche' && o.type !== 'montre') L.point(o.x, o.y, o.r * 1.6, 1 - (o.r / o.rMax) * 0.5);
   }
 
   private dessinerFenetres(c: Pinceau, p: Partie): void {
@@ -720,7 +757,9 @@ export class Rendu {
       c.stroke();
       c.drawImage(GLOIRE, x - 13, y - 13, 26, 26);
     }
-    // ondes de feu
+    // le cadran de la Montre, puis les ondes de feu
+    const K = this.cadran;
+    if (K.t > 0 && K.t < K.duree) this.dessinerCadran(c, K.x, K.y, K.r, 0.6 * (K.t / K.duree));
     for (const o of p.ondes) {
       const t = o.r / o.rMax;
       c.strokeStyle = AMBRE;
@@ -733,6 +772,10 @@ export class Rendu {
           c.arc(o.x, o.y, o.r * k, 0, T);
           c.stroke();
         }
+        continue;
+      }
+      if (o.type === 'montre') {
+        this.dessinerCadran(c, o.x, o.y, o.r, 0.9);
         continue;
       }
       c.globalAlpha = (1 - t) * 0.95;
@@ -752,6 +795,13 @@ export class Rendu {
     }
     c.globalAlpha = 1;
     if (this.extinction >= 1) return;
+
+    // le Chapeau est prêt à parer : un éclat pâle sur le bord
+    if (p.gardePrete) {
+      c.globalAlpha = 0.5 + 0.2 * Math.sin(this.horloge * 3);
+      c.drawImage(GLOIRE_FROIDE, jx - 13, jy - 49, 26, 26);
+      c.globalAlpha = 1;
+    }
 
     // le halo réchauffe la pierre, sans la blanchir
     c.globalAlpha = 0.16 * (1 - this.extinction);
@@ -992,7 +1042,6 @@ export class Rendu {
 
   /** Cercle à tenir autour d'un réverbère, gradué comme un cadran. */
   private dessinerTenue(c: Pinceau, p: Partie): void {
-    if (!this.presages) return;
     for (const r of p.reverberes) {
       if (r.allume) continue;
       const d = Math.hypot(r.x - p.joueur.x, r.y - p.joueur.y);
@@ -1036,7 +1085,7 @@ export class Rendu {
   // ───────────────────────── présages ─────────────────────────
 
   private dessinerPresages(c: Pinceau, p: Partie, jx: number, jy: number): void {
-    if (!this.presages || (p.phase !== 'jeu' && p.phase !== 'choix')) return;
+    if (p.phase !== 'jeu' && p.phase !== 'choix') return;
     // Moucheur qui inspire : l'air file vers lui, puis la ligne du souffle se dessine.
     for (const e of p.ennemis) {
       if (e.etat !== 'inspire') continue;

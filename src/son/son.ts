@@ -167,6 +167,33 @@ export class Son {
     [440, 587.33].forEach((f, i) => this.note(f, 'triangle', 0.09, 0.9, i * 0.08, 0.5));
   }
 
+  private get muet(): boolean {
+    return !this.ctx || !this.actif || this.ctx.state !== 'running';
+  }
+
+  /** Dans la cité : un habit qu'on enfile, trois objets dans le four, un don, une fenêtre qui s'allume. */
+  enfiler(): void {
+    if (!this.muet) this.souffle('bandpass', 900, 500, 0.12, 0.16);
+  }
+
+  fondre(): void {
+    if (this.muet) return;
+    this.souffle('lowpass', 300, 3600, 0.26, 0.7);
+    this.cloche(349.23, 0.08);
+    [523.25, 698.46].forEach((f, i) => this.note(f, 'triangle', 0.07, 1.4, 0.25 + i * 0.12, 0.6));
+  }
+
+  recevoirDon(): void {
+    if (this.muet) return;
+    [440, 587.33, 698.46, 880].forEach((f, i) => this.note(f, 'triangle', 0.08, 1.6, i * 0.1, 0.6));
+  }
+
+  fenetre(): void {
+    if (this.muet || this.ctx!.currentTime - this.derniereCire < 0.09) return;
+    this.derniereCire = this.ctx!.currentTime;
+    this.note(GAMME[Math.floor(Math.random() * GAMME.length)]! * 2, 'sine', 0.03, 0.7, 0, 0.6);
+  }
+
   recevoir(e: Evenement): void {
     if (!this.ctx || !this.actif || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
@@ -193,6 +220,14 @@ export class Son {
       case 'touche':
         this.souffle('lowpass', e.souffle ? 3400 : 1500, 90, e.souffle ? 0.55 : 0.32, e.souffle ? 0.6 : 0.3);
         this.note(e.souffle ? 82 : 104, 'sine', 0.32, 0.4, 0, 0.1, 0.45);
+        break;
+      case 'pare':
+        this.note(1318.5, 'triangle', 0.08, 0.5, 0, 0.3, 0.92);
+        this.souffle('bandpass', 2600, 1200, 0.12, 0.12);
+        break;
+      case 'arret':
+        [659.26, 659.26].forEach((f, i) => this.note(f, 'square', 0.022, 0.07, i * 0.16, 0.3));
+        this.souffle('lowpass', 1800, 90, 0.14, 0.5);
         break;
       case 'inspire':
         this.souffle('bandpass', 420, 2500, 0.26, 0.8, true);

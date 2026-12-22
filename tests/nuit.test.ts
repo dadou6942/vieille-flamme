@@ -248,6 +248,24 @@ describe('la Nuit', () => {
     }
   }, 30_000);
 
+  it('ni même tout équipé au grade Soleil', () => {
+    // la Montre fige, la Gabardine repousse, le Tablier soigne : rien de tout cela ne doit remplacer la marche
+    const pieces = (['chapeau', 'gabardine', 'cle', 'montre'] as const).map((id) => ({ id, grade: 3 as const }));
+    const autres = (['capuche', 'tablier', 'mouchettes', 'montre'] as const).map((id) => ({ id, grade: 3 as const }));
+    for (const portees of [pieces, autres]) {
+      for (const g of [500, 501]) {
+        const p = new Partie(g, { pieces: portees });
+        Object.assign(p.niveaux, { lanterne: 5, cloche: 5, verre: 2, huile: 2 });
+        p.temps = 200;
+        while (p.temps < 320 && p.phase !== 'defaite') {
+          if (p.phase === 'choix') p.choisir(p.choix[0]!);
+          p.avancer(PAS, ARRET);
+        }
+        expect(p.phase).toBe('defaite');
+      }
+    }
+  }, 30_000);
+
   it('donne des chiffres sensés à chaque ombre', () => {
     for (const [type, f] of Object.entries(ENNEMIS)) {
       expect(f.vie).toBeGreaterThan(0);

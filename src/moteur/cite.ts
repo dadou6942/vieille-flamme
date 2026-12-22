@@ -1,0 +1,168 @@
+import { ARMES, IDS_ARMES, type IdArme } from '../donnees/armes';
+import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type BilanNuit, type Don, type FicheDemande, type IdHabitant, type IdMonument } from '../donnees/cite';
+import { GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, PAR_FONTE, PRIX_COMPLEMENT, TROUVAILLES, type Grade, type IdObjet, type Piece } from '../donnees/objets';
+import { IDS_PRESAGES, PRESAGES, type IdPresage } from '../donnees/presages';
+import type { Sauvegarde } from '../sauvegarde';
+import type { Alea } from './alea';
+
+/* La cité, entre les nuits. Des règles qui lisent et modifient la sauvegarde, sans affichage. */
+
+// ───────────────────────── habitants ─────────────────────────
+
+export const estRevenu = (s: Sauvegarde, id: IdHabitant): boolean => s.lampes >= HABITANTS[id].retour;
+export const demandeDe = (s: Sauvegarde, id: IdHabitant): FicheDemande | undefined => HABITANTS[id].demandes[s.habitants[id].etape];
+export const demandePrete = (s: Sauvegarde, id: IdHabitant): boolean => {
+  const d = demandeDe(s, id);
+  return d !== undefined && estRevenu(s, id) && s.habitants[id].progres >= d.but;
+};
+
+/** Les dons déjà reçus d'un habitant ou d'un monument. */
+function donsRecus(s: Sauvegarde): Don[] {
+  return [
+    ...IDS_HABITANTS.flatMap((id) => HABITANTS[id].demandes.slice(0, s.habitants[id].etape).map((d) => d.don)),
+    ...IDS_MONUMENTS.filter((id) => s.monuments.includes(id)).map((id) => MONUMENTS[id].don),
+  ];
+}
+
+/** Cette arme peut-elle ouvrir la nuit ? Par les lampes rallumées, ou parce qu'on te l'a confiée. */
+export function armeOuverte(id: IdArme, s: Sauvegarde): boolean {
+  const seuil = ARMES[id].depart;
+  return (seuil !== undefined && s.lampes >= seuil) || donsRecus(s).some((d) => d.type === 'arme' && d.arme === id);
+}
+
+/** Qui, dans la cité, peut confier cette arme. */
+export const quiConfie = (arme: IdArme): IdHabitant | undefined =>
+  IDS_HABITANTS.find((id) => HABITANTS[id].demandes.some((d) => d.don.type === 'arme' && d.don.arme === arme));
+
+export const presageOuvert = (s: Sauvegarde, id: IdPresage): boolean => estRevenu(s, 'veuve') && s.habitants.veuve.etape >= PRESAGES[id].etape;
+
+/** Compte une nuit dans la demande en cours de chaque habitant revenu. Renvoie ceux dont la demande a avancé. */
+export function compterNuit(s: Sauvegarde, n: BilanNuit): IdHabitant[] {
+  return IDS_HABITANTS.filter((id) => {
+    const d = demandeDe(s, id);
+    if (!d || !estRevenu(s, id)) return false;
+    const h = s.habitants[id];
+    const avant = h.progres;
+    h.progres = Math.min(d.but, avant + d.compter(n));
+    return h.progres > avant;
+  });
+}
+
+export function recevoirDon(s: Sauvegarde, don: Don): void {
+  if (don.type === 'etincelles') s.etincelles += don.nombre;
+  if (don.type === 'objet') ajouter(s, { id: don.objet, grade: don.grade });
+}
+
+/** L'habitant remercie : son don, et sa demande suivante. */
+export function remettre(s: Sauvegarde, id: IdHabitant): FicheDemande | null {
+  if (!demandePrete(s, id)) return null;
+  const d = demandeDe(s, id)!;
+  s.habitants[id] = { ...s.habitants[id], etape: s.habitants[id].etape + 1, progres: 0 };
+  recevoirDon(s, d.don);
+  return d;
+}
+
+// ───────────────────────── monuments ─────────────────────────
+
+export const monumentAllume = (s: Sauvegarde, id: IdMonument): boolean => s.lampes >= MONUMENTS[id].lampes;
+export const monumentsPrets = (s: Sauvegarde): IdMonument[] => IDS_MONUMENTS.filter((id) => monumentAllume(s, id) && !s.monuments.includes(id));
+export const prochainMonument = (s: Sauvegarde): IdMonument | undefined => IDS_MONUMENTS.find((id) => !monumentAllume(s, id));
+
+export function saluer(s: Sauvegarde, id: IdMonument): boolean {
+  if (!monumentsPrets(s).includes(id)) return false;
+  s.monuments.push(id);
+  recevoirDon(s, MONUMENTS[id].don);
+  return true;
+}
+
+// ───────────────────────── la malle ─────────────────────────
+
+export const portes = (s: Sauvegarde): Piece[] => IDS_EMPLACEMENTS.flatMap((e) => (s.portes[e] ? [s.portes[e]] : []));
+export const estPorte = (s: Sauvegarde, p: Piece): boolean => {
+  const q = s.portes[OBJETS[p.id].emplacement];
+  return q?.id === p.id && q.grade === p.grade;
+};
+
+/** Range un objet. Si la place est libre, le Lampiste l'enfile aussitôt. */
+export function ajouter(s: Sauvegarde, p: Piece): void {
+  s.malle[p.id][p.grade]++;
+  s.portes[OBJETS[p.id].emplacement] ??= { ...p };
+}
+
+export function porter(s: Sauvegarde, p: Piece): boolean {
+  if (s.malle[p.id][p.grade] <= 0) return false;
+  s.portes[OBJETS[p.id].emplacement] = { ...p };
+  return true;
+}
+
+export const peutFondre = (s: Sauvegarde, { id, grade }: Piece): boolean =>
+  estRevenu(s, 'fondeur') && grade < GRADE_MAX && s.malle[id][grade] >= PAR_FONTE;
+
+/** Il n'en manque qu'un : contre des étincelles, le fondeur le remplace. Renvoie son prix, ou null. */
+export const prixComplement = (s: Sauvegarde, { id, grade }: Piece): number | null =>
+  estRevenu(s, 'fondeur') && s.malle[id][grade] === PAR_FONTE - 1 ? (PRIX_COMPLEMENT[grade] ?? null) : null;
+
+/** Trois pareils en font un du grade suivant. Si l'on portait l'un des trois et qu'il n'en reste pas, on porte le nouveau. */
+export function fondre(s: Sauvegarde, p: Piece): Piece | null {
+  const prix = prixComplement(s, p);
+  if (!peutFondre(s, p) && (prix === null || prix > s.etincelles)) return null;
+  const neuf: Piece = { id: p.id, grade: (p.grade + 1) as Grade };
+  s.etincelles -= prix ?? 0;
+  s.malle[p.id][p.grade] -= Math.min(PAR_FONTE, s.malle[p.id][p.grade]);
+  s.malle[neuf.id][neuf.grade]++;
+  const porte = s.portes[OBJETS[p.id].emplacement];
+  if (porte?.id === p.id && porte.grade <= p.grade) s.portes[OBJETS[p.id].emplacement] = { ...neuf };
+  const d = demandeDe(s, 'fondeur');
+  if (d?.fontes) s.habitants.fondeur.progres = Math.min(d.but, s.habitants.fondeur.progres + 1);
+  return neuf;
+}
+
+export const fontesPossibles = (s: Sauvegarde): Piece[] =>
+  IDS_OBJETS.flatMap((id) => ([0, 1, 2] as Grade[]).map((grade) => ({ id, grade })).filter((p) => peutFondre(s, p)));
+
+/** Un objet rangé, d'un meilleur grade que celui qu'on porte au même endroit. */
+export const mieuxRange = (s: Sauvegarde): boolean =>
+  IDS_OBJETS.some((id) => {
+    const porte = s.portes[OBJETS[id].emplacement];
+    return s.malle[id].some((n, g) => n > 0 && (!porte || g > porte.grade));
+  });
+
+// ───────────────────────── trouvailles ─────────────────────────
+
+/** Les objets qu'on peut trouver : les huit du début, puis ceux qu'un habitant a confiés. */
+export function objetsTrouvables(s: Sauvegarde): IdObjet[] {
+  const confies = donsRecus(s).flatMap((d) => (d.type === 'objet' ? [d.objet] : []));
+  return IDS_OBJETS.filter((id) => !OBJETS_CONFIES.includes(id) || confies.includes(id));
+}
+
+/** Ce que la nuit laisse sur le seuil. */
+export function trouvailles(alea: Alea, n: BilanNuit, s: Sauvegarde, enPlus = 0): Piece[] {
+  const T = TROUVAILLES;
+  const nombre = T.lampes.filter((l) => n.lampes >= l).length + n.coffrets + (n.aube ? T.aube : 0) + enPlus;
+  const possibles = objetsTrouvables(s);
+  const vus = Object.fromEntries(possibles.map((id) => [id, s.malle[id][0]])) as Record<IdObjet, number>;
+  return Array.from({ length: nombre }, (_, i) => {
+    const poids = possibles.map((id) => 1 + (s.portes[OBJETS[id].emplacement]?.id === id ? T.poids.porte : 0) + (vus[id] % PAR_FONTE) * T.poids.double);
+    let t = alea.suivant() * poids.reduce((a, b) => a + b, 0);
+    let k = 0;
+    while (k < possibles.length - 1 && (t -= poids[k]!) > 0) k++;
+    const id = possibles[k]!;
+    const d = alea.suivant();
+    const flamme = T.flamme + T.flammeParProfondeur * (n.profondeur - 1);
+    const braise = flamme + T.braise + T.braiseParProfondeur * (n.profondeur - 1);
+    const hasard: Grade = d < flamme ? 2 : d < braise ? 1 : 0;
+    const grade = n.aube && i === 0 ? (Math.max(hasard, T.gradeAube) as Grade) : hasard;
+    if (grade === 0) vus[id]++;
+    return { id, grade };
+  });
+}
+
+// ───────────────────────── ce qui appelle ─────────────────────────
+
+/** Y a-t-il quelqu'un à voir dans la cité ? */
+export const citeAppelle = (s: Sauvegarde): boolean =>
+  IDS_HABITANTS.some((id) => estRevenu(s, id) && (!s.habitants[id].vu || demandePrete(s, id))) || monumentsPrets(s).length > 0;
+export const malleAppelle = (s: Sauvegarde): boolean => fontesPossibles(s).length > 0 || mieuxRange(s);
+
+export const presagesOuverts = (s: Sauvegarde): IdPresage[] => IDS_PRESAGES.filter((id) => presageOuvert(s, id));
+export const armesOuvertes = (s: Sauvegarde): IdArme[] => IDS_ARMES.filter((id) => armeOuverte(id, s));

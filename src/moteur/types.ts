@@ -92,7 +92,7 @@ export interface Onde {
   touches: Set<number>;
   /** Temps où les ombres touchées restent figées (s). */
   fige?: number;
-  type: 'fiole' | 'cloche' | 'cierge' | 'reverbere' | 'souffle';
+  type: 'fiole' | 'cloche' | 'cierge' | 'reverbere' | 'souffle' | 'montre';
 }
 
 /** Un encensoir en orbite, situé par rapport au Lampiste. */
@@ -188,6 +188,8 @@ export type Evenement =
   | { type: 'impact'; x: number; y: number }
   | { type: 'mort'; x: number; y: number; ennemi: TypeEnnemi; taille: number }
   | { type: 'touche'; perte: number; x: number; y: number; souffle: boolean }
+  | { type: 'pare'; x: number; y: number }
+  | { type: 'arret'; x: number; y: number }
   | { type: 'cire'; x: number; y: number }
   | { type: 'inspire'; x: number; y: number }
   | { type: 'charge'; x: number; y: number }

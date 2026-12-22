@@ -116,14 +116,14 @@ test('perdre la vie termine la nuit, et l’on peut repartir', async ({ page }) 
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.toucher(999, 0, 0); });
   await expect(page.getByRole('heading', { name: 'La mèche fume encore' })).toBeVisible();
   const record = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
-  expect(record).toMatchObject({ version: 4, nuits: 1 });
+  expect(record).toMatchObject({ version: 5, nuits: 1 });
   await page.getByRole('button', { name: 'Rallumer la mèche' }).tap();
   await expect.poll(async () => (await lire(page)).phase).toBe('jeu');
 });
 
 /** Ouvre le jeu avec une sauvegarde déjà avancée. */
 async function revenirAvec(page: Page, save: object): Promise<void> {
-  await page.addInitScript((s) => { if (!localStorage.getItem('dernier-lampiste')) localStorage.setItem('dernier-lampiste', s); }, JSON.stringify({ version: 4, nuits: 3, ...save }));
+  await page.addInitScript((s) => { if (!localStorage.getItem('dernier-lampiste')) localStorage.setItem('dernier-lampiste', s); }, JSON.stringify({ version: 5, nuits: 3, ...save }));
   await page.goto('./?essai&graine=11');
 }
 
@@ -171,6 +171,53 @@ test('la cinquième lampe fait venir le Veilleur, et sa fin fait venir l’aube'
   await expect(page.getByText(/étincelles rapportées/)).toBeVisible();
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
   expect(save).toMatchObject({ victoires: 1, record: 5, lampes: 5, profondeurMax: 2 });
+
+  // l'aube laisse des objets, et la cité se rallume : Blanche est rentrée
+  expect(await page.locator('.seuil-laisse .objet').count()).toBeGreaterThanOrEqual(5);
+  await expect(page.getByText('De retour sur le quai : Blanche, la cirière')).toBeVisible();
+  await page.getByRole('button', { name: 'Revenir à la cité' }).tap();
+  await page.getByRole('button', { name: /La cité/ }).tap();
+  await expect(page.getByRole('heading', { name: 'Blanche, la cirière' })).toBeVisible();
+  await expect(page.getByText('Quelqu’un rentrera dans 1 réverbère.')).toBeVisible();
+});
+
+const lireSave = (page: Page): Promise<Record<string, unknown>> => page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
+
+test('dans la malle, trois objets pareils en font un meilleur, qu’on porte la nuit suivante', async ({ page }) => {
+  await revenirAvec(page, { lampes: 8, malle: { gabardine: [3, 0, 0, 0], chapeau: [1, 1, 0, 0] }, portes: { habit: { id: 'gabardine', grade: 0 }, coiffe: { id: 'chapeau', grade: 0 } } });
+  await page.getByRole('button', { name: /^La malle/ }).tap();
+  await page.getByRole('button', { name: /Gabardine cirée, Cendre, porté/ }).tap();
+  await page.getByRole('button', { name: 'Fondre les trois' }).tap();
+  await expect(page.getByRole('button', { name: /Gabardine cirée, Braise, porté/ })).toBeVisible();
+  await page.getByRole('button', { name: /Chapeau à large bord, Braise/ }).tap();
+  await page.getByRole('button', { name: 'Porter', exact: true }).tap();
+  await expect(page.getByRole('button', { name: /Chapeau à large bord, Braise, porté/ })).toBeVisible();
+  expect(await lireSave(page)).toMatchObject({ malle: { gabardine: [0, 1, 0, 0], chapeau: [1, 1, 0, 0] }, portes: { coiffe: { id: 'chapeau', grade: 1 } } });
+  await page.getByRole('button', { name: 'Revenir au seuil' }).tap();
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await expect.poll(async () => (await lire(page)).vie).toBe(136); // 100, 16 du chapeau, 20 de la gabardine
+  await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.toucher(30, 0, 0); });
+  expect((await lire(page)).vie).toBe(136); // le chapeau a arrêté le coup
+});
+
+test('dans la cité, un habitant remercie, et la veuve du guet lit un présage', async ({ page }) => {
+  await revenirAvec(page, { lampes: 17, habitants: { ciriere: { etape: 0, progres: 700, vu: true } } });
+  await page.getByRole('button', { name: /^Cierges/ }).tap();
+  await expect(page.getByText(/Cierges\s: Blanche, la cirière, peut te l’apprendre/)).toBeVisible();
+  await page.getByRole('button', { name: /^La cité/ }).tap();
+  await page.locator('[data-saluer=pont]').tap();
+  await page.locator('[data-remettre=ciriere]').tap();
+  await expect(page.getByText('Brise 25 fioles d’huile')).toBeVisible();
+  await page.getByRole('button', { name: 'Nuit d’ailes' }).tap();
+  await expect(page.getByRole('button', { name: 'Nuit d’ailes' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Revenir au seuil' }).tap();
+  await expect(page.locator('.profondeur')).toContainText('Nuit d’ailes');
+  await page.getByRole('button', { name: /^Cierges/ }).tap();
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await expect.poll(() => page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    return [p.niveaux.cierges, p.nuit.presage, p.pieces.length];
+  })).toEqual([1, true, 1]); // le chapeau reçu au pont, enfilé aussitôt
 });
 
 test('le son se coupe et le choix est retenu', async ({ page }) => {

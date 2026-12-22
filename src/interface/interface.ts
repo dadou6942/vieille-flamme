@@ -2,35 +2,41 @@ import { lireCarte, nomPorte, type IdAmelioration } from '../donnees/amelioratio
 import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from '../donnees/armes';
 import { JOUEUR } from '../donnees/lampiste';
 import { IDS_PASSIFS } from '../donnees/passifs';
-import { QUARTIER } from '../donnees/quartier';
 import { IDS_TALENTS, prixTalent, TALENTS, type IdTalent } from '../donnees/talents';
+import { HABITANTS, IDS_HABITANTS, MONUMENTS, type FicheDemande, type IdHabitant } from '../donnees/cite';
+import type { Piece } from '../donnees/objets';
+import { PRESAGES } from '../donnees/presages';
 import { INDICES, TEXTES, type IdIndice } from '../donnees/textes';
+import { armeOuverte, citeAppelle, demandeDe, demandePrete, estRevenu, malleAppelle, monumentsPrets, quiConfie } from '../moteur/cite';
 import type { Partie } from '../moteur/partie';
-import { armeOuverte, type Sauvegarde } from '../sauvegarde';
-import { CADENAS, COEUR, ETINCELLE, FILET, FLAMMECHE, ICONES, ICONES_TALENTS, LAMPE, PAUSE, SON_NON, SON_OUI } from './icones';
+import type { Sauvegarde } from '../sauvegarde';
+import { ecranCite, ecranMalle, vignette, type ActionsCite } from './cite';
+import { CADENAS, CITE, COEUR, ETINCELLE, FILET, FLAMMECHE, ICONES, ICONES_TALENTS, LAMPE, MALLE, OUTILS, PAUSE, SON_NON, SON_OUI } from './icones';
+import { duree, el, insecable, minuscule } from './outils';
 
 const ROMAINS = ['', 'I', 'II', 'III', 'IV', 'V'];
-const DEPARTS = IDS_ARMES.filter((id) => ARMES[id].depart !== undefined);
+/** Les armes que des lampes rallumées ouvrent, dans l'ordre. */
+const PAR_LAMPES = IDS_ARMES.filter((id) => ARMES[id].depart !== undefined);
 
-export const duree = (s: number): string => `${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const ligneDemande = (id: IdHabitant, d: FicheDemande, progres: number): string =>
+  `<li><b>${HABITANTS[id].nom} :</b> ${minuscule(d.texte)}${d.but > 1 ? ` <i>${progres} / ${d.but}</i>` : ''}</li>`;
 
-/** Espaces insécables devant la ponctuation haute : « 6 % » ne se coupe pas en fin de ligne. */
-const insecable = (t: string): string => t.replace(/ ([:;!?%])/g, '\u00a0$1');
-
-function el(html: string): HTMLElement {
-  const t = document.createElement('template');
-  t.innerHTML = insecable(html.trim());
-  return t.content.firstElementChild as HTMLElement;
-}
+/** Ce qu'on regarde entre deux nuits : cela décide du cadrage de la ville. */
+export type Vue = 'premier' | 'seuil' | 'cite';
 
 /** Ce qu'une nuit vient de changer pour les suivantes. */
 export interface Gains {
   etincelles: number;
   armes: IdArme[];
   profondeur: boolean;
+  objets: Piece[];
+  /** Habitants dont la demande a avancé, et ce qui vient de changer dans la ville. */
+  avances: IdHabitant[];
+  retours: IdHabitant[];
 }
 
-export interface Actions {
+export interface Actions extends ActionsCite {
+  regarder(vue: Vue): void;
   jouer(): void;
   pause(): void;
   reprendre(): void;
@@ -118,22 +124,26 @@ export class Interface {
 
   montrerSeuil(): void {
     const s = this.save;
-    const souvenir = s.victoires > 0
-      ? `Aubes vues : ${s.victoires}${s.meilleurTemps ? `. La plus rapide : ${duree(s.meilleurTemps)}` : ''}.`
-      : s.nuits > 0
-        ? `Nuits traversées : ${s.nuits}. Réverbères tenus : ${s.record} sur ${QUARTIER.reverberes.length}.`
-        : '';
-    const e = el(`
-      <section class="ecran seuil">
+    const premier = s.nuits === 0;
+    const e = el(premier
+      ? `
+      <section class="ecran seuil premier">
         ${this.boutonSon('coin')}
         <h1>Le Dernier <em>Lampiste</em></h1>
-        <div class="filet">${FILET}</div>
-        <p class="accroche">${TEXTES.accroche.join('<br>')}</p>
         <div class="pied">
-          ${s.nuits > 0 ? this.preparatifs() : ''}
+          <p class="accroche">${TEXTES.accroche.join('<br>')}</p>
           <button class="principal" data-jouer>${TEXTES.jouer}</button>
-          ${s.nuits > 0 ? this.boutonAtelier() : ''}
-          <p class="souvenir">${souvenir}</p>
+        </div>
+      </section>`
+      : `
+      <section class="ecran seuil">
+        ${this.boutonSon('coin')}
+        <h1>Le Dernier Lampiste</h1>
+        <p class="nouvelles ${citeAppelle(s) ? 'la' : ''}">${this.nouvelles()}</p>
+        <div class="pied">
+          ${this.preparatifs()}
+          <button class="principal" data-jouer>${TEXTES.jouer}</button>
+          <nav>${this.lieux()}</nav>
         </div>
       </section>`);
     e.addEventListener('click', (ev) => {
@@ -141,31 +151,80 @@ export class Interface {
       if (!b) return;
       if ('jouer' in b.dataset) this.actions.jouer();
       if ('atelier' in b.dataset) this.montrerAtelier();
+      if ('malle' in b.dataset) this.montrerMalle();
+      if ('cite' in b.dataset) this.montrerCite();
       if (b.dataset.pas) {
         this.actions.descendre(s.profondeur + Number(b.dataset.pas));
         this.rafraichirPreparatifs(e);
       }
       const arme = b.dataset.arme as IdArme | undefined;
       if (!arme) return;
-      if (armeOuverte(arme, s.lampes)) {
+      if (armeOuverte(arme, s)) {
         this.actions.prendreArme(arme);
         this.rafraichirPreparatifs(e);
-      } else e.querySelector('.avec')!.textContent = insecable(TEXTES.verrou(ARMES[arme].nom, ARMES[arme].depart! - s.lampes));
+      } else e.querySelector('.avec')!.textContent = insecable(this.verrou(arme));
     });
     this.hud.hidden = true;
     this.effacerIndices();
+    this.actions.regarder(premier ? 'premier' : 'seuil');
     this.montrer(e);
+  }
+
+  /** Comment ouvrir cette arme. */
+  private verrou(id: IdArme): string {
+    const s = this.save;
+    const seuil = ARMES[id].depart;
+    if (seuil !== undefined) return TEXTES.verrou(ARMES[id].nom, seuil - s.lampes);
+    const h = HABITANTS[quiConfie(id)!];
+    return estRevenu(s, quiConfie(id)!) ? TEXTES.confiee(ARMES[id].nom, `${h.nom}, ${h.metier},`) : TEXTES.verrou(ARMES[id].nom, h.retour - s.lampes);
+  }
+
+  /** Une ligne sous le titre : ce qui a changé dans la ville, sinon où l'on en est. */
+  private nouvelles(): string {
+    const s = this.save;
+    const C = TEXTES.cite;
+    const nouveau = IDS_HABITANTS.find((id) => estRevenu(s, id) && !s.habitants[id].vu);
+    if (nouveau) return C.rentre(HABITANTS[nouveau].nom, HABITANTS[nouveau].metier);
+    const monument = monumentsPrets(s)[0];
+    if (monument) return C.rallume(MONUMENTS[monument].nom);
+    const pret = IDS_HABITANTS.find((id) => demandePrete(s, id));
+    if (pret) return C.attend(HABITANTS[pret].nom);
+    return C.lampes(s.lampes);
+  }
+
+  /** Les trois endroits où l'on va entre deux nuits. */
+  private lieux(): string {
+    const s = this.save;
+    const atelier = IDS_TALENTS.some((id) => (prixTalent(id, s.talents) ?? Infinity) <= s.etincelles);
+    const lieu = (cle: string, icone: string, nom: string, appelle: boolean, sous: string): string =>
+      `<button class="${appelle ? 'appelle' : ''}" data-${cle}>${icone}<span>${nom}</span><small>${sous}</small></button>`;
+    const portes = Object.values(s.portes).filter((p) => p !== null).length;
+    return [
+      lieu('atelier', OUTILS, TEXTES.atelier.ouvrir, atelier, `${ETINCELLE}${s.etincelles}`),
+      lieu('malle', MALLE, TEXTES.malle.ouvrir, malleAppelle(s), `${portes} sur 4`),
+      lieu('cite', CITE, TEXTES.cite.ouvrir, citeAppelle(s), `${LAMPE}${s.lampes}`),
+    ].join('');
+  }
+
+  montrerMalle(): void {
+    this.montrer(ecranMalle(this.save, this.actions, () => this.montrerSeuil()));
+  }
+
+  montrerCite(): void {
+    this.actions.regarder('cite');
+    this.montrer(ecranCite(this.save, this.actions, { malle: () => this.montrerMalle(), seuil: () => this.montrerSeuil() }));
   }
 
   /** L'arme de départ, et la profondeur de la nuit si une aube en a ouvert une. */
   private preparatifs(): string {
     const s = this.save;
-    const armes = DEPARTS.map((id) => {
-      const ouverte = armeOuverte(id, s.lampes);
+    const armes = IDS_ARMES.map((id) => {
+      const ouverte = armeOuverte(id, s);
       return `<button class="arme ${ouverte ? '' : 'close'}" data-arme="${id}" aria-pressed="${s.arme === id}" aria-label="${ARMES[id].nom}${ouverte ? '' : ', pas encore ouverte'}">${ICONES[id]}${ouverte ? '' : `<span class="cadenas">${CADENAS}</span>`}</button>`;
     });
-    const profondeur = s.profondeurMax > 1
-      ? `<div class="profondeur"><button class="rond" data-pas="-1" aria-label="Moins profonde" ${s.profondeur <= 1 ? 'disabled' : ''}>−</button><span>${TEXTES.profondeur(s.profondeur)}</span><button class="rond" data-pas="1" aria-label="Plus profonde" ${s.profondeur >= s.profondeurMax ? 'disabled' : ''}>+</button></div>`
+    const presage = s.presage ? `<small>${PRESAGES[s.presage].nom}</small>` : '';
+    const profondeur = s.profondeurMax > 1 || presage
+      ? `<div class="profondeur"><button class="rond" data-pas="-1" aria-label="Moins profonde" ${s.profondeur <= 1 ? 'disabled' : ''}>−</button><span>${TEXTES.profondeur(s.profondeur)}${presage}</span><button class="rond" data-pas="1" aria-label="Plus profonde" ${s.profondeur >= s.profondeurMax ? 'disabled' : ''}>+</button></div>`
       : '';
     return `
       <div class="preparatifs">
@@ -177,12 +236,6 @@ export class Interface {
 
   private rafraichirPreparatifs(e: HTMLElement): void {
     e.querySelector('.preparatifs')?.replaceWith(el(this.preparatifs()));
-  }
-
-  private boutonAtelier(): string {
-    const s = this.save;
-    const pret = IDS_TALENTS.some((id) => (prixTalent(id, s.talents) ?? Infinity) <= s.etincelles);
-    return `<button class="second ${pret ? 'pret' : ''}" data-atelier>${TEXTES.atelier.ouvrir}<span class="monnaie">${ETINCELLE}${s.etincelles}</span></button>`;
   }
 
   /** Ce qu'on garde d'une nuit à l'autre. */
@@ -209,7 +262,7 @@ export class Interface {
     e.addEventListener('click', (ev) => {
       const b = (ev.target as Element).closest<HTMLElement>('button');
       if (!b) return;
-      if ('seuil' in b.dataset) this.actions.seuil();
+      if ('seuil' in b.dataset) this.montrerSeuil();
       if (b.dataset.talent && this.actions.apprendre(b.dataset.talent as IdTalent)) {
         const haut = e.scrollTop;
         this.montrerAtelier();
@@ -231,6 +284,16 @@ export class Interface {
     return `<div class="porte">${rangee(IDS_ARMES, EMPLACEMENTS.armes, TEXTES.porte.armes)}${rangee(IDS_PASSIFS, EMPLACEMENTS.passifs, TEXTES.porte.objets)}</div>`;
   }
 
+  /** Ce que les habitants attendent, à relire pendant une pause. */
+  private demandesEnCours(): string {
+    const lignes = IDS_HABITANTS.flatMap((id) => {
+      const d = demandeDe(this.save, id);
+      if (!d || !estRevenu(this.save, id) || demandePrete(this.save, id)) return [];
+      return [ligneDemande(id, d, this.save.habitants[id].progres)];
+    });
+    return lignes.length ? `<ul class="attentes">${lignes.join('')}</ul>` : '';
+  }
+
   montrerPause(p: Partie): void {
     const e = el(`
       <section class="ecran voile">
@@ -238,6 +301,7 @@ export class Interface {
         <h2>${TEXTES.pause}</h2>
         <div class="filet" style="width:180px;color:var(--trait)">${FILET}</div>
         ${this.porte(p)}
+        ${this.demandesEnCours()}
         <div class="actions">
           <button class="principal" data-reprendre>${TEXTES.reprendre}</button>
           <button class="discret" data-abandonner>${TEXTES.abandonner}</button>
@@ -288,34 +352,42 @@ export class Interface {
       : TEXTES.defaite.phrases[Math.floor(Math.random() * TEXTES.defaite.phrases.length)]!;
     const b = TEXTES.bilan;
     const s = this.save;
-    // toujours dire ce que la prochaine nuit peut apporter
-    const suivante = DEPARTS.find((id) => !armeOuverte(id, s.lampes));
+    const C = TEXTES.cite;
     const nouvelles = [
+      ...gains.retours.map((id) => C.rentre(HABITANTS[id].nom, HABITANTS[id].metier)),
       ...gains.armes.map((id) => TEXTES.debloquee(ARMES[id].nom)),
       ...(gains.profondeur ? [TEXTES.profondeurOuverte] : []),
     ];
-    const but = !nouvelles.length && suivante ? TEXTES.verrou(ARMES[suivante].nom, ARMES[suivante].depart! - s.lampes) : '';
+    const suivis = gains.avances.map((id) => {
+      const d = demandeDe(s, id)!;
+      return demandePrete(s, id)
+        ? `<li class="fait">${C.attend(HABITANTS[id].nom)}</li>`
+        : ligneDemande(id, d, s.habitants[id].progres);
+    });
+    // toujours dire ce que la prochaine nuit peut apporter
+    const suivante = PAR_LAMPES.find((id) => !armeOuverte(id, s));
+    const but = !nouvelles.length && !suivis.length && suivante ? TEXTES.verrou(ARMES[suivante].nom, ARMES[suivante].depart! - s.lampes) : '';
     const e = el(`
       <section class="ecran voile fin ${victoire ? 'victoire' : ''}">
         <h2>${t.titre}</h2>
         <p>${texte}</p>
         <dl class="bilan">
-          <dt>${b.lampes}</dt><dd>${p.nbAllumes} sur ${p.reverberes.length}</dd>
-          <dt>${b.temps}</dt><dd>${duree(p.temps)}</dd>
-          <dt>${b.ombres}</dt><dd>${p.bilan.ombres}</dd>
-          <dt>${b.niveau}</dt><dd>${p.niveau}</dd>
+          <div><dt>${b.lampes}</dt><dd>${p.nbAllumes} sur ${p.reverberes.length}</dd></div>
+          <div><dt>${b.temps}</dt><dd>${duree(p.temps)}</dd></div>
+          <div><dt>${b.ombres}</dt><dd>${p.bilan.ombres}</dd></div>
+          <div><dt>${b.niveau}</dt><dd>${p.niveau}</dd></div>
         </dl>
         <p class="gain">${ETINCELLE}<strong>${gains.etincelles}</strong> ${b.etincelles(gains.etincelles)}</p>
+        ${gains.objets.length ? `<div class="seuil-laisse"><small>${TEXTES.seuilLaisse}</small><div>${gains.objets.map((o) => vignette(o)).join('')}</div></div>` : ''}
+        ${suivis.length ? `<ul class="attentes">${suivis.join('')}</ul>` : ''}
         ${nouvelles.map((n) => `<p class="nouvelle">${n}</p>`).join('')}
         ${but ? `<p class="but">${but}</p>` : ''}
         <div class="actions">
-          ${this.boutonAtelier()}
-          <button class="principal" data-jouer>${t.bouton}</button>
-          <button class="discret" data-seuil>${TEXTES.retour}</button>
+          <button class="principal" data-seuil>${TEXTES.retour}</button>
+          <button class="second" data-jouer>${t.bouton}</button>
         </div>
       </section>`);
     e.querySelector('[data-jouer]')!.addEventListener('click', () => this.actions.jouer());
-    e.querySelector('[data-atelier]')!.addEventListener('click', () => this.montrerAtelier());
     e.querySelector('[data-seuil]')!.addEventListener('click', () => this.actions.seuil());
     this.hud.hidden = true;
     this.effacerIndices();

@@ -6,11 +6,16 @@ import { REVERBERE } from './donnees/quartier';
 import { prixTalent } from './donnees/talents';
 import { TEXTES } from './donnees/textes';
 import { Commandes } from './entree';
-import { Interface, type Gains } from './interface/interface';
+import { Interface, type Gains, type Vue } from './interface/interface';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { Rendu } from './rendu/rendu';
-import { armeOuverte, charger, enregistrer } from './sauvegarde';
+import { armeOuverte, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, porter, remettre, saluer, trouvailles } from './moteur/cite';
+import { Alea } from './moteur/alea';
+import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
+import type { Piece } from './donnees/objets';
+import { VueCite } from './rendu/cite';
+import { charger, enregistrer } from './sauvegarde';
 import { Son } from './son/son';
 
 type Etat = 'seuil' | 'jeu' | 'pause' | 'choix' | 'fin';
@@ -25,15 +30,22 @@ const rendu = new Rendu(toile);
 const son = new Son(save.son);
 const commandes = new Commandes(toile);
 
-/** Le seuil : le Lampiste attend sur le parvis, près d'un réverbère éteint. */
-function sceneDuSeuil(): Partie {
-  const p = new Partie(nouvelleGraine());
-  Object.assign(p.joueur, { x: 944, y: 474, ox: 944, oy: 474 });
-  p.ennemis = [];
-  return p;
+/** Entre deux nuits, on regarde la ville depuis l'autre rive. */
+const cite = new VueCite();
+/** Où tombe l'eau à l'écran, et la place laissée au-dessus des flèches (pixels). */
+const CADRES: Record<Vue, { eau: number; haut: number }> = {
+  premier: { eau: 0.67, haut: 196 }, seuil: { eau: 0.485, haut: 84 }, cite: { eau: 0.335, haut: 70 },
+};
+let vue: Vue = 'premier';
+
+/** Au seuil, la rive s'arrête au-dessus du panneau, quelle que soit la hauteur du téléphone. */
+function cadre(h: number): { eau: number; haut: number } {
+  const c = CADRES[vue];
+  const panneau = vue === 'seuil' ? document.querySelector<HTMLElement>('.seuil .pied')?.offsetTop : undefined;
+  return panneau ? { eau: Math.min(c.eau, (panneau - Math.min(88, h * 0.115)) / h), haut: c.haut } : c;
 }
 
-let partie = sceneDuSeuil();
+let partie = new Partie(nouvelleGraine());
 let etat: Etat = 'seuil';
 let accumulateur = 0;
 let dernier = performance.now();
@@ -42,12 +54,13 @@ let gel = 0;
 /** Reprise en douceur après un choix : la vitesse remonte de 0,25 à 1. */
 let elan = 1;
 let finDans = 0;
-let gains: Gains = { etincelles: 0, armes: [], profondeur: false };
+let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [] };
 
 const mouvement = matchMedia('(prefers-reduced-motion: reduce)');
 const accorderMouvement = (): void => {
   rendu.mouvementReduit = mouvement.matches;
   rendu.particules.densite = mouvement.matches ? 0.4 : 1;
+  cite.mouvementReduit = mouvement.matches;
 };
 mouvement.addEventListener('change', accorderMouvement);
 accorderMouvement();
@@ -55,9 +68,10 @@ accorderMouvement();
 const ui = new Interface(document.querySelector('#interface')!, {
   jouer() {
     son.reveiller();
-    partie = new Partie(nouvelleGraine(), { arme: save.arme, talents: save.talents, profondeur: save.profondeur });
-    rendu.cadrage = 0.045;
-    rendu.presages = true;
+    partie = new Partie(nouvelleGraine(), {
+      arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage,
+      pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
+    });
     rendu.recommencer(partie);
     accumulateur = 0;
     gel = 0;
@@ -108,6 +122,43 @@ const ui = new Interface(document.querySelector('#interface')!, {
     son.acheter();
     return true;
   },
+  regarder(v) {
+    vue = v;
+  },
+  porter(p) {
+    if (porter(save, p)) son.enfiler();
+    enregistrer(save);
+  },
+  fondre(p) {
+    const neuf = fondre(save, p);
+    if (neuf) son.fondre();
+    enregistrer(save);
+    return neuf;
+  },
+  toutFondre() {
+    // une fonte peut en permettre une autre
+    const faits: Piece[] = [];
+    for (let p = fontesPossibles(save)[0]; p; p = fontesPossibles(save)[0]) faits.push(fondre(save, p)!);
+    if (faits.length) son.fondre();
+    enregistrer(save);
+    return faits;
+  },
+  rencontrer(id) {
+    save.habitants[id].vu = true;
+    enregistrer(save);
+  },
+  remettre(id) {
+    if (remettre(save, id)) son.recevoirDon();
+    enregistrer(save);
+  },
+  saluer(id) {
+    if (saluer(save, id)) son.recevoirDon();
+    enregistrer(save);
+  },
+  lirePresage(id) {
+    save.presage = id;
+    enregistrer(save);
+  },
   basculerSon() {
     save.son = !save.son;
     son.reveiller();
@@ -125,10 +176,6 @@ function suspendre(): void {
 }
 
 function revenirAuSeuil(): void {
-  partie = sceneDuSeuil();
-  rendu.cadrage = save.nuits > 0 ? -0.03 : -0.1; // plus haut quand le bas de l'écran sert à se préparer
-  rendu.presages = false;
-  rendu.recommencer(partie);
   etat = 'seuil';
   ui.montrerSeuil();
 }
@@ -140,14 +187,21 @@ function conclure(victoire: boolean, attente = victoire ? 5.6 : 1.9): void {
   ui.quitterLeJeu();
   save.nuits++;
   save.record = Math.max(save.record, partie.nbAllumes);
-  const avant = save.lampes;
+  const nuit = partie.nuit;
+  const ouvertes = IDS_ARMES.filter((id) => armeOuverte(id, save));
+  const presents = IDS_HABITANTS.filter((id) => estRevenu(save, id));
+  const avances = compterNuit(save, nuit); // d'abord ceux qui étaient déjà là
+  const objets = trouvailles(new Alea(nouvelleGraine()), nuit, save, partie.presage.objets);
   save.lampes += partie.nbAllumes;
   gains = {
     etincelles: partie.etincelles,
-    armes: IDS_ARMES.filter((id) => armeOuverte(id, save.lampes) && !armeOuverte(id, avant)),
+    armes: IDS_ARMES.filter((id) => armeOuverte(id, save) && !ouvertes.includes(id)),
     profondeur: victoire && partie.profondeur === save.profondeurMax,
+    objets, avances,
+    retours: IDS_HABITANTS.filter((id) => estRevenu(save, id) && !presents.includes(id)),
   };
   save.etincelles += gains.etincelles;
+  for (const o of objets) ajouter(save, o);
   if (victoire) {
     save.victoires++;
     save.meilleurTemps = Math.min(save.meilleurTemps ?? Infinity, partie.temps);
@@ -268,7 +322,16 @@ function image(maintenant: number): void {
   }
 
   const fige = etat === 'pause' || etat === 'choix';
-  rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null);
+  if (etat === 'seuil') {
+    rendu.peindre((c, l, h, dpr) => {
+      const { eau, haut } = cadre(h);
+      cite.dessiner(c, l, h, dpr, dt, {
+        lampes: save.lampes, aubes: save.victoires,
+        habitants: IDS_HABITANTS.filter((id) => estRevenu(save, id)),
+        monuments: IDS_MONUMENTS.filter((id) => monumentAllume(save, id)),
+      }, eau, haut);
+    });
+  } else rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null);
   son.suivre(partie.vie / partie.stats.vieMax, etat === 'jeu');
   requestAnimationFrame(image);
 }
@@ -299,6 +362,7 @@ if (params.has('qualite')) {
   rendu.redimensionner();
 }
 
+cite.surFenetre = () => son.fenetre();
 revenirAuSeuil();
 requestAnimationFrame(image);
 

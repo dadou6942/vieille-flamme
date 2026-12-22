@@ -1,4 +1,6 @@
 import type { IdAmelioration } from '../donnees/ameliorations';
+import type { IdHabitant } from '../donnees/cite';
+import type { IdObjet } from '../donnees/objets';
 import type { IdTalent } from '../donnees/talents';
 
 const svg = (corps: string, vue = '0 0 64 64'): string =>
@@ -71,17 +73,83 @@ export const ICONES_TALENTS: Record<IdTalent, string> = {
   souffle: ICONES.meche,
 };
 
-export const ETINCELLE = svg('<path d="M8 .8c.7 4.2 2.9 6.5 7.2 7.200-4.300.7-6.5 3-7.2 7.2C7.300 11 5.100 8.700.8 8 5.100 7.300 7.300 5 8 .8z" fill="currentColor" stroke="none"/>', '0 0 16 16');
+/** Ce que le Lampiste porte d'une nuit à l'autre. */
+export const ICONES_OBJETS: Record<IdObjet, string> = {
+  chapeau: svg(`
+    <path d="M4 44c6-5 14-7 19-8 1-10 0-17-1-24 6-4 15-4 21-1-2 8-2 16-1 25 6 1 13 4 18 8-9 5-19 7-28 7S12 49 4 44z"/>
+    <path d="M23 34c7 3 13 3 19 0M23 29c7 3 13 3 19 0" class="a"/><path d="M12 45c12 3 28 3 40 0M27 14l1 10" stroke-width="1.3"/>`),
+  miroir: svg(`
+    <path d="M10 40c0-17 9-27 22-27s22 10 22 27c-14 5-30 5-44 0zM10 40l-4 7c16 6 36 6 52 0l-4-7"/>
+    <circle cx="32" cy="29" r="8"/><path class="a" d="M28 29l4-4M31 33l6-6M32 8V3M17 13l-4-4M47 13l4-4"/>
+    <path d="M14 45h36" stroke-width="1.3"/>`),
+  capuche: svg(`
+    <path d="M32 6c-13 6-19 17-20 30-1 9-4 15-7 20 17 5 37 5 54 0-3-5-6-11-7-20C51 23 45 12 32 6z"/>
+    <path d="M32 18c-8 5-11 12-11 20 0 7 5 11 11 11s11-4 11-11c0-8-3-15-11-20z"/>
+    <path d="M14 38c-1 6-3 11-5 15M50 38c1 6 3 11 5 15M18 26c2-6 5-10 9-13" stroke-width="1.3"/><path class="a" d="M27 36h3M35 36h3"/>`),
+  gabardine: svg(`
+    <path d="M24 8l8 6 8-6 10 6 4 20-8 2 3 21c-11 3-23 3-34 0l3-21-8-2 4-20z"/><path d="M32 14v44M24 8c1 7 4 10 8 13 4-3 7-6 8-13"/>
+    <path d="M37 28v.1M37 37v.1M37 46v.1" stroke-width="3"/><path class="a" d="M8 44l-3 6M57 42l3 6M10 54l-2 5M54 53l2 5" stroke-width="1.6"/>`),
+  redingote: svg(`
+    <path d="M23 7l9 7 9-7 9 5 3 22-7 2-2 6 7 16-13-4-6-14-6 14-13 4 7-16-2-6-7-2 3-22z"/><path d="M23 7l4 18 5 5 5-5 4-18M20 42h24"/>
+    <path d="M27 34v.1M27 39v.1M37 39v.1" stroke-width="3"/><circle class="a" cx="37" cy="34" r="2.4" stroke-dasharray="2 2" stroke-width="1.3"/>`),
+  tablier: svg(`
+    <path d="M23 6v12M41 6v12M21 18h22l2 12 6 4c1 9 1 17-1 24-12 2-24 2-36 0-2-7-2-15-1-24l6-4z"/><path d="M13 34l-7 3M51 34l7 3M22 40h20v9c-6 3-14 3-20 0z"/>
+    <path class="a" d="M32 33c-4-3-2-6 0-9 2 3 4 6 0 9z"/><path class="a" d="M27 44c0 3 1 4 1 6M36 44c0 4 1 5 1 7" stroke-width="1.5"/>`),
+  burette: svg(`
+    <path d="M10 56c-2-9 0-19 7-23V25h11v8c7 4 9 14 7 23zM19 25l3-9 4 9"/><path d="M34 42c8-2 9-12 14-19l8-9M35 48c12-2 13-14 17-22l7-9M56 14l3 3"/>
+    <path class="a" d="M58 25c-4 5-4 9 0 9s4-4 0-9z"/><path d="M13 44c6 3 13 3 20 0" stroke-width="1.3"/>`),
+  mouchettes: svg(`
+    <circle cx="15" cy="50" r="7"/><circle cx="38" cy="54" r="7"/><path d="M19 44l19-24M36 47L29 14M38 20l9-13M29 14l-2-9"/><path d="M33 10h15v10H34z"/>
+    <path class="a" d="M54 30c-5-4-2-8 0-12 2 4 5 8 0 12z"/><path d="M33 31v.1" stroke-width="3"/>`),
+  cle: svg(`
+    <circle cx="19" cy="19" r="12"/><circle cx="19" cy="19" r="5"/><path d="M27 28l26 26M44 45l7-7M50 51l7-7"/>
+    <path class="a" d="M42 20c-5-4-2-8 0-12 2 4 5 8 0 12z"/><path d="M12 12c2-2 4-3 7-3" stroke-width="1.3"/>`),
+  montre: svg(`
+    <circle cx="32" cy="39" r="19"/><circle cx="32" cy="39" r="15" stroke-width="1.2"/><path d="M29 20v-5h6v5M32 15c-6 0-6-9 0-9s6 9 0 9M38 8c8 0 14 3 17 8"/>
+    <path class="a" d="M32 39l-4 9M32 39l9-7" stroke-width="2.6"/><path d="M32 26v2M45 39h-2M32 52v-2M19 39h2" stroke-width="1.4"/>`),
+  medaillon: svg(`
+    <path d="M8 6c4 13 12 18 24 18S52 19 56 6"/><path d="M32 24v5"/><path d="M32 29c-10 0-15 7-15 15s5 15 15 15 15-7 15-15-5-15-15-15z"/>
+    <path d="M32 34c-6 0-10 4-10 10s4 10 10 10 10-4 10-10-4-10-10-10z" class="a" stroke-dasharray="3 3"/>`),
+  alliance: svg(`
+    <ellipse cx="32" cy="40" rx="18" ry="17"/><ellipse cx="32" cy="40" rx="12.5" ry="11.5"/><path d="M18 30l-3-3M46 30l3-3" stroke-width="1.3"/>
+    <path class="a" d="M32 20c-6-4-3-10 0-15 3 5 6 11 0 15zM19 13l-3-4M45 13l3-4"/><path d="M22 52c6 4 14 4 20 0" stroke-width="1.3"/>`),
+};
+
+/** Une fenêtre, et quelqu'un derrière. Éteinte, elle attend. */
+const fenetre = (corps: string, feu: string): string =>
+  `<svg viewBox="0 0 72 92" aria-hidden="true"><defs><radialGradient id="${feu}" cx="0.5" cy="0.62" r="0.75"><stop offset="0" stop-color="#ffe6b4"/><stop offset="0.45" stop-color="#ffb257"/><stop offset="1" stop-color="#a34f1d"/></radialGradient></defs>
+  <path d="M6 88V36C6 16 20 5 36 3c16 2 30 13 30 33v52z" fill="url(#${feu})"/>${corps}
+  <path d="M36 3v85M6 46h60" stroke="#120d14" stroke-width="2" opacity="0.8"/><path d="M6 88V36C6 16 20 5 36 3c16 2 30 13 30 33v52z" fill="none" stroke="#0a0d1a" stroke-width="5"/>
+  <path d="M6 88V36C6 16 20 5 36 3c16 2 30 13 30 33v52z" fill="none" stroke="#5f77b8" stroke-width="1.4"/><path d="M1 89h70" stroke="#5f77b8" stroke-width="3"/></svg>`;
+const N = 'fill="#0d0b14"';
+export const PORTRAITS: Record<IdHabitant, string> = {
+  // un bonnet, un chignon, et un cierge qu'elle protège de la main
+  ciriere: fenetre(`<path ${N} d="M12 88c1-17 7-25 17-28-6-4-9-10-8-18 1-9 8-14 16-13 9 1 14 8 13 16 0 7-3 12-8 15 10 3 16 11 17 28z"/><path ${N} d="M19 40c0-13 9-19 19-18 10 1 16 8 15 18-6-4-13-5-18-4-6 0-12 1-16 4zM49 26c5-4 11 0 9 6-1 4-6 5-9 2z"/>
+    <path d="M20 88V68h7v20z" fill="#f7e3bd"/><path d="M23.5 66c-5-4-2-9 0-13 2 4 5 9 0 13z" fill="#fff6dc"/><path ${N} d="M28 72c5-3 9 0 9 4l-3 12h-8z"/>`, 'feu-ciriere'),
+  // large d'épaules, une barbe, un marteau sur l'épaule
+  fondeur: fenetre(`<path ${N} d="M6 88c0-16 8-24 20-27-3-3-5-7-5-12h30c0 5-2 9-5 12 12 3 20 11 20 27z"/><path ${N} d="M22 40c0-10 6-16 14-16s14 6 14 16c1 8-1 17-6 23-3 4-5 6-8 6s-5-2-8-6c-5-6-7-15-6-23z"/>
+    <path d="M27 38c3-2 5-2 7 0M38 38c2-2 4-2 7 0" stroke="#e08a3a" stroke-width="1.4" fill="none"/><path ${N} d="M50 88l8-46 4 1-7 45zM49 34l17 4-2 9-17-4z"/>`, 'feu-fondeur'),
+  // un voile, un visage qu'on devine, une lanterne éteinte contre elle
+  veuve: fenetre(`<path ${N} d="M10 88c0-22 6-32 12-42 1-15 6-23 14-23s13 8 14 23c6 10 12 20 12 42z"/><path d="M30 42c0-6 3-9 6-9s6 3 6 9-3 11-6 11-6-5-6-11z" fill="#7a4a2a" opacity="0.750"/>
+    <path d="M22 46c3 14 2 28-2 42M50 46c-3 14-2 28 2 42M36 56v32" stroke="#6b4128" stroke-width="1.1" fill="none"/><path d="M31 70h10l2 12H29zM33 70c0-5 6-5 6 0" fill="#0d0b14" stroke="#e0a25a" stroke-width="1.4"/>`, 'feu-veuve'),
+};
+export const FENETRE_NOIRE = `<svg viewBox="0 0 72 92" aria-hidden="true"><path d="M6 88V36C6 16 20 5 36 3c16 2 30 13 30 33v52z" fill="#0a0f22" stroke="#3d4f82" stroke-width="1.4"/><path d="M36 3v85M6 46h60M1 89h70" stroke="#3d4f82" stroke-width="1.6"/><path d="M12 80l16-22M44 34l14-18M44 82l10-13" stroke="#1b2543" stroke-width="1.4"/></svg>`;
+
+export const MALLE = svg('<path d="M4 13c0-5 3-7 7-7h10c4 0 7 2 7 7v12H4zM4 14h24M9 6v19M23 6v19"/><path class="a" d="M14 12h4v6h-4z"/>', '0 0 32 32');
+export const CITE = svg('<path d="M3 28V16l5-6 5 6v12M13 28V11l6-8 6 8v17M25 28V18l3-3M1 28h30"/><path class="a" d="M7 19h2v3H7zM18 13h2v4h-2zM18 21h2v3h-2z"/>', '0 0 32 32');
+export const OUTILS = svg('<path d="M8 28L20 12M14 6l12 8-3 4L11 10z"/><path class="a" d="M25 22c-4-3-1.5-5.5 0-8 1.5 2.5 4 5 0 8z"/><path d="M4 28h24"/>', '0 0 32 32');
+
+export const ETINCELLE = svg('<path d="M8 .8c.7 4.2 2.9 6.5 7.2 7.2-4.3.7-6.5 3-7.2 7.2C7.3 11 5.1 8.7.8 8 5.1 7.3 7.3 5 8 .8z" fill="currentColor" stroke="none"/>', '0 0 16 16');
 export const CADENAS = svg('<path d="M5 11h14v10H5zM8 11V8c0-5 8-5 8 0v3M12 15v2.5"/>', '0 0 24 24');
-export const FLAMMECHE = svg('<path d="M8 15C2.500 11.500 5 7 8 1c3 6 5.500 10.500 0 14z" fill="currentColor" stroke="none"/>', '0 0 16 16');
-export const COEUR = svg('<path d="M8 14.500C3 10.500 1 8 1 5.200 1 1.500 6 .8 8 4.300 10 .8 15 1.500 15 5.200c0 2.800-2 5.300-7 9.300z" fill="currentColor" stroke="none"/>', '0 0 16 16');
+export const FLAMMECHE = svg('<path d="M8 15C2.5 11.5 5 7 8 1c3 6 5.5 10.5 0 14z" fill="currentColor" stroke="none"/>', '0 0 16 16');
+export const COEUR = svg('<path d="M8 14.500C3 10.5 1 8 1 5.2 1 1.5 6 .8 8 4.3 10 .8 15 1.5 15 5.200c0 2.8-2 5.3-7 9.300z" fill="currentColor" stroke="none"/>', '0 0 16 16');
 export const LAMPE = svg(
-  '<path d="M4 7l6-5 6 5M5 7l1.500 11h7L15 7M10 18v10M7 28h6" stroke-width="1.500"/><path class="feu" d="M10 16c-3.500-2.500-1.500-5 0-8 1.500 3 3.500 5.500 0 8z" stroke="none"/>',
+  '<path d="M4 7l6-5 6 5M5 7l1.5 11h7L15 7M10 18v10M7 28h6" stroke-width="1.5"/><path class="feu" d="M10 16c-3.5-2.5-1.5-5 0-8 1.5 3 3.5 5.5 0 8z" stroke="none"/>',
   '0 0 20 30',
 );
 export const PAUSE = svg('<path d="M9 5v14M15 5v14"/>', '0 0 24 24');
-export const SON_OUI = svg('<path d="M12 4c-4 1-5.500 4-5.500 8L4.500 16h15l-2-4c0-4-1.500-7-5.500-8zM10.500 19c.8 1.300 2.2 1.300 3 0"/><path d="M2.500 8c-.8 1.500-.8 3 0 4.500M21.500 8c.8 1.500.8 3 0 4.500" stroke-width="1.500"/>', '0 0 24 24');
-export const SON_NON = svg('<path d="M12 4c-4 1-5.500 4-5.500 8L4.500 16h15l-2-4c0-4-1.500-7-5.500-8zM10.500 19c.8 1.300 2.2 1.300 3 0"/><path d="M3.500 3.500l17 17"/>', '0 0 24 24');
+export const SON_OUI = svg('<path d="M12 4c-4 1-5.5 4-5.5 8L4.5 16h15l-2-4c0-4-1.5-7-5.5-8zM10.5 19c.8 1.3 2.2 1.3 3 0"/><path d="M2.5 8c-.8 1.5-.8 3 0 4.500M21.5 8c.8 1.5.8 3 0 4.5" stroke-width="1.5"/>', '0 0 24 24');
+export const SON_NON = svg('<path d="M12 4c-4 1-5.5 4-5.5 8L4.5 16h15l-2-4c0-4-1.5-7-5.5-8zM10.5 19c.8 1.3 2.2 1.3 3 0"/><path d="M3.5 3.500l17 17"/>', '0 0 24 24');
 export const FILET = svg(
   '<path d="M2 8h66M112 8h66" stroke-width="1"/><path d="M72 8l4-3 4 3-4 3zM100 8l4-3 4 3-4 3z" stroke-width="1"/><path class="a" d="M90 15c-6-4-3-8 0-14 3 6 6 10 0 14z" fill="currentColor" stroke="none"/>',
   '0 0 180 16',
