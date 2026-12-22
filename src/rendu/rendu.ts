@@ -29,6 +29,9 @@ export function paupiereMime(temps: number, phase: number): number {
   return 1;
 }
 
+/** Hauteur des jauges sous la barre d'état. */
+export const JAUGES = 84;
+
 /** Place que prend chaque ombre à l'écran : demi-largeur et hauteur. */
 const GABARIT: Record<TypeEnnemi, { l: number; h: number }> = {
   rampant: { l: 45, h: 60 }, moucheur: { l: 45, h: 80 }, mime: { l: 45, h: 95 },
@@ -82,7 +85,7 @@ export class Rendu {
   private spectre: { x: number; y: number; t: number } | null = null;
   mouvementReduit = false;
   /** Hauteur occupée par les jauges, en pixels : les présages restent dessous. */
-  hautLibre = 84;
+  hautLibre = JAUGES;
   /** Décalage vertical du cadre, en part de la hauteur : un peu plus de vue vers le haut. */
   private readonly cadrage = 0.045;
   /** 2 = tout ; 1 = sans liserés ni ombres longues ; 0 = définition réduite. */

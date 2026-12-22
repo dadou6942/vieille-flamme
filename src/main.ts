@@ -5,12 +5,13 @@ import { COFFRET } from './donnees/lampiste';
 import { REVERBERE } from './donnees/quartier';
 import { prixTalent } from './donnees/talents';
 import { TEXTES } from './donnees/textes';
+import { Ecran } from './ecran';
 import { Commandes } from './entree';
 import { fermerFeuille, feuilleOuverte } from './interface/feuille';
 import { Interface, type Gains, type Vue } from './interface/interface';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
-import { Rendu } from './rendu/rendu';
+import { JAUGES, Rendu } from './rendu/rendu';
 import { armeOuverte, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, porter, remettre, saluer, trouvailles } from './moteur/cite';
 import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
@@ -27,6 +28,7 @@ const nouvelleGraine = (): number => Number(params.get('graine')) || Math.floor(
 
 const save = charger();
 const toile = document.querySelector<HTMLCanvasElement>('#scene')!;
+const ecran = new Ecran(toile);
 const rendu = new Rendu(toile);
 const son = new Son(save.son);
 const commandes = new Commandes(toile);
@@ -42,11 +44,13 @@ let vue: Vue = 'premier';
 /** Au seuil, la rive s'arrête au-dessus du panneau, quelle que soit la hauteur du téléphone. */
 function cadre(h: number): { eau: number; haut: number } {
   const c = CADRES[vue];
+  const haut = c.haut + ecran.haut;
+  const eau = c.eau + ecran.haut / 2 / h;
   const panneau = vue === 'seuil' ? document.querySelector<HTMLElement>('.seuil .pied')?.offsetTop : undefined;
-  if (!panneau) return c;
+  if (!panneau) return { eau, haut };
   if (panneau < 200) return { eau: 0.62, haut: 40 }; // téléphone couché : la ville passe derrière le panneau
   const petit = h <= 700; // la feuille de style y retire le titre
-  return { eau: Math.min(c.eau, (panneau - (petit ? 46 : 88)) / h), haut: petit ? 62 : c.haut };
+  return { eau: Math.min(eau, (panneau - (petit ? 46 : 88)) / h), haut: petit ? 62 + ecran.haut : haut };
 }
 
 let partie = new Partie(nouvelleGraine());
@@ -300,6 +304,8 @@ function surveiller(dt: number): void {
 function image(maintenant: number): void {
   const dt = Math.min(0.1, Math.max(0, (maintenant - dernier) / 1000));
   dernier = maintenant;
+  if (ecran.mesurer()) rendu.redimensionner();
+  rendu.hautLibre = JAUGES + ecran.haut;
   surveiller(dt);
 
   if (etat === 'jeu') {
@@ -340,7 +346,6 @@ function image(maintenant: number): void {
   requestAnimationFrame(image);
 }
 
-window.addEventListener('resize', () => rendu.redimensionner());
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && feuilleOuverte()) fermerFeuille();
   else if (e.code === 'Escape' || e.code === 'KeyP') {

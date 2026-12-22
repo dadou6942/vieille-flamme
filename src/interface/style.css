@@ -25,15 +25,25 @@
   --bas: env(safe-area-inset-bottom, 0px);
   --gauche: env(safe-area-inset-left, 0px);
   --droite: env(safe-area-inset-right, 0px);
+  /* bande qu'iOS oublie parfois en bas de l'écran (src/ecran.ts) : les fonds la couvrent, les boutons restent au-dessus */
+  --manque: 0px;
+  --sol: calc(var(--bas) + var(--manque));
   /* la barre d'onglets flotte au-dessus du bord */
   --marge-bas: max(10px, var(--bas));
-  --barre: calc(60px + var(--marge-bas) + 10px);
+  --barre: calc(60px + var(--marge-bas) + 10px + var(--manque));
   --service: 'Bricolage Grotesque', system-ui, 'Segoe UI', sans-serif;
   --recit: 'IM Fell English', 'Iowan Old Style', Palatino, Georgia, serif;
   --titre: 'IM Fell English SC', Georgia, serif;
   --ressort: cubic-bezier(0.2, 0.9, 0.3, 1.12);
   color-scheme: dark;
 }
+
+:root[data-court] { --bas: 0px; }
+/* jeu installé sur iPhone : la barre d'état floute un peu plus bas que la zone sûre */
+@media (orientation: portrait) {
+  :root[data-installe] { --haut: calc(env(safe-area-inset-top, 0px) + 12px); }
+}
+.sonde { position: fixed; top: 0; left: 0; width: 0; box-sizing: content-box !important; height: env(safe-area-inset-top, 0px); border-top: calc(var(--haut) - env(safe-area-inset-top, 0px)) solid transparent; visibility: hidden; pointer-events: none; }
 
 * { box-sizing: border-box; margin: 0; }
 ul { list-style: none; padding: 0; }
@@ -55,7 +65,7 @@ html, body {
   -webkit-text-size-adjust: 100%;
 }
 
-#scene { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+#scene { position: fixed; top: 0; left: 0; width: 100%; height: calc(100% + var(--manque)); touch-action: none; display: block; }
 
 #interface { position: fixed; inset: 0; pointer-events: none; }
 #interface button { pointer-events: auto; }
@@ -265,12 +275,12 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 
 .ecran {
   position: absolute;
-  inset: 0;
+  inset: 0 0 calc(-1 * var(--manque));
   pointer-events: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: calc(var(--haut) + 12px) calc(var(--droite) + 14px) calc(var(--bas) + 18px) calc(var(--gauche) + 14px);
+  padding: calc(var(--haut) + 12px) calc(var(--droite) + 14px) calc(var(--sol) + 18px) calc(var(--gauche) + 14px);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -327,7 +337,7 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .lieux { background: linear-gradient(rgba(13, 21, 48, 0.86), var(--fond) 34%); }
 
 /* la liste s'efface avant de passer sous les onglets */
-.lieux::after, .plan::after { content: ''; position: fixed; inset: auto 0 0; height: calc(var(--barre) + 22px); background: linear-gradient(transparent, var(--fond) 58%); pointer-events: none; }
+.lieux::after, .plan::after { content: ''; position: fixed; inset: auto 0 calc(-1 * var(--manque)); height: calc(var(--barre) + 22px); background: linear-gradient(transparent, var(--fond) 58%); pointer-events: none; }
 .cite::after { display: none; }
 
 .atelier .chapeau { margin: 2px 0 12px; }
@@ -367,11 +377,11 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 
 /* ───────── la feuille qui monte du bas ───────── */
 
-.feuille { position: absolute; inset: 0; pointer-events: auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.feuille { position: absolute; inset: 0 0 calc(-1 * var(--manque)); pointer-events: auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .feuille .fond { position: absolute; inset: 0; width: 100%; background: rgba(5, 8, 20, 0.66); animation: voiler 0.2s both; }
 .feuille .fond:active { scale: 1; }
 @keyframes voiler { from { opacity: 0; } }
-.feuille .panneau { position: relative; width: 100%; max-width: 480px; max-height: calc(100% - var(--haut) - 40px); padding: 24px calc(var(--droite) + 18px) calc(var(--bas) + 18px) calc(var(--gauche) + 18px); overflow-y: auto; scrollbar-width: none; border-radius: 30px 30px 0 0; background: #1b2756; box-shadow: 0 -10px 40px rgba(4, 7, 18, 0.55), inset 0 1px 0 rgba(190, 208, 255, 0.18); animation: hisser 0.28s both cubic-bezier(0.2, 0.85, 0.3, 1); }
+.feuille .panneau { position: relative; width: 100%; max-width: 480px; max-height: calc(100% - var(--haut) - 40px); padding: 24px calc(var(--droite) + 18px) calc(var(--sol) + 18px) calc(var(--gauche) + 18px); overflow-y: auto; scrollbar-width: none; border-radius: 30px 30px 0 0; background: #1b2756; box-shadow: 0 -10px 40px rgba(4, 7, 18, 0.55), inset 0 1px 0 rgba(190, 208, 255, 0.18); animation: hisser 0.28s both cubic-bezier(0.2, 0.85, 0.3, 1); }
 @keyframes hisser { from { translate: 0 60%; opacity: 0; } }
 .feuille.part { pointer-events: none; }
 .feuille.part .fond { opacity: 0; transition: opacity 0.16s; animation: none; }
@@ -418,9 +428,9 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 
 .cite { padding-left: 0; padding-right: 0; padding-bottom: 0 !important; overflow: hidden; background: linear-gradient(rgba(7, 11, 26, 0.6), rgba(7, 11, 26, 0) 16%); }
 .cite > .tete { width: calc(100% - 28px); }
-.plan { flex: 1 !important; min-height: 0; max-width: 480px !important; margin-top: calc(39dvh - 56px); display: flex; flex-direction: column; border-radius: 30px 30px 0 0; background: #131c40; box-shadow: 0 -10px 34px rgba(4, 7, 18, 0.5), inset 0 1px 0 rgba(190, 208, 255, 0.16); }
+.plan { flex: 1 !important; min-height: 0; max-width: 480px !important; margin-top: calc(39dvh - 56px - var(--haut) / 2); display: flex; flex-direction: column; border-radius: 30px 30px 0 0; background: #131c40; box-shadow: 0 -10px 34px rgba(4, 7, 18, 0.5), inset 0 1px 0 rgba(190, 208, 255, 0.16); }
 .plan { position: relative; }
-.plan::after { position: absolute; background: linear-gradient(transparent, #131c40 58%); }
+.plan::after { position: absolute; bottom: 0; background: linear-gradient(transparent, #131c40 58%); }
 .horizon { padding: 15px 20px 13px; }
 .horizon p { font-size: 15px; line-height: 1.25; color: var(--brume); }
 .horizon strong { color: var(--lune); font-size: 17px; }

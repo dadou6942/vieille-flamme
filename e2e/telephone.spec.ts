@@ -163,6 +163,44 @@ test('un téléphone couché garde une image et tous ses boutons', async ({ page
   expect(erreurs).toEqual([]);
 });
 
+/** Un iPhone, jeu installé, dont Safari perd les annonces de rotation et mesure la page trop courte de la barre d'état. */
+async function installerSurIphone(page: Page): Promise<(debout: boolean) => Promise<void>> {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { value: true });
+    Object.defineProperty(screen, 'height', { get: () => 852 });
+    const ajouter = window.addEventListener.bind(window);
+    window.addEventListener = ((type: string, f: EventListener, o?: AddEventListenerOptions) => { if (type !== 'resize') ajouter(type, f, o); }) as typeof window.addEventListener;
+  });
+  const cdp = await page.context().newCDPSession(page);
+  return async (debout) => {
+    await page.setViewportSize(debout ? { width: 393, height: 793 } : { width: 852, height: 393 });
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: debout ? { top: 59, bottom: 34, left: 0, right: 0 } : { top: 0, bottom: 21, left: 59, right: 59 } });
+  };
+}
+
+test('tourner l’iPhone n’étire jamais l’image, même si Safari se trompe', async ({ page }) => {
+  const tourner = await installerSurIphone(page);
+  /** Rapport entre l'étirement en largeur et en hauteur : 1 quand un rond reste rond. */
+  const etirement = () => page.evaluate(() => {
+    const t = document.querySelector<HTMLCanvasElement>('#scene')!;
+    return Math.abs(t.clientWidth / t.width / (t.clientHeight / t.height) - 1);
+  });
+  await tourner(false);
+  await revenirAvec(page, { lampes: 9 });
+  await expect.poll(etirement).toBeLessThan(0.01);
+  await tourner(true);
+  await expect.poll(etirement).toBeLessThan(0.01);
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
+  for (const debout of [false, true]) {
+    await tourner(debout);
+    await expect.poll(etirement).toBeLessThan(0.01);
+  }
+  // la rue couvre la bande du bas, et les jauges restent sous la barre d'état
+  expect(await page.locator('#scene').evaluate((t) => t.clientHeight)).toBe(852);
+  expect((await page.locator('.medaille').boundingBox())!.y).toBeGreaterThan(59 + 10);
+});
+
 test('l’atelier vend un talent, qui compte dès la nuit suivante', async ({ page }) => {
   await revenirAvec(page, { etincelles: 20 });
   await onglet(page, 'Atelier').tap();
