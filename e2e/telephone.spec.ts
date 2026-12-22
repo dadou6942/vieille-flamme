@@ -100,7 +100,7 @@ test('tenir près d’un réverbère le rallume, puis on choisit une améliorati
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.cireRecue = 999; });
   const cartes = page.locator('.carte');
   await expect(cartes).toHaveCount(3);
-  await expect(cartes.first()).toContainText(/Puissance|Lumière|Vie/);
+  await expect(cartes.first()).toContainText(/Arme|Objet/);
   // les trois cartes tiennent à l'écran, sans défiler
   const bas = await cartes.last().boundingBox();
   expect(bas!.y + bas!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
@@ -116,9 +116,61 @@ test('perdre la vie termine la nuit, et l’on peut repartir', async ({ page }) 
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.toucher(999, 0, 0); });
   await expect(page.getByRole('heading', { name: 'La mèche fume encore' })).toBeVisible();
   const record = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
-  expect(record).toMatchObject({ version: 3, nuits: 1 });
+  expect(record).toMatchObject({ version: 4, nuits: 1 });
   await page.getByRole('button', { name: 'Rallumer la mèche' }).tap();
   await expect.poll(async () => (await lire(page)).phase).toBe('jeu');
+});
+
+/** Ouvre le jeu avec une sauvegarde déjà avancée. */
+async function revenirAvec(page: Page, save: object): Promise<void> {
+  await page.addInitScript((s) => { if (!localStorage.getItem('dernier-lampiste')) localStorage.setItem('dernier-lampiste', s); }, JSON.stringify({ version: 4, nuits: 3, ...save }));
+  await page.goto('./?essai&graine=11');
+}
+
+test('l’atelier vend un talent, qui compte dès la nuit suivante', async ({ page }) => {
+  await revenirAvec(page, { etincelles: 20 });
+  await page.getByRole('button', { name: /L’atelier/ }).tap();
+  await expect(page.getByRole('heading', { name: 'L’atelier' })).toBeVisible();
+  await page.getByRole('button', { name: /Cœur de cire/ }).tap();
+  await expect(page.getByRole('button', { name: /Cœur de cire/ })).toBeDisabled(); // 8 étincelles ne suffisent plus
+  await page.getByRole('button', { name: 'Revenir au seuil' }).tap();
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await expect.poll(async () => (await lire(page)).vie).toBe(110);
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
+  expect(save).toMatchObject({ etincelles: 8, talents: { coeur: 1 } });
+});
+
+test('l’arme de départ se choisit, et une arme fermée dit comment l’ouvrir', async ({ page }) => {
+  await revenirAvec(page, { lampes: 5 });
+  await page.getByRole('button', { name: /^Cloche/ }).tap();
+  await expect(page.getByText(/Cloche\s: encore 2 réverbères/)).toBeVisible();
+  await page.getByRole('button', { name: 'Encensoir' }).tap();
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Prise).lampiste.partie.niveaux.encensoir)).toBe(1);
+});
+
+test('la cinquième lampe fait venir le Veilleur, et sa fin fait venir l’aube', async ({ page }) => {
+  await commencer(page);
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    p.ennemis = [];
+    p.reverberes.forEach((r, i) => { r.allume = i > 0; });
+    const r = p.reverberes[0]!;
+    r.progres = 0.99;
+    Object.assign(p.joueur, { x: r.x + 30, y: r.y + 24 });
+  });
+  await expect(page.getByText('Le Veilleur Creux')).toBeVisible({ timeout: 8000 });
+  await expect.poll(() => page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    p.vie = p.stats.vieMax;
+    p.cireRecue = 0;
+    if (p.veilleur && !p.veilleur.intouchable) p.blesser(p.veilleur.e, 1e9, true);
+    return p.phase;
+  }), { timeout: 8000 }).toBe('victoire');
+  await expect(page.getByRole('heading', { name: 'L’aube' })).toBeVisible({ timeout: 9000 });
+  await expect(page.getByText(/étincelles rapportées/)).toBeVisible();
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
+  expect(save).toMatchObject({ victoires: 1, record: 5, lampes: 5, profondeurMax: 2 });
 });
 
 test('le son se coupe et le choix est retenu', async ({ page }) => {

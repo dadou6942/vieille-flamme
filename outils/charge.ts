@@ -11,10 +11,14 @@ await page.goto('http://localhost:4173/?essai&qualite=2&graine=5');
 await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
 await page.waitForTimeout(400);
 await page.evaluate('globalThis.__name = (f) => f'); // tsx annote les fonctions, le navigateur l'ignore
-const mesurer = (n: number) => page.evaluate((n) => {
+const mesurer = (n: number, armes: object = {}, veilleur = false) => page.evaluate(({ n, armes, veilleur }) => {
   const l = (window as unknown as { lampiste: { partie: import('../src/moteur/partie').Partie; rendu: import('../src/rendu/rendu').Rendu } }).lampiste;
   const p = l.partie;
   p.ennemis = [];
+  // le pire cas : trois armes évoluées, et le Veilleur
+  Object.assign(p.niveaux, armes);
+  if (veilleur && !p.veilleur) p.appelerVeilleur();
+  else if (p.veilleur) p.ennemis.push(p.veilleur.e);
   for (let i = 0; i < n; i++) {
     const a = i * 2.4;
     const d = 60 + (i / n) * 330;
@@ -26,6 +30,7 @@ const mesurer = (n: number) => page.evaluate((n) => {
   for (let i = 0; i < 90; i++) {
     let t = performance.now();
     p.vie = 100;
+    p.larmes = [];
     p.avancer(1 / 60, { x: 0, y: 0 });
     pas.push(performance.now() - t);
     p.relever();
@@ -36,7 +41,7 @@ const mesurer = (n: number) => page.evaluate((n) => {
   }
   const q = (t: number[], k: number): number => Number(t.sort((a, b) => a - b)[Math.floor(t.length * k)]!.toFixed(2));
   return { ombres: `${nb} → ${p.ennemis.length}`, 'règles médiane (ms)': q(pas, 0.5), 'règles 95 %': q(pas, 0.95), 'dessin médiane (ms)': q(dessin, 0.5), 'dessin 95 %': q(dessin, 0.95) };
-}, n);
+}, { n, armes, veilleur });
 /** Cadence réelle : le jeu tourne seul, on maintient le nombre d'ombres. Ici sans carte graphique : c'est un plancher. */
 const cadence = (n: number) => page.evaluate((n) => new Promise<string>((fin) => {
   const { partie: p } = (window as unknown as { lampiste: { partie: import('../src/moteur/partie').Partie } }).lampiste;
@@ -63,5 +68,6 @@ for (const ralenti of [1, 4]) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: ralenti });
   for (const n of [100, 300]) console.log(`processeur ÷${ralenti}`, JSON.stringify(await mesurer(n)));
 }
+console.log('processeur ÷4, trois armes évoluées et le Veilleur', JSON.stringify(await mesurer(300, { encensoir: 6, phalenes: 6, cierges: 6 }, true)));
 await page.screenshot({ path: 'captures/charge.png' });
 await nav.close();

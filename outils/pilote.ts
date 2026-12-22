@@ -1,7 +1,10 @@
+import { ARMES, IDS_ARMES } from '../src/donnees/armes';
+import type { IdAmelioration } from '../src/donnees/ameliorations';
 import { QUARTIER, REVERBERE } from '../src/donnees/quartier';
 import { Champ } from '../src/moteur/champ';
-import type { Entree } from '../src/moteur/types';
+import type { Danger, Entree, Larme } from '../src/moteur/types';
 import type { Partie } from '../src/moteur/partie';
+import { dansDanger } from '../src/moteur/veilleur';
 
 interface Point { x: number; y: number }
 
@@ -14,12 +17,17 @@ export interface Vue extends Point {
   ennemis: (Point & { type: string; etat: string; viseX: number; viseY: number })[];
   cires: Point[];
   fioles: Point[];
-  reverberes: (Point & { allume: boolean; progres: number })[];
+  reverberes: (Point & { allume: boolean; progres: number; reserve: number })[];
+  coffrets: (Point & { pris: boolean })[];
+  larmes: Pick<Larme, 'x' | 'y' | 'vx' | 'vy'>[];
+  dangers: Danger[];
+  veilleur: Point | null;
 }
 
 export const voir = (p: Partie): Vue => ({
   x: p.joueur.x, y: p.joueur.y, vie: p.vie / p.stats.vieMax, niveau: p.niveau, temps: p.temps,
   ennemis: p.ennemis, cires: p.cires, fioles: p.fioles, reverberes: p.reverberes,
+  coffrets: p.coffrets, larmes: p.larmes, dangers: p.dangers, veilleur: p.veilleur?.e ?? null,
 });
 
 /**
@@ -35,10 +43,22 @@ export const REACTION: Record<Style, number> = { moyen: 9, presse: 9, novice: 18
 
 const NIVEAU_CAMPEUR = 6;
 /** Jusqu'à quand on se promène avant de chercher la première, la deuxième, la troisième lampe (s). */
-const PROMENADE = [25, 80, 140];
+const PROMENADE = [25, 80, 150, 225, 310];
 const DETOURS: Point[] = [
   { x: 1100, y: 2270 }, { x: 640, y: 1500 }, { x: 1590, y: 1560 }, { x: 910, y: 1010 }, { x: 1460, y: 700 }, { x: 1300, y: 1990 }, { x: 470, y: 1990 },
+  { x: 2100, y: 1950 }, { x: 2480, y: 1480 }, { x: 2200, y: 900 },
 ];
+
+/** Choix d'une carte par quelqu'un qui sait où il va : évoluer d'abord, puis garder ses armes à niveau. */
+export function choisirCarte(p: Pick<Partie, 'choix' | 'niveaux'>, style: Style): IdAmelioration {
+  if (style === 'novice' || style === 'promeneur') return p.choix[0]!;
+  const n = p.niveaux;
+  const note = (id: IdAmelioration): number => {
+    if (id in ARMES) return n[id] >= 5 ? 100 : n[id] > 0 ? 10 + n[id] : IDS_ARMES.filter((a) => n[a] > 0).length < 2 ? 9 : 5;
+    return IDS_ARMES.some((a) => n[a] > 0 && ARMES[a].evolution.avec === id) && n[id] === 0 ? 12 : n[id] > 0 ? 8 : 6;
+  };
+  return [...p.choix].sort((a, b) => note(b) - note(a))[0]!;
+}
 const ARRET: Entree = { x: 0, y: 0 };
 
 /** Joueur automatique : sert à régler l'équilibrage et à jouer la vraie version dans le navigateur. */
@@ -53,22 +73,58 @@ export class Pilote {
       const but = DETOURS[this.detour % DETOURS.length]!;
       if (Math.hypot(but.x - v.x, but.y - v.y) < 60) this.detour += 3;
       const flane = v.temps < (PROMENADE[v.reverberes.filter((r) => r.allume).length] ?? 0);
-      if (flane) return this.viser({ ...v, reverberes: [{ ...but, allume: false, progres: 0 }] });
+      if (flane) return this.viser({ ...v, reverberes: [{ ...but, allume: false, progres: 0, reserve: 0 }] });
     }
     return this.viser(v);
   }
 
+  /** Quitter une marque au sol. `retard` : le temps de la voir (s). */
+  private esquiver(v: Vue, retard: number): Entree | null {
+    let fx = 0;
+    let fy = 0;
+    for (const d of v.dangers) {
+      if (d.frappe || d.t < retard || !dansDanger(d, v.x, v.y, 16)) continue;
+      const dx = v.x - d.x;
+      const dy = v.y - d.y;
+      const n = Math.hypot(dx, dy) || 1;
+      if (d.forme === 'rond') {
+        fx += dx / n;
+        fy += dy / n;
+      } else {
+        const s = Math.sin(Math.atan2(dy, dx) - d.angle) >= 0 ? 1 : -1;
+        fx += -Math.sin(d.angle) * s + (dx / n) * 0.35;
+        fy += Math.cos(d.angle) * s + (dy / n) * 0.35;
+      }
+    }
+    return fx || fy ? this.norme(fx, fy) : null;
+  }
+
   private viser(v: Vue): Entree {
+    const lent = this.style === 'novice' || this.style === 'promeneur';
+    if (this.style !== 'immobile') {
+      const e = this.esquiver(v, lent ? 0.45 : 0.15);
+      if (e) return e;
+    }
+    if (v.veilleur && this.style !== 'immobile' && this.style !== 'campeur') return this.combattre(v, lent);
     const cible = v.reverberes
       .filter((r) => !r.allume)
       .sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0];
+    const coffret = this.style === 'curieux' || this.style === 'promeneur' ? v.coffrets.find((c) => !c.pris && Math.hypot(c.x - v.x, c.y - v.y) < 480) : undefined;
     if (!cible || this.style === 'immobile' || (this.style === 'campeur' && v.niveau >= NIVEAU_CAMPEUR)) return ARRET;
     const dc = Math.hypot(cible.x - v.x, cible.y - v.y);
-    if (this.style === 'novice' || this.style === 'promeneur') return dc < 40 ? ARRET : this.vers(cible, v, 0, 0, 1);
+    if (lent) return coffret && !v.reverberes.some((r) => r.progres > 0 && !r.allume) ? this.vers(coffret, v, 0, 0, 1) : dc < 40 ? ARRET : this.vers(cible, v, 0, 0, 1);
 
     let fx = 0;
     let fy = 0;
     let pressants = 0;
+    for (const l of v.larmes) {
+      const dx = v.x - l.x;
+      const dy = v.y - l.y;
+      if (Math.hypot(dx, dy) > 90 || dx * l.vx + dy * l.vy < 0) continue;
+      const s = Math.sign(l.vx * dy - l.vy * dx) || 1;
+      fx += (-l.vy / 112) * s * 1.6;
+      fy += (l.vx / 112) * s * 1.6;
+    }
     for (const e of v.ennemis) {
       if (e.etat === 'feinte') continue;
       const dx = v.x - e.x;
@@ -96,9 +152,10 @@ export class Pilote {
       return this.norme(fx + ((cible.x - v.x) / (dc || 1)) * large * large * 3, fy + ((cible.y - v.y) / (dc || 1)) * large * large * 3);
     }
     if (v.vie < 0.45 && this.style !== 'presse') {
-      const refuge = v.reverberes.find((r) => r.allume && Math.hypot(r.x - v.x, r.y - v.y) < 500);
+      const refuge = v.reverberes.find((r) => r.allume && r.reserve > 1 && Math.hypot(r.x - v.x, r.y - v.y) < 500);
       if (refuge) return this.vers(refuge, v, fx, fy, 1.6);
     }
+    if (coffret) return this.vers(coffret, v, fx, fy, 1.5);
     const c = v.cires.map((c) => ({ c, d: Math.hypot(c.x - v.x, c.y - v.y) })).filter((c) => c.d > 60 && c.d < 190).sort((a, b) => a.d - b.d)[0];
     if (c) {
       fx += ((c.c.x - v.x) / c.d) * 0.8;
@@ -110,6 +167,29 @@ export class Pilote {
       return this.norme(fx - Math.sin(a) * 1.4, fy + Math.cos(a) * 1.4);
     }
     return this.vers(cible, v, fx, fy, dc < 240 ? 3 : 1.5);
+  }
+
+  /** Face au Veilleur : tourner autour de lui à bonne distance ; un joueur lent se contente de rester à portée. */
+  private combattre(v: Vue, lent: boolean): Entree {
+    const b = v.veilleur!;
+    const dx = v.x - b.x;
+    const dy = v.y - b.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d > 260) return this.vers(b, v, 0, 0, 1);
+    if (lent) return d < 90 ? this.norme(dx, dy) : d > 150 ? this.norme(-dx, -dy) : ARRET;
+    let fx = (dx / d) * (d < 120 ? 1.6 : d > 165 ? -0.9 : 0) - (dy / d) * 0.8;
+    let fy = (dy / d) * (d < 120 ? 1.6 : d > 165 ? -0.9 : 0) + (dx / d) * 0.8;
+    for (const e of v.ennemis) {
+      const ex = v.x - e.x;
+      const ey = v.y - e.y;
+      const n = Math.hypot(ex, ey) || 1;
+      if (e.type === 'veilleur' || e.etat === 'feinte' || n > 80) continue;
+      fx += (ex / n) * 0.7;
+      fy += (ey / n) * 0.7;
+    }
+    // ne pas s'enfermer contre un mur
+    if (this.champ.estBloque(v.x + fx * 50, v.y + fy * 50)) return this.norme(-fy, fx);
+    return this.norme(fx, fy);
   }
 
   private vers(but: Point, v: Vue, fx: number, fy: number, envie: number): Entree {

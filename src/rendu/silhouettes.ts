@@ -284,6 +284,245 @@ function mime(c: Pinceau, p: number, ouverture: number): void {
   trait(c, 1.6, 7, -60, 7 + 3 * e, -70);
 }
 
+/** Veuve de suie : une cloche de voiles, une tête penchée. `leve` : le voile se soulève avant la larme. */
+function veuve(c: Pinceau, p: number, leve: boolean): void {
+  const o = Math.sin(p * T);
+  const g = leve ? 1.25 : 1;
+  c.beginPath();
+  c.moveTo(-4, -44);
+  c.bezierCurveTo(-12 * g, -36, -10 * g, -16, -15 * g - o, -1);
+  for (let i = 0; i < 6; i++) {
+    const x0 = -15 * g + i * 5 * g;
+    c.quadraticCurveTo(x0 + 2, 4 + Math.sin(p * T + i * 1.3) * 1.8, x0 + 5 * g, -2 + Math.sin(p * T + i) * 1.2);
+  }
+  c.bezierCurveTo(10 * g, -16, 12 * g, -36, 4, -44);
+  c.fill();
+  // la tête, penchée, sous un peigne
+  c.beginPath();
+  c.ellipse(1.5, -45, 5.6, 6.6, 0.25, 0, T);
+  c.fill();
+  for (let i = -2; i <= 2; i++) trait(c, 1, 1 + i * 2, -50, 1 + i * 3.2, -57 + Math.abs(i));
+  // voiles qui traînent
+  c.lineWidth = 1.2;
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(s * 5, -46);
+    c.bezierCurveTo(s * 15 * g, -40, s * 13 * g, -26 + o * 2, s * 19 * g, -16 + o * 3);
+    c.stroke();
+  }
+  // mains jointes, ou levées
+  if (leve) {
+    trait(c, 1.8, -5, -32, -13, -40, -10, -52);
+    trait(c, 1.8, 5, -32, 13, -40, 11, -52);
+  }
+}
+
+/** Ancien : un Rampant qui n'a pas cessé de grossir. Des échines sur l'échine. */
+function ancien(c: Pinceau, p: number): void {
+  const o = Math.sin(p * T);
+  const q = Math.cos(p * T);
+  trait(c, 5, 14, -20, 26 - o * 5, -30, 32 - o * 7, -2);
+  trait(c, 4.4, -18, -14, -28 + o * 4, -20, -32 + o * 5, 0);
+  c.beginPath();
+  c.moveTo(-39, -2);
+  c.bezierCurveTo(-36, -20, -22, -30 - q * 2, -8, -38 - q * 2);
+  c.bezierCurveTo(8, -46 - q * 2, 22, -36, 32, -28);
+  c.bezierCurveTo(41, -22, 40, -11, 28, -10);
+  c.bezierCurveTo(12, -4, -8, -5, -20, -6);
+  c.quadraticCurveTo(-30, 0, -39, -2);
+  c.fill();
+  for (let i = 0; i < 8; i++) {
+    const x = -28 + i * 7;
+    const y = -20 - Math.sin(((i + 1) / 9) * Math.PI) * 20 - q * 1.6;
+    const l = 7 + (i % 3) * 5;
+    c.beginPath();
+    c.moveTo(x - 3.4, y + 4);
+    c.lineTo(x - 3 - l * 0.35, y - l);
+    c.lineTo(x + 3, y + 3);
+    c.fill();
+  }
+  const mx = 38 + o * 7;
+  trait(c, 6, 15, -20, 30 + o * 5, -33, mx, -2);
+  for (const g of [-4, 0, 4]) trait(c, 1.8, mx, -2, mx + 7, g * 0.6);
+  trait(c, 5, -15, -12, -23 - o * 5, -18, -28 - o * 7, 0);
+}
+
+/** Le Veilleur Creux : un manteau de ronde sans personne dedans, une lanterne vide, une hallebarde. `bras` : 0 baissés, 1 levés. */
+function veilleur(c: Pinceau, p: number, bras: number, ouvert: number): void {
+  const o = Math.sin(p * T);
+  // cape du dos, en lambeaux
+  c.beginPath();
+  c.moveTo(-15, -118);
+  c.bezierCurveTo(-34, -88, -34, -40, -40 - o * 2, -4);
+  for (let i = 0; i < 9; i++) {
+    const x0 = -40 + i * 9;
+    c.lineTo(x0 + 3, -14 - (i % 2) * 8 + Math.sin(p * T + i) * 2);
+    c.lineTo(x0 + 9, 1 + Math.sin(p * T + i * 1.7) * 3);
+  }
+  c.bezierCurveTo(36, -40, 34, -88, 15, -118);
+  c.fill();
+  // col relevé, et rien au-dessus : le chapeau flotte
+  c.beginPath();
+  c.moveTo(-17, -112);
+  c.lineTo(-13, -134);
+  c.quadraticCurveTo(0, -124, 13, -134);
+  c.lineTo(17, -112);
+  c.fill();
+  c.save();
+  c.translate(0, -146 - o * 1.6);
+  c.rotate(-0.06 + o * 0.03);
+  c.beginPath();
+  c.ellipse(0, 0, 25, 5, 0, 0, T);
+  c.fill();
+  c.beginPath();
+  c.moveTo(-13, 0);
+  c.bezierCurveTo(-13, -16, -9, -24, -10, -30);
+  c.lineTo(10, -31);
+  c.bezierCurveTo(9, -22, 13, -16, 13, 0);
+  c.fill();
+  c.restore();
+  // bras gauche : la hallebarde
+  const hx = -36 - bras * 6;
+  const hy = -74 - bras * 34;
+  trait(c, 8, -15, -106, -31, -92 - bras * 14, hx, hy);
+  c.save();
+  c.translate(hx, hy);
+  c.rotate(-0.08 - bras * 0.55);
+  c.fillRect(-1.8, -92, 3.6, 166);
+  c.beginPath();
+  c.moveTo(0, -118);
+  c.lineTo(4, -92);
+  c.lineTo(-4, -92);
+  c.fill();
+  c.beginPath();
+  c.moveTo(-2, -92);
+  c.bezierCurveTo(-20, -98, -24, -78, -17, -66);
+  c.bezierCurveTo(-13, -74, -8, -76, -2, -74);
+  c.fill();
+  c.beginPath();
+  c.moveTo(2, -88);
+  c.lineTo(13, -83);
+  c.lineTo(2, -78);
+  c.fill();
+  c.restore();
+  // bras droit : la lanterne vide
+  const lx = 35 + bras * 4;
+  const ly = -78 - bras * 42;
+  trait(c, 8, 15, -106, 30, -94 - bras * 16, lx, ly);
+  c.save();
+  c.translate(lx, ly);
+  c.rotate(o * 0.12);
+  trait(c, 1.6, 0, 0, 0, 8);
+  c.lineWidth = 2;
+  c.strokeRect(-9, 12, 18, 22);
+  trait(c, 1.4, -3, 12, -3, 34);
+  trait(c, 1.4, 3, 12, 3, 34);
+  c.beginPath();
+  c.moveTo(-12, 12);
+  c.lineTo(0, 3);
+  c.lineTo(12, 12);
+  c.fill();
+  c.fillRect(-11, 33, 22, 4);
+  c.restore();
+  // le manteau s'ouvre sur le vide
+  c.globalCompositeOperation = 'destination-out';
+  c.beginPath();
+  c.moveTo(0, -112);
+  c.bezierCurveTo(-7 * ouvert, -84, -11 * ouvert, -48, -5 * ouvert, -16);
+  c.lineTo(5 * ouvert, -16);
+  c.bezierCurveTo(11 * ouvert, -48, 7 * ouvert, -84, 0, -112);
+  c.fill();
+  c.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 5; i++) trait(c, 1.6, -7 * ouvert, -92 + i * 15, 0, -88 + i * 15, 7 * ouvert, -92 + i * 15);
+}
+
+/** Coffret de lampiste : bois noir, ferrures claires, une fente de lumière. */
+function coffret(): HTMLCanvasElement {
+  const { toile, c } = calque(40, 34, 3);
+  c.translate(20, 30);
+  c.fillStyle = '#3a2415';
+  c.strokeStyle = ENCRE;
+  c.lineWidth = 2;
+  c.beginPath();
+  c.rect(-15, -13, 30, 13);
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  c.moveTo(-16, -14);
+  c.quadraticCurveTo(-15, -25, 0, -25);
+  c.quadraticCurveTo(15, -25, 16, -14);
+  c.closePath();
+  c.fillStyle = '#4d301b';
+  c.fill();
+  c.stroke();
+  c.fillStyle = '#ffd88f';
+  c.fillRect(-14, -14.4, 28, 2.4);
+  c.strokeStyle = '#d9b479';
+  c.lineWidth = 2;
+  for (const x of [-9, 9]) {
+    c.beginPath();
+    c.moveTo(x, -1);
+    c.lineTo(x, -22);
+    c.stroke();
+  }
+  c.fillStyle = '#f3d79c';
+  c.fillRect(-3, -15, 6, 7);
+  c.fillStyle = ENCRE;
+  c.fillRect(-0.8, -12.5, 1.6, 3);
+  return toile;
+}
+
+/** Cierge planté entre deux pavés. */
+function cierge(): HTMLCanvasElement {
+  const { toile, c } = calque(20, 26, 3);
+  c.translate(10, 24);
+  c.fillStyle = '#f2e6cc';
+  c.strokeStyle = ENCRE;
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.moveTo(-3.4, 0);
+  c.lineTo(-3, -13);
+  c.quadraticCurveTo(0, -15, 3, -13);
+  c.lineTo(3.4, 0);
+  c.quadraticCurveTo(0, 2, -3.4, 0);
+  c.fill();
+  c.stroke();
+  c.fillStyle = '#d9c9a6';
+  c.beginPath();
+  c.ellipse(0, 0.5, 6.5, 1.9, 0, 0, T);
+  c.fill();
+  return toile;
+}
+
+/** Encensoir : une boule de cuivre ajourée. */
+function encensoir(): HTMLCanvasElement {
+  const { toile, c } = calque(36, 36, 3);
+  c.translate(18, 18);
+  c.fillStyle = '#ffb554';
+  c.beginPath();
+  c.arc(0, 0, 11, 0, T);
+  c.fill();
+  c.strokeStyle = ENCRE;
+  c.lineWidth = 2.6;
+  c.stroke();
+  c.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * T;
+    c.beginPath();
+    c.moveTo(Math.cos(a) * 3.5, Math.sin(a) * 3.5);
+    c.lineTo(Math.cos(a) * 11, Math.sin(a) * 11);
+    c.stroke();
+  }
+  c.beginPath();
+  c.arc(0, 0, 6.5, 0, T);
+  c.stroke();
+  c.fillStyle = '#fff1cf';
+  c.beginPath();
+  c.arc(0, 0, 3, 0, T);
+  c.fill();
+  return toile;
+}
+
 const serie = (n: number, f: (p: number) => Image): Image[] => Array.from({ length: n }, (_, i) => f(i / n));
 
 /** Des yeux froids, cuits une fois pour toutes. */
@@ -308,6 +547,14 @@ export class Silhouettes {
   readonly mimeEveil = [0.25, 0.55, 0.85].map((e) => cuire(76, 92, 38, 88, (c) => mime(c, 0.1, e)));
   readonly reverbere = cuire(30, 100, 15, 97, reverbere);
   readonly fiole = fiole();
+  readonly coffret = coffret();
+  readonly cierge = cierge();
+  readonly encensoir = encensoir();
+  readonly veuve = serie(6, (p) => cuire(48, 66, 24, 61, (c) => veuve(c, p, false)));
+  readonly veuveLevee = serie(4, (p) => cuire(56, 66, 28, 61, (c) => veuve(c, p, true)));
+  readonly ancien = serie(8, (p) => cuire(100, 72, 48, 64, (c) => ancien(c, p), 28));
+  readonly veilleur = serie(6, (p) => cuire(150, 214, 76, 206, (c) => veilleur(c, p, 0, 1), 34));
+  readonly veilleurArme = serie(4, (p) => cuire(150, 214, 76, 206, (c) => veilleur(c, p, 1, 1.5), 34));
 
   readonly yeux: Record<TypeEnnemi, HTMLCanvasElement> = {
     rampant: yeux((c) => {
@@ -327,6 +574,28 @@ export class Silhouettes {
       c.ellipse(0, 0, 2.6, 3.4, 0, 0, T);
       c.fill();
     }),
+    // elle pleure : deux traits qui coulent
+    veuve: yeux((c) => {
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.ellipse(s * 2, 0.6, 0.8, 2.3, 0, 0, T);
+        c.fill();
+      }
+    }),
+    ancien: yeux((c) => {
+      for (const [x, y] of [[-4, 0.6], [-1.2, -1.6], [1.8, -0.4], [4.6, 1]] as const) {
+        c.beginPath();
+        c.arc(x, y, 1.1, 0, T);
+        c.fill();
+      }
+    }),
+    veilleur: yeux((c) => {
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.ellipse(s * 2.4, 0, 1.5, 0.9, s * 0.3, 0, T);
+        c.fill();
+      }
+    }),
   };
 
   /** Hauteur des yeux au-dessus du sol, et décalage vers l'avant. */
@@ -334,5 +603,8 @@ export class Silhouettes {
     rampant: { x: 12.5, y: -9 },
     moucheur: { x: 1.5, y: -25.5 },
     mime: { x: 0, y: -63 },
+    veuve: { x: 2.5, y: -45 },
+    ancien: { x: 30, y: -22 },
+    veilleur: { x: 0, y: -137 },
   };
 }

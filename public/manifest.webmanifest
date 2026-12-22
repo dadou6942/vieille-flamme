@@ -1,7 +1,7 @@
 {
   "name": "Le Dernier Lampiste",
   "short_name": "Lampiste",
-  "description": "Le soleil est mort. Il reste une flamme, et toi pour la porter.",
+  "description": "Le soleil est mort. Il reste des lampes à rallumer, et toi pour le faire.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

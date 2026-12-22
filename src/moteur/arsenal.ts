@@ -1,0 +1,330 @@
+import { CIERGES, CLOCHE, ENCENSOIR, LANTERNE, PERCHE, PHALENES, type IdArme } from '../donnees/armes';
+import { ENNEMIS } from '../donnees/ennemis';
+import { dansRect } from './geometrie';
+import type { Partie } from './partie';
+import type { Cierge, Encensoir, Ennemi, Fauche, Phalene, Projectile } from './types';
+
+const TOUR = Math.PI * 2;
+
+/** Écart entre deux angles, ramené entre 0 et π. */
+export const ecartAngle = (a: number, b: number): number => Math.abs(((((a - b + Math.PI) % TOUR) + TOUR) % TOUR) - Math.PI);
+
+/** Toutes les armes du Lampiste. Elles frappent seules ; marcher suffit à les diriger. */
+export class Arsenal {
+  projectiles: Projectile[] = [];
+  encensoirs: Encensoir[] = [];
+  cierges: Cierge[] = [];
+  phalenes: Phalene[] = [];
+  fauches: Fauche[] = [];
+
+  /** Temps avant le prochain coup de chaque arme. */
+  private attente: Record<IdArme, number> = { lanterne: 0.4, encensoir: 0, cloche: 0.8, perche: 0.5, cierges: 0.6, phalenes: 0 };
+  private tour = 0;
+  /** Coups de cloche encore à venir. */
+  private echos: { t: number; rang: number }[] = [];
+
+  constructor(private readonly p: Partie) {}
+
+  /** Fait frapper toutes les armes portées. */
+  frapper(dt: number): void {
+    const n = this.p.niveaux;
+    for (const id of Object.keys(this.attente) as IdArme[]) this.attente[id] -= dt;
+    if (n.lanterne) this.lancer(n.lanterne - 1);
+    this.tourner(dt, n.encensoir - 1);
+    this.sonner(dt, n.cloche - 1);
+    if (n.perche) this.faucher(n.perche - 1);
+    if (n.cierges) this.poser(n.cierges - 1);
+    this.voler(dt, n.phalenes - 1);
+  }
+
+  /** Fait vivre ce qui est déjà parti : braises, cierges, gestes. */
+  avancer(dt: number): void {
+    this.bougerProjectiles(dt);
+    this.bruler(dt);
+    for (const f of this.fauches) f.t += dt;
+    this.fauches = this.fauches.filter((f) => f.t < PERCHE.geste);
+  }
+
+  vider(): void {
+    this.projectiles = [];
+    this.encensoirs = [];
+    this.cierges = [];
+    this.phalenes = [];
+    this.fauches = [];
+    this.echos = [];
+  }
+
+  /** Les ombres visibles à moins de `portee`, de la plus proche à la plus lointaine. */
+  private cibles(portee: number): { e: Ennemi; d: number }[] {
+    const { joueur: j, ennemis } = this.p;
+    const liste: { e: Ennemi; d: number }[] = [];
+    this.p.grille.autour(j.x, j.y, portee + 30, (i) => {
+      const e = ennemis[i]!;
+      if (e.mort || !e.eclaire || e.etat === 'feinte') return;
+      const d = Math.hypot(e.x - j.x, e.y - j.y) - (e.type === 'veilleur' ? ENNEMIS.veilleur.rayon : 0);
+      if (d < portee) liste.push({ e, d });
+    });
+    return liste.sort((a, b) => a.d - b.d);
+  }
+
+  // ───────── lanterne ─────────
+
+  private lancer(rang: number): void {
+    if (this.attente.lanterne > 0) return;
+    const { joueur: j, stats } = this.p;
+    const L = LANTERNE.niveaux[rang]!;
+    const cibles = this.cibles(stats.halo + 6);
+    if (cibles.length === 0) {
+      this.attente.lanterne = 0.05;
+      return;
+    }
+    this.attente.lanterne = L.delai / stats.cadence;
+    const base = Math.atan2(cibles[0]!.e.y - j.y, cibles[0]!.e.x - j.x);
+    for (let k = 0; k < L.braises; k++) {
+      const c = cibles[k];
+      let angle: number;
+      if (c) angle = Math.atan2(c.e.y - j.y, c.e.x - j.x);
+      else {
+        const ecart = k - cibles.length + 1;
+        angle = base + Math.ceil(ecart / 2) * LANTERNE.eventail * (ecart % 2 ? 1 : -1);
+      }
+      this.projectiles.push({
+        x: j.x, y: j.y, ox: j.x, oy: j.y,
+        vx: Math.cos(angle) * LANTERNE.vitesse,
+        vy: Math.sin(angle) * LANTERNE.vitesse,
+        reste: stats.halo * 1.2 + 40,
+        degats: L.degats * stats.degats,
+        perces: L.perce ? new Set() : undefined,
+      });
+    }
+    this.p.evenements.push({ type: 'salve', x: j.x, y: j.y });
+  }
+
+  private bougerProjectiles(dt: number): void {
+    const { murs, grille, ennemis, evenements } = this.p;
+    for (const b of this.projectiles) {
+      b.ox = b.x;
+      b.oy = b.y;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.reste -= LANTERNE.vitesse * dt;
+      if (murs.some((m) => dansRect(b.x, b.y, m, -4))) {
+        b.reste = 0;
+        evenements.push({ type: 'impact', x: b.x, y: b.y });
+        continue;
+      }
+      grille.autour(b.x, b.y, 38, (i) => {
+        const e = ennemis[i]!;
+        if (e.mort || b.perces?.has(e.id)) return false;
+        const r = ENNEMIS[e.type].rayon * e.taille + LANTERNE.rayon;
+        const dx = e.x - b.x;
+        const dy = e.y - 6 - b.y;
+        if (dx * dx + dy * dy > r * r) return false;
+        this.p.pousser(e, b.vx, b.vy, LANTERNE.recul);
+        this.p.blesser(e, b.degats, true);
+        evenements.push({ type: 'impact', x: b.x, y: b.y });
+        if (b.perces) {
+          b.perces.add(e.id);
+          return false;
+        }
+        b.reste = 0;
+        return true;
+      });
+    }
+    this.projectiles = this.projectiles.filter((b) => b.reste > 0);
+  }
+
+  // ───────── encensoir ─────────
+
+  private tourner(dt: number, rang: number): void {
+    this.encensoirs.length = 0;
+    if (rang < 0) return;
+    const { joueur: j, stats, grille, ennemis } = this.p;
+    const E = ENCENSOIR.niveaux[rang]!;
+    this.tour += E.tour * stats.cadence * dt;
+    const ronde = (n: number, rayon: number, sens: number, exterieur: boolean): void => {
+      for (let i = 0; i < n; i++) {
+        const a = sens * this.tour * (exterieur ? 0.72 : 1) + (i / n) * TOUR;
+        this.encensoirs.push({ dx: Math.cos(a) * rayon, dy: Math.sin(a) * rayon, a: a + (sens * Math.PI) / 2, exterieur });
+      }
+    };
+    ronde(E.nombre, E.orbite * stats.zone, 1, false);
+    ronde(E.exterieur, ENCENSOIR.orbiteExterieure * stats.zone, -1, true);
+    for (const o of this.encensoirs) {
+      const x = j.x + o.dx;
+      const y = j.y + o.dy;
+      grille.autour(x, y, 46, (i) => {
+        const e = ennemis[i]!;
+        if (e.mort || e.rechute > 0 || e.etat === 'feinte') return;
+        const r = ENNEMIS[e.type].rayon * e.taille + ENCENSOIR.taille;
+        if ((e.x - x) ** 2 + (e.y - y) ** 2 > r * r) return;
+        e.rechute = ENCENSOIR.rechute / stats.cadence;
+        this.p.pousser(e, e.x - j.x, e.y - j.y, ENCENSOIR.recul);
+        this.p.blesser(e, E.degats * stats.degats, true);
+        this.p.evenements.push({ type: 'cogne', x: e.x, y: e.y });
+      });
+    }
+  }
+
+  // ───────── cloche ─────────
+
+  private sonner(dt: number, rang: number): void {
+    for (const e of this.echos) {
+      e.t -= dt;
+      if (e.t <= 0) this.tinter(e.rang, true);
+    }
+    this.echos = this.echos.filter((e) => e.t > 0);
+    if (rang < 0 || this.attente.cloche > 0) return;
+    const C = CLOCHE.niveaux[rang]!;
+    // elle attend d'avoir quelqu'un à qui parler
+    if (!this.presence(C.rayon * this.p.stats.zone * 0.92)) return;
+    this.attente.cloche = C.delai / this.p.stats.cadence;
+    this.tinter(rang, false);
+    for (let k = 1; k < C.coups; k++) this.echos.push({ t: CLOCHE.echo * k, rang });
+  }
+
+  private tinter(rang: number, echo: boolean): void {
+    const { joueur: j, stats } = this.p;
+    const C = CLOCHE.niveaux[rang]!;
+    const r = C.rayon * stats.zone;
+    this.p.ondes.push({ x: j.x, y: j.y, r: 10, rMax: r, degats: C.degats * stats.degats, recul: C.recul, touches: new Set(), fige: C.fige, type: 'cloche' });
+    this.p.evenements.push({ type: 'cloche', x: j.x, y: j.y, r, echo });
+  }
+
+  private presence(rayon: number): boolean {
+    const { joueur: j, grille, ennemis } = this.p;
+    let proche = false;
+    grille.autour(j.x, j.y, rayon, (i) => {
+      const e = ennemis[i]!;
+      if (!e.mort && e.etat !== 'feinte' && Math.hypot(e.x - j.x, e.y - j.y) < rayon) proche = true;
+      return proche;
+    });
+    return proche;
+  }
+
+  // ───────── perche ─────────
+
+  private faucher(rang: number): void {
+    if (this.attente.perche > 0) return;
+    const { joueur: j, stats, grille, ennemis } = this.p;
+    const F = PERCHE.niveaux[rang]!;
+    const portee = F.portee * stats.zone;
+    const [cible] = this.cibles(portee);
+    if (!cible) {
+      this.attente.perche = 0.06;
+      return;
+    }
+    this.attente.perche = F.delai / stats.cadence;
+    const angle = Math.atan2(cible.e.y - j.y, cible.e.x - j.x);
+    this.fauches.push({ angle, demi: F.demi, portee, t: 0 });
+    this.p.evenements.push({ type: 'fauche', x: j.x, y: j.y });
+    grille.autour(j.x, j.y, portee + 30, (i) => {
+      const e = ennemis[i]!;
+      if (e.mort || e.etat === 'feinte' || !e.eclaire) return;
+      const dx = e.x - j.x;
+      const dy = e.y - j.y;
+      const d = Math.hypot(dx, dy);
+      if (d - ENNEMIS[e.type].rayon * e.taille > portee || (d > 26 && ecartAngle(Math.atan2(dy, dx), angle) > F.demi)) return;
+      this.p.pousser(e, dx, dy, F.recul);
+      this.p.blesser(e, F.degats * stats.degats, true);
+    });
+  }
+
+  // ───────── cierges ─────────
+
+  private poser(rang: number): void {
+    if (this.attente.cierges > 0) return;
+    const { joueur: j, stats, alea } = this.p;
+    const C = CIERGES.niveaux[rang]!;
+    this.attente.cierges = C.delai / stats.cadence;
+    let { x, y } = j;
+    // à l'arrêt, ils s'écartent les uns des autres au lieu de s'empiler
+    if (this.cierges.some((c) => Math.hypot(c.x - x, c.y - y) < 34)) {
+      const a = alea.entre(0, TOUR);
+      const d = alea.entre(40, 95) * stats.zone;
+      x += Math.cos(a) * d;
+      y += Math.sin(a) * d;
+      if (this.p.murs.some((m) => dansRect(x, y, m, 6))) ({ x, y } = j);
+    }
+    this.cierges.push({ x, y, t: 0, duree: C.duree, rayon: C.rayon * stats.zone, brulure: C.brulure * stats.degats, eclat: C.eclat * stats.degats, tic: 0 });
+    if (this.cierges.length > CIERGES.maximum) this.cierges.shift();
+  }
+
+  private bruler(dt: number): void {
+    const { grille, ennemis } = this.p;
+    for (const c of this.cierges) {
+      c.t += dt;
+      c.tic -= dt;
+      if (c.tic <= 0) {
+        c.tic += CIERGES.tic;
+        grille.autour(c.x, c.y, c.rayon + 26, (i) => {
+          const e = ennemis[i]!;
+          if (e.mort || e.etat === 'feinte') return;
+          if (Math.hypot(e.x - c.x, e.y - c.y) < c.rayon + ENNEMIS[e.type].rayon * 0.4) this.p.blesser(e, c.brulure * CIERGES.tic, false);
+        });
+      }
+      if (c.t >= c.duree && c.eclat > 0) {
+        this.p.ondes.push({ x: c.x, y: c.y, r: 8, rMax: c.rayon * 1.35, degats: c.eclat, recul: 160, touches: new Set(), type: 'cierge' });
+        this.p.evenements.push({ type: 'cogne', x: c.x, y: c.y });
+      }
+    }
+    this.cierges = this.cierges.filter((c) => c.t < c.duree);
+  }
+
+  // ───────── phalènes ─────────
+
+  private voler(dt: number, rang: number): void {
+    if (rang < 0) {
+      this.phalenes.length = 0;
+      return;
+    }
+    const { joueur: j, stats, alea } = this.p;
+    const F = PHALENES.niveaux[rang]!;
+    while (this.phalenes.length < F.nombre) {
+      this.phalenes.push({ x: j.x, y: j.y - 20, ox: j.x, oy: j.y - 20, vx: 0, vy: 0, cible: null, repos: alea.entre(0, 0.5), phase: alea.entre(0, TOUR) });
+    }
+    const portee = stats.halo * 1.1;
+    let proies: Ennemi[] | null = null;
+    for (const f of this.phalenes) {
+      f.ox = f.x;
+      f.oy = f.y;
+      f.repos -= dt;
+      if (f.cible && (f.cible.mort || Math.hypot(f.cible.x - j.x, f.cible.y - j.y) > portee * 1.25)) f.cible = null;
+      if (!f.cible && f.repos <= 0) {
+        proies ??= this.cibles(portee).map((c) => c.e);
+        f.cible = proies.length ? proies[alea.entier(Math.min(proies.length, 14))]! : null;
+        if (!f.cible) f.repos = 0.2;
+      }
+      // sans proie, elles tournent autour de la lanterne
+      const a = this.p.temps * 2.1 + f.phase;
+      const bx = f.cible ? f.cible.x : j.x + Math.cos(a) * 42;
+      const by = f.cible ? f.cible.y - 8 : j.y - 20 + Math.sin(a * 1.3) * 26;
+      const dx = bx - f.x;
+      const dy = by - f.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const v = Math.min(PHALENES.vitesse * stats.cadence, f.cible ? 1e9 : d * 4);
+      const vire = Math.min(1, dt * 9);
+      f.vx += ((dx / d) * v - f.vx) * vire;
+      f.vy += ((dy / d) * v - f.vy) * vire;
+      // un vol de papillon : jamais tout à fait droit
+      const flotte = Math.sin(this.p.temps * 13 + f.phase * 5) * 46;
+      f.x += (f.vx - (dy / d) * flotte) * dt;
+      f.y += (f.vy + (dx / d) * flotte) * dt;
+      if (Math.hypot(f.x - j.x, f.y - j.y) > 620) {
+        f.x = f.ox = j.x;
+        f.y = f.oy = j.y - 20;
+      }
+      const e = f.cible;
+      if (!e || Math.hypot(e.x - f.x, e.y - 8 - f.y) > ENNEMIS[e.type].rayon * e.taille + 7) continue;
+      if (F.brulure) {
+        e.brulure = Math.max(e.brulure, F.brulure * stats.degats);
+        e.brulureReste = 2;
+      }
+      this.p.blesser(e, F.degats * stats.degats, true);
+      this.p.evenements.push({ type: 'impact', x: f.x, y: f.y });
+      f.cible = null;
+      f.repos = PHALENES.repos / stats.cadence;
+    }
+    if (this.phalenes.length > F.nombre) this.phalenes.length = F.nombre;
+  }
+}

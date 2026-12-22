@@ -1,101 +1,65 @@
-import { FLAMBEE } from './armes';
+import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type IdArme } from './armes';
+import { IDS_PASSIFS, PASSIFS, type IdPassif } from './passifs';
 
-export type IdAmelioration = 'eclats' | 'huile' | 'verre' | 'meche' | 'flambee' | 'manteau';
+/** Tout ce qu'une carte peut proposer quand on monte de niveau. */
+export type IdAmelioration = IdArme | IdPassif;
+export type Niveaux = Record<IdAmelioration, number>;
 
-/** Chaque choix pèse entre frapper plus fort (Puissance), régner plus loin (Lumière) et tenir (Vie). */
-export type Famille = 'puissance' | 'lumiere' | 'vie';
+export const IDS_AMELIORATIONS: IdAmelioration[] = [...IDS_ARMES, ...IDS_PASSIFS];
+export const estArme = (id: IdAmelioration): id is IdArme => id in ARMES;
 
-/** Effets additifs, par niveau. Les parts sont relatives (0.3 = +30 %). */
-export interface Effets {
-  braises?: number;
-  degats?: number;
-  portee?: number;
-  /** Ralentissement des ombres dans le halo. */
-  ralenti?: number;
-  /** Tirs par seconde en plus. */
-  cadence?: number;
-  vieMax?: number;
+export const niveauxVides = (): Niveaux => Object.fromEntries(IDS_AMELIORATIONS.map((id) => [id, 0])) as Niveaux;
+
+const portes = (ids: readonly IdAmelioration[], n: Niveaux): number => ids.reduce((s, id) => s + (n[id] > 0 ? 1 : 0), 0);
+
+export const peutEvoluer = (id: IdAmelioration, n: Niveaux): boolean =>
+  estArme(id) && n[id] === NIVEAU_MAX_ARME && n[ARMES[id].evolution.avec] > 0;
+
+/** Cette carte peut-elle être proposée ? */
+export function estProposable(id: IdAmelioration, n: Niveaux): boolean {
+  if (estArme(id)) {
+    if (n[id] === 0) return portes(IDS_ARMES, n) < EMPLACEMENTS.armes;
+    return n[id] < NIVEAU_MAX_ARME || peutEvoluer(id, n);
+  }
+  if (n[id] === 0) return portes(IDS_PASSIFS, n) < EMPLACEMENTS.passifs;
+  return n[id] < PASSIFS[id].niveauMax;
 }
 
-export interface FicheAmelioration {
-  id: IdAmelioration;
-  famille: Famille;
+export interface TexteCarte {
   nom: string;
-  /** Murmuré à l'écran quand on la choisit pour la première fois. */
-  texte: string;
-  /** Ce qu'elle fait, en une phrase. */
   effet: string;
-  /** La même chose à partir du deuxième niveau, si la phrase change. */
-  effetSuivant?: string;
-  niveauMax: number;
-  effets: Effets;
+  genre: 'arme' | 'puissance' | 'lumiere' | 'vie' | 'evolution';
+  /** Niveau atteint si on la prend. */
+  niveau: number;
+  nouvelle: boolean;
+  /** Si elle prépare une évolution avec ce qu'on porte déjà. */
+  promesse?: string;
+  murmure?: string;
 }
 
-const pc = (v: number): string => `${Math.round(Math.abs(v) * 100)} %`;
+/** Ce que la carte dit, selon ce qu'on porte. */
+export function lireCarte(id: IdAmelioration, n: Niveaux): TexteCarte {
+  const niveau = n[id] + 1;
+  const nouvelle = n[id] === 0;
+  if (estArme(id)) {
+    const a = ARMES[id];
+    if (niveau === NIVEAU_EVOLUE) return { nom: a.evolution.nom, effet: a.evolution.effet, genre: 'evolution', niveau, nouvelle, murmure: a.evolution.texte };
+    const complice = PASSIFS[a.evolution.avec];
+    return {
+      nom: a.nom, effet: nouvelle ? a.effet : a.progres[niveau - 2]!, genre: 'arme', niveau, nouvelle,
+      murmure: nouvelle ? a.texte : undefined,
+      promesse: niveau === NIVEAU_MAX_ARME ? (n[a.evolution.avec] > 0 ? 'Prête à évoluer' : `Évoluera avec : ${complice.nom}`) : undefined,
+    };
+  }
+  const p = PASSIFS[id];
+  const arme = IDS_ARMES.find((k) => ARMES[k].evolution.avec === id && n[k] > 0 && n[k] < NIVEAU_EVOLUE);
+  return {
+    nom: p.nom, effet: p.effet, genre: p.famille, niveau, nouvelle,
+    murmure: nouvelle ? p.texte : undefined,
+    promesse: nouvelle && arme ? `Permet à ton arme d’évoluer : ${ARMES[arme].nom}` : undefined,
+  };
+}
 
-const E = {
-  huile: { degats: 0.3 },
-  verre: { portee: 0.12, ralenti: 0.1 },
-  meche: { cadence: 0.2 },
-  manteau: { vieMax: 20 },
-} satisfies Record<string, Effets>;
-
-export const AMELIORATIONS: Record<IdAmelioration, FicheAmelioration> = {
-  eclats: {
-    id: 'eclats',
-    famille: 'puissance',
-    nom: 'Éclats jumeaux',
-    texte: 'Ouvrir la lanterne un peu plus grand. Laisser partir ce qui veut partir.',
-    effet: 'Tu tires une braise de plus à chaque fois',
-    niveauMax: 4,
-    effets: { braises: 1 },
-  },
-  huile: {
-    id: 'huile',
-    famille: 'puissance',
-    nom: 'Huile lourde',
-    texte: 'Elle brûle bas, elle brûle noir, elle brûle longtemps.',
-    effet: `Tes tirs frappent ${pc(E.huile.degats)} plus fort`,
-    niveauMax: 5,
-    effets: E.huile,
-  },
-  verre: {
-    id: 'verre',
-    famille: 'lumiere',
-    nom: 'Verre clair',
-    texte: 'Tu as essuyé la suie. Maintenant on te voit de loin.',
-    effet: `Ton cercle de tir s’agrandit de ${pc(E.verre.portee)} et ralentit les ombres`,
-    niveauMax: 4,
-    effets: E.verre,
-  },
-  meche: {
-    id: 'meche',
-    famille: 'puissance',
-    nom: 'Mèche vive',
-    texte: 'Tressée avec les lacets de ceux qui ne marcheront plus.',
-    effet: `Tu tires ${pc(E.meche.cadence)} plus vite`,
-    niveauMax: 4,
-    effets: E.meche,
-  },
-  flambee: {
-    id: 'flambee',
-    famille: 'lumiere',
-    nom: 'Grande Flambée',
-    texte: 'Une seconde de plein jour. La Nuit s’en souviendra, toi aussi.',
-    effet: `Toutes les ${FLAMBEE[0].delai} secondes, un cercle de feu repousse les ombres`,
-    effetSuivant: 'Ton cercle de feu revient plus vite, et brûle plus fort',
-    niveauMax: FLAMBEE.length,
-    effets: {}, // voir FLAMBEE dans armes.ts
-  },
-  manteau: {
-    id: 'manteau',
-    famille: 'vie',
-    nom: 'Manteau doublé',
-    texte: 'La doublure vient d’un drapeau. Personne ne sait plus lequel.',
-    effet: `${E.manteau.vieMax} de vie en plus, et tu es soigné d’autant`,
-    niveauMax: 4,
-    effets: E.manteau,
-  },
-};
-
-export const IDS_AMELIORATIONS = Object.keys(AMELIORATIONS) as IdAmelioration[];
+/** Le nom de ce qu'on porte, évolué ou non. */
+export const nomPorte = (id: IdAmelioration, niveau: number): string =>
+  estArme(id) ? (niveau >= NIVEAU_EVOLUE ? ARMES[id].evolution.nom : ARMES[id].nom) : PASSIFS[id].nom;

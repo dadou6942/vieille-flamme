@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FLAMBEE, LANTERNE } from '../src/donnees/armes';
 import { ENNEMIS, MOUCHEUR } from '../src/donnees/ennemis';
 import { FIOLE, JOUEUR } from '../src/donnees/lampiste';
 import { APPARITION } from '../src/donnees/vagues';
 import { PAS, Partie } from '../src/moteur/partie';
-import { calculerStatistiques, niveauxVides } from '../src/moteur/statistiques';
+import { IDS_AMELIORATIONS, niveauxVides, type IdAmelioration } from '../src/donnees/ameliorations';
+import { calculerStatistiques } from '../src/moteur/statistiques';
 import type { Entree } from '../src/moteur/types';
 
 const ARRET: Entree = { x: 0, y: 0 };
@@ -97,32 +97,19 @@ describe('les fioles d’huile', () => {
 });
 
 describe('les améliorations', () => {
-  it('rendent chacune plus fort, sans jamais réduire la portée ni la vie', () => {
+  it('rendent chacune plus fort, sans jamais rien réduire', () => {
     const base = calculerStatistiques(niveauxVides());
-    const avec = (id: keyof ReturnType<typeof niveauxVides>) => calculerStatistiques({ ...niveauxVides(), [id]: 1 });
-    expect(avec('eclats').braises).toBe(LANTERNE.braises + 1);
+    const avec = (id: IdAmelioration) => calculerStatistiques({ ...niveauxVides(), [id]: 1 });
     expect(avec('huile').degats).toBeGreaterThan(base.degats);
+    expect(avec('meche').cadence).toBeGreaterThan(base.cadence);
     expect(avec('verre').halo).toBeGreaterThan(base.halo);
-    expect(avec('verre').ralentiHalo).toBeGreaterThan(0);
-    expect(avec('meche').cadence).toBeLessThan(base.cadence);
+    expect(avec('verre').zone).toBeGreaterThan(base.zone);
     expect(avec('manteau').vieMax).toBeGreaterThan(base.vieMax);
-    for (const id of Object.keys(niveauxVides()) as (keyof ReturnType<typeof niveauxVides>)[]) {
-      expect(avec(id).halo).toBeGreaterThanOrEqual(base.halo);
-      expect(avec(id).vieMax).toBeGreaterThanOrEqual(base.vieMax);
+    expect(avec('semelles').vitesse).toBeGreaterThan(base.vitesse);
+    expect(avec('gant').aimant).toBeGreaterThan(base.aimant);
+    for (const id of IDS_AMELIORATIONS) {
+      for (const [cle, valeur] of Object.entries(avec(id))) expect(valeur).toBeGreaterThanOrEqual(base[cle as keyof typeof base]);
     }
-  });
-
-  it('la Grande Flambée part toute seule, seulement si une ombre est proche', () => {
-    const p = nuitVide();
-    Object.assign(p, sansArme);
-    p.niveaux.flambee = 1;
-    laisser(p, FLAMBEE[0].delai + 1);
-    expect(p.relever().some((e) => e.type === 'flambee')).toBe(false);
-    const e = p.faireNaitre('mime', p.joueur.x + 70, p.joueur.y);
-    Object.assign(e, { etat: 'emerge', t: -99 });
-    laisser(p, 0.6);
-    expect(p.relever().filter((ev) => ev.type === 'flambee')).toHaveLength(1);
-    expect(e.vie).toBeLessThan(e.vieMax);
   });
 
   it('le Manteau soigne autant qu’il ajoute', () => {
@@ -152,7 +139,7 @@ describe('les ombres', () => {
     p.faireNaitre('mime', p.joueur.x, p.joueur.y - 110); // feinte : jamais visée
     p.faireNaitre('moucheur', p.joueur.x, p.joueur.y - p.stats.halo - 60);
     laisser(p, 0.5);
-    expect(p.projectiles).toHaveLength(0);
+    expect(p.arsenal.projectiles).toHaveLength(0);
     p.faireNaitre('rampant', p.joueur.x + 100, p.joueur.y);
     laisser(p, 0.25);
     expect(p.relever().some((e) => e.type === 'salve')).toBe(true);

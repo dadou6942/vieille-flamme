@@ -26,8 +26,11 @@ export const FIOLE = {
   maximum: 8,
 } as const;
 
+/** Un coffret de lampiste, caché dans un recoin : une amélioration offerte. */
+export const COFFRET = { nombre: 3, ramassage: 26, /** Distance à laquelle sa lueur se devine au bord de l'écran. */ lueur: 620 } as const;
+
 /** Cire nécessaire pour passer du niveau n au niveau n+1. */
 export const cirePourNiveau = (niveau: number): number => {
   const n = niveau - 1;
-  return Math.round(5 + 3.5 * n + 0.9 * n * n);
+  return Math.round(5 + 3.2 * n + 0.62 * n * n);
 };

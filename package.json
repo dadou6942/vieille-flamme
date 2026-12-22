@@ -1,9 +1,9 @@
 {
   "name": "le-dernier-lampiste",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Jeu de survie en 2D où une seule flamme sert de vie, de vue et de ressource.",
+  "description": "Jeu de survie en 2D : rallumer les réverbères d’une cité noyée dans la Nuit, jusqu’à l’aube.",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",

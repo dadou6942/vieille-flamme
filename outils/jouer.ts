@@ -1,10 +1,10 @@
 /**
  * Joue la vraie version construite, au toucher, dans un navigateur au format téléphone.
- * Usage : npm run build && npm run preview &  puis  npx tsx outils/jouer.ts [style] [graine] [durée max en s] [dossier]
+ * Usage : npm run build && npm run preview &  puis  npx tsx outils/jouer.ts [style] [graine] [durée max en s] [dossier] [sauvegarde JSON]
  */
 import { mkdirSync } from 'node:fs';
 import { chromium, devices } from '@playwright/test';
-import { Pilote, type Style, type Vue } from './pilote';
+import { choisirCarte, Pilote, type Style, type Vue } from './pilote';
 
 const style = (process.argv[2] ?? 'moyen') as Style;
 const graine = process.argv[3] ?? '7';
@@ -18,6 +18,8 @@ const page = await ctx.newPage();
 const erreurs: string[] = [];
 page.on('pageerror', (e) => erreurs.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && erreurs.push(m.text()));
+const sauvegarde = process.argv[6];
+if (sauvegarde) await ctx.addInitScript((s) => { if (!localStorage.getItem('dernier-lampiste')) localStorage.setItem('dernier-lampiste', s); }, sauvegarde);
 await page.goto(`http://localhost:4173/?essai&qualite=2&graine=${graine}`);
 await page.waitForTimeout(900);
 await page.screenshot({ path: `${dossier}/00-seuil.png` });
@@ -36,7 +38,7 @@ const prendre = async (nom: string): Promise<void> => {
   await page.screenshot({ path: `${dossier}/${String(n++).padStart(2, '0')}-${nom}.png` });
 };
 
-interface Instantane extends Vue { etat: string; phase: string; temps: number; progres: number; inspire: boolean; reveil: boolean; onde: boolean; morts: number; allumes: number }
+interface Instantane extends Vue { etat: string; phase: string; temps: number; progres: number; inspire: boolean; reveil: boolean; onde: boolean; morts: number; allumes: number; carte: { choix: import('../src/donnees/ameliorations').IdAmelioration[]; niveaux: import('../src/donnees/ameliorations').Niveaux }; geste: string; phaseV: number; evoluee: boolean }
 const lire = (): Promise<Instantane> => page.evaluate(() => {
   const l = (window as unknown as { lampiste: { partie: import('../src/moteur/partie').Partie; etat: string } }).lampiste;
   const p = l.partie;
@@ -45,8 +47,14 @@ const lire = (): Promise<Instantane> => page.evaluate(() => {
     x: p.joueur.x, y: p.joueur.y, vie: p.vie / p.stats.vieMax,
     ennemis: p.ennemis.map(({ x, y, type, etat, viseX, viseY }) => ({ x, y, type, etat, viseX, viseY })),
     cires: p.cires.map(({ x, y }) => ({ x, y })),
-    reverberes: p.reverberes.map(({ x, y, allume, progres }) => ({ x, y, allume, progres })),
+    reverberes: p.reverberes.map(({ x, y, allume, progres, reserve }) => ({ x, y, allume, progres, reserve })),
     fioles: p.fioles.map(({ x, y }) => ({ x, y })),
+    coffrets: p.coffrets.map(({ x, y, pris }) => ({ x, y, pris })),
+    larmes: p.larmes.map(({ x, y, vx, vy }) => ({ x, y, vx, vy })),
+    dangers: p.dangers.map((d) => ({ ...d })),
+    veilleur: p.veilleur && !p.veilleur.e.mort ? { x: p.veilleur.e.x, y: p.veilleur.e.y } : null,
+    carte: { choix: p.choix, niveaux: p.niveaux }, geste: p.veilleur?.geste ?? '',
+    phaseV: p.veilleur?.phase ?? 0, evoluee: Object.values(p.niveaux).includes(6),
     progres: Math.max(...p.reverberes.map((r) => (r.allume ? 0 : r.progres))),
     inspire: p.ennemis.some((e) => e.etat === 'inspire' && e.t > 0.45), reveil: p.ennemis.some((e) => e.type === 'mime' && e.etat !== 'feinte' && Math.hypot(e.x - p.joueur.x, e.y - p.joueur.y) < 150),
     onde: p.ondes.some((o) => o.type === 'fiole' && o.r > 70), morts: p.bilan.ombres, allumes: p.nbAllumes,
@@ -65,7 +73,10 @@ while ((Date.now() - debut) / 1000 < limite) {
     if (pose) { await toucher('touchEnd'); pose = false; }
     await page.waitForTimeout(650);
     await prendre('choix');
-    await page.locator('.carte').first().tap();
+    const id = choisirCarte(v.carte, style);
+    if (v.carte.niveaux[id] === 5) await prendre('choix-evolution');
+    if (v.niveau >= 6) await prendre('choix-avance');
+    await page.locator(`.carte[data-id="${id}"]`).tap();
     continue;
   }
   const d = pilote.decider(v);
@@ -83,6 +94,12 @@ while ((Date.now() - debut) / 1000 < limite) {
   if (v.vie < 0.3) await prendre('vie-basse');
   if (v.ennemis.length > 45) await prendre('foule');
   if (v.allumes > 1) await prendre('deux-lampes');
+  if (v.coffrets.some((k) => !k.pris && Math.hypot(k.x - v.x, k.y - v.y) < 110)) await prendre('coffret');
+  if (v.ennemis.some((e) => e.type === 'ancien' && Math.hypot(e.x - v.x, e.y - v.y) < 180)) await prendre('ancien');
+  if (v.larmes.some((l) => Math.hypot(l.x - v.x, l.y - v.y) < 130)) await prendre('veuve');
+  if (v.evoluee) await prendre('evolution');
+  if (v.geste === 'entree') await prendre('veilleur-entree');
+  if (v.dangers.some((d) => d.t > d.delai * 0.5 && !d.frappe)) await prendre(`veilleur-${v.geste}-${v.phaseV}`);
   await page.waitForTimeout(70);
 }
 if (pose) await toucher('touchEnd');

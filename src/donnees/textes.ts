@@ -8,7 +8,14 @@ export const TEXTES = {
   abandonner: 'Souffler la mèche',
   niveau: 'Niveau',
   niveauSous: 'La cire a pris. Choisis ce qu’elle devient.',
-  familles: { puissance: 'Puissance', lumiere: 'Lumière', vie: 'Vie' },
+  coffret: 'Un coffret',
+  coffretSous: 'Quelqu’un l’avait laissé pour toi. Choisis.',
+  genres: { arme: 'Arme', puissance: 'Objet · Puissance', lumiere: 'Objet · Lumière', vie: 'Objet · Vie', evolution: 'Évolution' },
+  nouveau: 'Nouveau',
+  relancer: 'Changer les cartes',
+  porte: { armes: 'Armes', objets: 'Objets' },
+  veilleur: { nom: 'Le Veilleur Creux', entree: 'Il a gardé la ville si longtemps qu’il n’est plus dedans.' },
+  silence: 'La Nuit retient son souffle.',
   defaite: {
     titre: 'La mèche fume encore',
     phrases: [
@@ -20,19 +27,35 @@ export const TEXTES = {
     bouton: 'Rallumer la mèche',
   },
   victoire: {
-    titre: 'Trois lampes tiennent',
-    phrases: ['Ce n’est pas l’aube.', 'C’est la preuve qu’elle est possible.'],
+    titre: 'L’aube',
+    phrases: ['Il tenait encore sa lanterne. Elle était vide.', 'Le soleil n’est pas revenu. Mais il fait jour.'],
     bouton: 'Repartir dans la Nuit',
   },
   retour: 'Revenir au seuil',
-  bilan: { temps: 'Durée', ombres: 'Ombres dissipées', niveau: 'Niveau atteint', lampes: 'Réverbères' },
+  porteRien: 'libre',
+  bilan: { temps: 'Durée', ombres: 'Ombres dissipées', niveau: 'Niveau atteint', lampes: 'Réverbères', etincelles: (n: number): string => (n > 1 ? 'étincelles rapportées' : 'étincelle rapportée') },
+  depart: 'Partir avec',
+  verrou: (nom: string, n: number): string => `${nom} : encore ${n} réverbère${n > 1 ? 's' : ''} à rallumer, toutes nuits comptées`,
+  debloquee: (nom: string): string => `Tu peux maintenant partir avec : ${nom}`,
+  profondeur: (n: number): string => (n === 1 ? 'Première nuit' : `Nuit plus profonde · ${n}`),
+  profondeurOuverte: 'Une nuit plus profonde s’est ouverte, plus dure et mieux payée.',
+  atelier: {
+    titre: 'L’atelier',
+    sous: 'Ce que tu apprends ici te reste, nuit après nuit.',
+    ouvrir: 'L’atelier',
+    monnaie: 'étincelles',
+    complet: 'Acquis',
+    retour: 'Revenir au seuil',
+  },
 } as const;
 
-export type IdIndice = 'marcher' | 'lueur' | 'cire' | 'fiole' | 'coup' | 'reverbere' | 'revenir' | 'refuge' | 'moucheur' | 'mime' | 'afflux';
+export type IdIndice =
+  | 'marcher' | 'lueur' | 'cire' | 'fiole' | 'coup' | 'reverbere' | 'revenir' | 'refuge' | 'moucheur' | 'mime' | 'afflux'
+  | 'veuve' | 'ancien' | 'coffret' | 'derniere' | 'geste' | 'brulure' | 'evolution';
 
 /** Indices courts, montrés une seule fois chacun, au moment où ils servent. */
 export const INDICES: Record<IdIndice, string> = {
-  marcher: 'Glisse le pouce pour marcher. Tu tires tout seul sur ce qui entre dans ton cercle.',
+  marcher: 'Glisse le pouce pour marcher. Tes armes frappent toutes seules.',
   lueur: 'Les lueurs bleues au bord de l’écran mènent aux réverbères éteints.',
   cire: 'Ramasse la cire : barre pleine, une amélioration à choisir.',
   fiole: 'Une fiole d’huile. Marche dessus : tout s’embrase autour.',
@@ -43,4 +66,11 @@ export const INDICES: Record<IdIndice, string> = {
   moucheur: 'Un Moucheur inspire. Sors de la bande claire.',
   afflux: 'Les ombres affluent vers qui s’attarde loin des lampes.',
   mime: 'Un Mime. Les vraies lueurs ne clignent pas des yeux.',
+  veuve: 'Une Veuve de suie. Ses larmes sont lentes : fais un pas de côté.',
+  ancien: 'Un Ancien. Il est lourd de cire.',
+  coffret: 'Une lueur dorée : un coffret est caché par là.',
+  derniere: 'Plus qu’une lampe. Quand elle prendra, le Veilleur viendra.',
+  geste: 'Ses coups s’annoncent au sol. Sors de la marque.',
+  brulure: 'Attire-le près d’une lampe allumée : sa lumière le brûle.',
+  evolution: 'Une arme prête à évoluer paraîtra au prochain niveau.',
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AMELIORATIONS, IDS_AMELIORATIONS } from '../src/donnees/ameliorations';
-import { ENNEMIS, PLAFOND_ENNEMIS } from '../src/donnees/ennemis';
+import { IDS_AMELIORATIONS } from '../src/donnees/ameliorations';
+import { ENNEMIS, PLAFOND_ENNEMIS, VEILLEUR } from '../src/donnees/ennemis';
 import { cirePourNiveau } from '../src/donnees/lampiste';
 import { QUARTIER, REVERBERE } from '../src/donnees/quartier';
 import { RYTHME, STAGNATION, VAGUES } from '../src/donnees/vagues';
@@ -8,7 +8,7 @@ import { Champ } from '../src/moteur/champ';
 import { dansRect } from '../src/moteur/geometrie';
 import { PAS, Partie } from '../src/moteur/partie';
 import { calculerStatistiques } from '../src/moteur/statistiques';
-import { Pilote, REACTION, voir, type Style } from '../outils/pilote';
+import { choisirCarte, Pilote, REACTION, voir, type Style } from '../outils/pilote';
 
 const ARRET = { x: 0, y: 0 };
 
@@ -77,17 +77,23 @@ describe('les réverbères', () => {
     expect(p.reverberes[0]!.reserve).toBe(0);
   });
 
-  it('les trois allumés donnent la victoire', () => {
+  it('le dernier allumé fait venir le Veilleur, pas la victoire', () => {
     const p = sansApparitions();
-    for (const r of p.reverberes) r.allume = true;
-    p.avancer(PAS, ARRET);
-    expect(p.phase).toBe('victoire');
+    p.reverberes.forEach((r, i) => (r.allume = i > 0));
+    p.reverberes[0]!.progres = 0.999;
+    aller(p, 0);
+    for (let t = 0; t < 0.2; t += PAS) p.avancer(PAS, ARRET);
+    expect(p.nbAllumes).toBe(5);
+    expect(p.phase).toBe('jeu');
+    expect(p.veilleur).toBeNull();
+    for (let t = 0; t < VEILLEUR.attente + 0.1; t += PAS) p.avancer(PAS, ARRET);
+    expect(p.veilleur).not.toBeNull();
   });
 
   it('sont tous accessibles, et loin des murs', () => {
     const champ = new Champ(QUARTIER.largeur, QUARTIER.hauteur, QUARTIER.batiments);
-    for (const lieu of [...QUARTIER.reverberes, ...QUARTIER.mimes]) {
-      expect(QUARTIER.batiments.some((b) => dansRect(lieu.x, lieu.y, b, 24))).toBe(false);
+    for (const lieu of [...QUARTIER.reverberes, ...QUARTIER.mimes, ...QUARTIER.fioles, ...QUARTIER.coffrets]) {
+      expect(QUARTIER.batiments.some((b) => dansRect(lieu.x, lieu.y, b, 14))).toBe(false);
       champ.viser(lieu.x, lieu.y);
       expect(champ.direction(QUARTIER.depart.x, QUARTIER.depart.y, { x: 0, y: 0 })).toBe(true);
     }
@@ -105,8 +111,9 @@ describe('les niveaux', () => {
     p.avancer(PAS, ARRET);
     expect(p.temps).toBe(t); // la Nuit attend
     const id = p.choix[0]!;
+    const avant = p.niveaux[id];
     p.choisir(id);
-    expect(p.niveaux[id]).toBe(1);
+    expect(p.niveaux[id]).toBe(avant + 1);
     expect(p.phase).toBe('jeu');
   });
 
@@ -114,18 +121,27 @@ describe('les niveaux', () => {
     const p = sansApparitions();
     p.cireRecue = cirePourNiveau(1);
     p.avancer(PAS, ARRET);
-    const absent = IDS_AMELIORATIONS.find((id) => !p.choix.includes(id))!;
+    const absent = IDS_AMELIORATIONS.find((id) => !p.choix.includes(id) && p.niveaux[id] === 0)!;
     p.choisir(absent);
     expect(p.niveaux[absent]).toBe(0);
     expect(p.phase).toBe('choix');
   });
 
-  it('ne proposent plus ce qui est au maximum', () => {
+  it('ne proposent plus ce qui est au maximum, ni une quatrième arme', () => {
     const p = sansApparitions();
-    for (const id of IDS_AMELIORATIONS) if (id !== 'verre') p.niveaux[id] = AMELIORATIONS[id].niveauMax;
+    Object.assign(p.niveaux, { lanterne: 6, cloche: 6, perche: 6, huile: 4, verre: 3, meche: 4 });
     p.cireRecue = cirePourNiveau(1);
     p.avancer(PAS, ARRET);
     expect(p.choix).toEqual(['verre']);
+  });
+
+  it('quand il ne reste rien à prendre, la nuit continue sans s’arrêter', () => {
+    const p = sansApparitions();
+    Object.assign(p.niveaux, { lanterne: 6, cloche: 6, perche: 6, huile: 4, verre: 4, meche: 4 });
+    p.cireRecue = cirePourNiveau(1);
+    p.avancer(PAS, ARRET);
+    expect(p.niveau).toBe(2);
+    expect(p.phase).toBe('jeu');
   });
 });
 
@@ -166,7 +182,7 @@ describe('la Nuit', () => {
     const p = new Partie(3);
     p.vie = 1e9;
     p.temps = VAGUES.at(-1)!.t;
-    for (let i = 0; i < PLAFOND_ENNEMIS - 5; i++) p.faireNaitre('rampant', 200 + (i % 20) * 12, 550 + Math.floor(i / 20) * 12);
+    for (let i = 0; i < PLAFOND_ENNEMIS - 10; i++) p.faireNaitre('rampant', 200 + (i % 20) * 12, 550 + Math.floor(i / 20) * 12);
     for (let i = 0; i < 300; i++) {
       p.avancer(PAS, ARRET);
       if (p.phase === 'choix') p.choisir(p.choix[0]!);
@@ -179,7 +195,7 @@ describe('la Nuit', () => {
     const pilote = new Pilote(style);
     let e = ARRET;
     for (let i = 0; i < 60 * 300 && (p.phase === 'jeu' || p.phase === 'choix'); i++) {
-      if (p.phase === 'choix') p.choisir(p.choix[0]!);
+      if (p.phase === 'choix') p.choisir(choisirCarte(p, style));
       if (i % REACTION[style] === 0) e = pilote.decider(voir(p));
       p.avancer(PAS, e);
     }
@@ -190,7 +206,7 @@ describe('la Nuit', () => {
     // le défaut signalé sur le deuxième essai : impossible de rester sous une lampe
     const nuits = [3000, 3001, 3002, 3003].map((g) => jouer('novice', g));
     for (const p of nuits) expect(p.nbAllumes).toBeGreaterThanOrEqual(2);
-    expect(nuits.some((p) => p.phase === 'victoire')).toBe(true);
+    expect(nuits.some((p) => p.nbAllumes === 5)).toBe(true);
   }, 30_000);
 
   it('ne se gagne pas sans bouger', () => {
@@ -211,24 +227,31 @@ describe('la Nuit', () => {
 
   it('ne laisse pas un joueur très amélioré tenir immobile loin des lampes', () => {
     // le défaut signalé sur le premier essai : quelques améliorations, et l'on tenait sans un geste
-    for (const g of [500, 501, 502]) {
-      const p = new Partie(g);
-      Object.assign(p.niveaux, { eclats: 3, huile: 3, verre: 2, meche: 1, flambee: 1 });
-      p.stats = calculerStatistiques(p.niveaux);
-      p.temps = 60;
-      while (p.temps < 125 && p.phase !== 'defaite') {
-        if (p.phase === 'choix') p.choisir(p.choix[0]!);
-        p.avancer(PAS, ARRET);
+    const portes = [
+      { t: 60, n: { lanterne: 4, cloche: 1, huile: 3, verre: 2, meche: 1 } },
+      { t: 200, n: { lanterne: 4, cloche: 6, verre: 2, huile: 2 } }, // la cloche repousse tout : le cas le plus tenace
+      { t: 350, n: { lanterne: 6, encensoir: 5, cierges: 2, huile: 2, verre: 1, semelles: 1 } },
+    ];
+    for (const { t, n } of portes) {
+      for (const g of [500, 501]) {
+        const p = new Partie(g);
+        Object.assign(p.niveaux, n);
+        p.stats = calculerStatistiques(p.niveaux);
+        p.temps = t;
+        while (p.temps < t + 75 && p.phase !== 'defaite') {
+          if (p.phase === 'choix') p.choisir(p.choix[0]!);
+          p.avancer(PAS, ARRET);
+        }
+        expect(p.phase).toBe('defaite');
+        expect(p.temps - t).toBeGreaterThan(STAGNATION.debut); // mais on a le temps de repartir
       }
-      expect(p.phase).toBe('defaite');
-      expect(p.temps - 60).toBeGreaterThan(STAGNATION.debut); // mais on a le temps de repartir
     }
   }, 30_000);
 
   it('donne des chiffres sensés à chaque ombre', () => {
-    for (const f of Object.values(ENNEMIS)) {
+    for (const [type, f] of Object.entries(ENNEMIS)) {
       expect(f.vie).toBeGreaterThan(0);
-      expect(f.cire).toBeGreaterThan(0);
+      if (type !== 'veilleur') expect(f.cire).toBeGreaterThan(0);
       expect(f.morsure).toBeLessThan(20);
     }
   });

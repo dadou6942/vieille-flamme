@@ -2,19 +2,23 @@
 export interface EtapeVague {
   t: number;
   debit: number;
-  /** Part de Moucheurs parmi les apparitions (le reste : Rampants). */
+  /** Part de Moucheurs et de Veuves parmi les apparitions (le reste : Rampants). */
   moucheurs: number;
+  veuves: number;
 }
 
 export const VAGUES: EtapeVague[] = [
-  { t: 0, debit: 0.6, moucheurs: 0 },
-  { t: 30, debit: 1, moucheurs: 0 },
-  { t: 60, debit: 1.9, moucheurs: 0.07 },
-  { t: 100, debit: 3.2, moucheurs: 0.1 },
-  { t: 150, debit: 4.7, moucheurs: 0.12 },
-  { t: 220, debit: 6.4, moucheurs: 0.15 },
-  { t: 300, debit: 8.5, moucheurs: 0.18 },
-  { t: 420, debit: 11, moucheurs: 0.22 },
+  { t: 0, debit: 0.6, moucheurs: 0, veuves: 0 },
+  { t: 30, debit: 1, moucheurs: 0, veuves: 0 },
+  { t: 60, debit: 1.9, moucheurs: 0.07, veuves: 0 },
+  { t: 100, debit: 3, moucheurs: 0.1, veuves: 0 },
+  { t: 150, debit: 4.2, moucheurs: 0.11, veuves: 0.03 },
+  { t: 220, debit: 5.6, moucheurs: 0.12, veuves: 0.05 },
+  { t: 300, debit: 7.2, moucheurs: 0.14, veuves: 0.06 },
+  { t: 420, debit: 9.5, moucheurs: 0.16, veuves: 0.07 },
+  { t: 600, debit: 13, moucheurs: 0.2, veuves: 0.08 },
+  // la nuit ne se prolonge pas : qui s'attarde finit submergé
+  { t: 900, debit: 26, moucheurs: 0.26, veuves: 0.09 },
 ];
 
 /** La Nuit respire : chaque vague monte, puis laisse un creux pour souffler et ramasser. */
@@ -24,7 +28,9 @@ export const RYTHME = { periode: 30, creux: 0.3, crete: 1.7 } as const;
 export const ASSAUTS: { debit: number; moucheurs: number }[] = [
   { debit: 2, moucheurs: 0 },
   { debit: 3.8, moucheurs: 0.08 },
-  { debit: 6.5, moucheurs: 0.12 },
+  { debit: 5.6, moucheurs: 0.12 },
+  { debit: 7.4, moucheurs: 0.14 },
+  { debit: 9.2, moucheurs: 0.16 },
 ];
 
 /**
@@ -43,6 +49,12 @@ export const STAGNATION = {
   /** Moucheurs en plus, et charges simultanées en plus. */
   moucheurs: 0.25,
   charges: 3,
+  /** Part du recul perdue : la foule tient debout, même sous la cloche. */
+  aplomb: 0.92,
+  /** Elles accourent plus vite. */
+  hate: 0.6,
+  /** Passé `plein`, chaque seconde de plus les endurcit encore : aucun équipement ne tient indéfiniment sans bouger. */
+  insistance: 0.3,
 } as const;
 
 /** Les ombres sortent des pavés, jamais dans le halo. `emergence` : le temps qu'elles mettent à se lever (s). */

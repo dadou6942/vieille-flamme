@@ -161,6 +161,12 @@ export class Son {
     }
   }
 
+  /** Un savoir pris à l'atelier. */
+  acheter(): void {
+    if (!this.ctx || !this.actif || this.ctx.state !== 'running') return;
+    [440, 587.33].forEach((f, i) => this.note(f, 'triangle', 0.09, 0.9, i * 0.08, 0.5));
+  }
+
   recevoir(e: Evenement): void {
     if (!this.ctx || !this.actif || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
@@ -202,9 +208,58 @@ export class Son {
         this.note(1174.66, 'sine', 0.06, 0.5, 0, 0.5);
         this.note(1567.98, 'sine', 0.04, 0.6, 0.06, 0.5);
         break;
-      case 'flambee':
-        this.souffle('lowpass', 300, 2600, 0.24, 0.5);
-        this.note(66, 'sine', 0.22, 0.5, 0, 0, 0.6);
+      case 'cloche':
+        // le bronze, tenu bas : elle sonne souvent
+        for (const [k, v] of [[1, 0.075], [1.5, 0.03], [2.02, 0.026]] as const) this.note((e.echo ? 164.81 : 196) * k, 'sine', v, 1.3, 0, 0.15);
+        break;
+      case 'fauche':
+        this.souffle('bandpass', 700, 2600, 0.12, 0.17);
+        break;
+      case 'cogne':
+        if (t - this.dernierImpact < 0.06) return;
+        this.dernierImpact = t;
+        this.note(330, 'triangle', 0.045, 0.16, 0, 0.1, 0.7);
+        this.souffle('lowpass', 900, 200, 0.09, 0.1);
+        break;
+      case 'larme':
+        this.note(880, 'sine', 0.05, 0.7, 0, 0.6, 0.6);
+        break;
+      case 'coffret':
+        [587.33, 698.46, 880].forEach((f, i) => this.note(f, 'sine', 0.07, 1.2, i * 0.1, 0.6));
+        this.souffle('lowpass', 500, 120, 0.2, 0.25);
+        break;
+      case 'evolution':
+        this.cloche(293.66, 0.1);
+        this.souffle('lowpass', 240, 4600, 0.34, 1);
+        [293.66, 440, 587.33, 880].forEach((f, i) => this.note(f, 'triangle', 0.09, 2, i * 0.11, 0.7));
+        break;
+      case 'renaissance':
+        this.souffle('lowpass', 200, 5000, 0.5, 1);
+        [220, 293.66, 440].forEach((f, i) => this.note(f, 'triangle', 0.12, 2, i * 0.14, 0.6));
+        break;
+      case 'silence':
+        this.souffle('lowpass', 2200, 60, 0.36, 2.4);
+        break;
+      case 'veilleur':
+        this.cloche(98, 0.26);
+        this.note(49, 'sawtooth', 0.16, 3, 0, 0.5, 0.8);
+        break;
+      case 'geste':
+        if (e.geste === 'creux') this.souffle('bandpass', 260, 1900, 0.34, 2, true);
+        else if (e.geste === 'fauche') this.souffle('bandpass', 380, 1500, 0.24, 1, true);
+        else this.note(e.geste === 'appel' ? 110 : 164.81, 'sawtooth', 0.08, 1.2, 0, 0.7, 0.7);
+        break;
+      case 'fracas':
+        this.souffle('lowpass', 1500, 70, e.r > 100 ? 0.45 : 0.24, 0.4);
+        this.note(52, 'sine', e.r > 100 ? 0.34 : 0.18, 0.4, 0, 0, 0.6);
+        break;
+      case 'phase':
+        this.cloche(116.54, 0.2);
+        this.note(58.27, 'sawtooth', 0.12, 2, 0, 0.5, 0.7);
+        break;
+      case 'mortVeilleur':
+        this.cloche(146.83, 0.2);
+        this.souffle('lowpass', 3000, 60, 0.4, 2.6);
         break;
       case 'sursaut':
         this.note(293.66, 'triangle', 0.1, 1.6, 0, 0.6);

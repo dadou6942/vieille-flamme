@@ -1,12 +1,16 @@
 import './interface/style.css';
-import { AMELIORATIONS, type IdAmelioration } from './donnees/ameliorations';
+import { IDS_AMELIORATIONS, lireCarte, peutEvoluer, type IdAmelioration } from './donnees/ameliorations';
+import { IDS_ARMES } from './donnees/armes';
+import { COFFRET } from './donnees/lampiste';
 import { REVERBERE } from './donnees/quartier';
+import { prixTalent } from './donnees/talents';
+import { TEXTES } from './donnees/textes';
 import { Commandes } from './entree';
-import { Interface } from './interface/interface';
+import { Interface, type Gains } from './interface/interface';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { Rendu } from './rendu/rendu';
-import { charger, enregistrer } from './sauvegarde';
+import { armeOuverte, charger, enregistrer } from './sauvegarde';
 import { Son } from './son/son';
 
 type Etat = 'seuil' | 'jeu' | 'pause' | 'choix' | 'fin';
@@ -38,6 +42,7 @@ let gel = 0;
 /** Reprise en douceur après un choix : la vitesse remonte de 0,25 à 1. */
 let elan = 1;
 let finDans = 0;
+let gains: Gains = { etincelles: 0, armes: [], profondeur: false };
 
 const mouvement = matchMedia('(prefers-reduced-motion: reduce)');
 const accorderMouvement = (): void => {
@@ -50,7 +55,7 @@ accorderMouvement();
 const ui = new Interface(document.querySelector('#interface')!, {
   jouer() {
     son.reveiller();
-    partie = new Partie(nouvelleGraine());
+    partie = new Partie(nouvelleGraine(), { arme: save.arme, talents: save.talents, profondeur: save.profondeur });
     rendu.cadrage = 0.045;
     rendu.presages = true;
     rendu.recommencer(partie);
@@ -71,14 +76,37 @@ const ui = new Interface(document.querySelector('#interface')!, {
     if (etat === 'choix') ui.montrerChoix(partie);
     elan = 0.25;
   },
-  abandonner: revenirAuSeuil,
+  // souffler la mèche ne fait rien perdre : la nuit compte comme une autre
+  abandonner: () => conclure(false, 0.01),
   seuil: revenirAuSeuil,
   choisir(id: IdAmelioration) {
-    if (partie.niveaux[id] === 0) ui.dire(AMELIORATIONS[id].texte);
+    const { genre, nom, murmure } = lireCarte(id, partie.niveaux);
     partie.choisir(id);
     ui.fermer();
+    if (genre === 'evolution') ui.nommer(nom, murmure!);
+    else if (murmure) ui.dire(murmure);
     etat = 'jeu';
     elan = 0.25;
+  },
+  relancer() {
+    if (partie.relancer()) ui.montrerChoix(partie);
+  },
+  prendreArme(id) {
+    save.arme = id;
+    enregistrer(save);
+  },
+  descendre(profondeur) {
+    save.profondeur = Math.min(save.profondeurMax, Math.max(1, profondeur));
+    enregistrer(save);
+  },
+  apprendre(id) {
+    const prix = prixTalent(id, save.talents);
+    if (prix === null || prix > save.etincelles) return false;
+    save.etincelles -= prix;
+    save.talents[id]++;
+    enregistrer(save);
+    son.acheter();
+    return true;
   },
   basculerSon() {
     save.son = !save.son;
@@ -93,27 +121,37 @@ function suspendre(): void {
   if (etat !== 'jeu') return;
   etat = 'pause';
   commandes.lacher();
-  ui.montrerPause();
+  ui.montrerPause(partie);
 }
 
 function revenirAuSeuil(): void {
   partie = sceneDuSeuil();
-  rendu.cadrage = -0.1;
+  rendu.cadrage = save.nuits > 0 ? -0.03 : -0.1; // plus haut quand le bas de l'écran sert à se préparer
   rendu.presages = false;
   rendu.recommencer(partie);
   etat = 'seuil';
   ui.montrerSeuil();
 }
 
-function conclure(victoire: boolean): void {
+function conclure(victoire: boolean, attente = victoire ? 5.6 : 1.9): void {
   etat = 'fin';
-  finDans = victoire ? 3.4 : 1.9;
+  finDans = attente;
   commandes.lacher();
+  ui.quitterLeJeu();
   save.nuits++;
   save.record = Math.max(save.record, partie.nbAllumes);
+  const avant = save.lampes;
+  save.lampes += partie.nbAllumes;
+  gains = {
+    etincelles: partie.etincelles,
+    armes: IDS_ARMES.filter((id) => armeOuverte(id, save.lampes) && !armeOuverte(id, avant)),
+    profondeur: victoire && partie.profondeur === save.profondeurMax,
+  };
+  save.etincelles += gains.etincelles;
   if (victoire) {
     save.victoires++;
     save.meilleurTemps = Math.min(save.meilleurTemps ?? Infinity, partie.temps);
+    if (gains.profondeur) save.profondeurMax++;
   }
   enregistrer(save);
 }
@@ -143,10 +181,25 @@ function recevoir(e: Evenement): void {
       break;
     case 'allume': {
       const r = partie.reverberes[e.indice]!;
-      ui.nommer(r.nom, r.murmure);
+      const reste = partie.reverberes.length - partie.nbAllumes;
+      ui.nommer(r.nom, reste ? r.murmure : TEXTES.silence);
       ui.indiquer('refuge');
+      if (reste === 1) ui.indiquer('derniere');
       break;
     }
+    case 'veilleur':
+      ui.nommer('', TEXTES.veilleur.entree); // son nom est déjà sur sa jauge
+      ui.indiquer('brulure');
+      break;
+    case 'geste':
+      ui.indiquer('geste', true);
+      break;
+    case 'larme':
+      ui.indiquer('veuve', true);
+      break;
+    case 'renaissance':
+      gel = 0.12;
+      break;
     case 'niveau':
       etat = 'choix';
       commandes.lacher();
@@ -167,6 +220,9 @@ function observer(): void {
   const { joueur: j } = partie;
   if (partie.fioles.some((f) => Math.hypot(f.x - j.x, f.y - j.y) < 170)) ui.indiquer('fiole');
   if (partie.reverberes.some((r) => !r.allume && !r.enCours && r.progres > 0.05)) ui.indiquer('revenir');
+  if (partie.coffrets.some((k) => !k.pris && Math.hypot(k.x - j.x, k.y - j.y) < COFFRET.lueur)) ui.indiquer('coffret');
+  if (partie.ennemis.some((e) => e.type === 'ancien' && Math.hypot(e.x - j.x, e.y - j.y) < 260)) ui.indiquer('ancien');
+  if (IDS_AMELIORATIONS.some((id) => peutEvoluer(id, partie.niveaux))) ui.indiquer('evolution');
   if (partie.stagnation > 0.1) ui.indiquer('afflux', true);
 }
 
@@ -208,7 +264,7 @@ function image(maintenant: number): void {
     ui.animer(dt);
   } else if (etat === 'fin' && finDans > 0) {
     finDans -= dt;
-    if (finDans <= 0) ui.montrerFin(partie, partie.phase === 'victoire');
+    if (finDans <= 0) ui.montrerFin(partie, partie.phase === 'victoire', gains);
   }
 
   const fige = etat === 'pause' || etat === 'choix';

@@ -1,34 +1,38 @@
-import { AMELIORATIONS, IDS_AMELIORATIONS, type Effets, type IdAmelioration } from '../donnees/ameliorations';
-import { LANTERNE } from '../donnees/armes';
+import type { Niveaux } from '../donnees/ameliorations';
 import { HALO, JOUEUR } from '../donnees/lampiste';
-
-export type Niveaux = Record<IdAmelioration, number>;
+import { IDS_PASSIFS, PASSIFS, type Effets } from '../donnees/passifs';
+import { IDS_TALENTS, TALENTS, type RangsTalents } from '../donnees/talents';
 
 export interface Statistiques {
-  braises: number;
+  /** Multiplicateurs communs à toutes les armes. */
   degats: number;
-  /** Rayon du halo, et donc portée de la lanterne. */
-  halo: number;
-  ralentiHalo: number;
-  /** Délai entre deux salves (s). */
   cadence: number;
+  /** Rayon du cercle, et donc portée de la lanterne. */
+  halo: number;
+  /** Agrandissement de tout ce que font les armes (1 = taille d'origine). */
+  zone: number;
   vieMax: number;
   vitesse: number;
+  aimant: number;
+  cire: number;
+  /** Vitesse à laquelle un réverbère prend. */
+  tenue: number;
 }
 
-export const niveauxVides = (): Niveaux =>
-  Object.fromEntries(IDS_AMELIORATIONS.map((id) => [id, 0])) as Niveaux;
-
-export function calculerStatistiques(niveaux: Niveaux): Statistiques {
+export function calculerStatistiques(niveaux: Niveaux, talents?: RangsTalents): Statistiques {
   const total = (cle: keyof Effets): number =>
-    IDS_AMELIORATIONS.reduce((s, id) => s + (AMELIORATIONS[id].effets[cle] ?? 0) * niveaux[id], 0);
+    IDS_PASSIFS.reduce((s, id) => s + (PASSIFS[id].effets[cle] ?? 0) * niveaux[id], 0) +
+    (talents ? IDS_TALENTS.reduce((s, id) => s + (TALENTS[id].effets?.[cle] ?? 0) * talents[id], 0) : 0);
+  const zone = 1 + total('portee');
   return {
-    braises: LANTERNE.braises + total('braises'),
-    degats: LANTERNE.degats * (1 + total('degats')),
-    halo: HALO.rayon * (1 + total('portee')),
-    ralentiHalo: total('ralenti'),
-    cadence: LANTERNE.cadence / (1 + total('cadence')),
+    degats: 1 + total('degats'),
+    cadence: 1 + total('cadence'),
+    halo: HALO.rayon * zone,
+    zone,
     vieMax: JOUEUR.vie + total('vieMax'),
-    vitesse: JOUEUR.vitesse,
+    vitesse: JOUEUR.vitesse * (1 + total('vitesse')),
+    aimant: JOUEUR.aimant * (1 + total('aimant')),
+    cire: 1 + total('cire'),
+    tenue: 1 + total('tenue'),
   };
 }
