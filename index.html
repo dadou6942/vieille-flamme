@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Le Dernier Lampiste</title>
+    <meta name="description" content="Le soleil est mort. Il reste une flamme, et toi pour la porter." />
+    <meta name="theme-color" content="#05070f" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icones/icone.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icones/icone-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Lampiste" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  </head>
+  <body>
+    <canvas id="scene" aria-label="La ville dans la Nuit. Glisser pour marcher, lâcher pour concentrer la lumière."></canvas>
+    <div id="interface"></div>
+    <noscript>La flamme a besoin de JavaScript pour prendre.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

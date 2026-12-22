@@ -1,0 +1,50 @@
+export const ENCRE = '#05070f';
+export const AMBRE = '#ffae4a';
+export const AMBRE_CLAIR = '#ffe2ab';
+export const FROID = '#a9c4ff';
+
+export type Pinceau = CanvasRenderingContext2D;
+
+export interface Calque {
+  toile: HTMLCanvasElement;
+  c: Pinceau;
+  /** Taille en unités du monde. */
+  l: number;
+  h: number;
+}
+
+/** Un calque hors écran dont le repère est en unités du monde. */
+export function calque(l: number, h: number, resolution: number): Calque {
+  const toile = document.createElement('canvas');
+  toile.width = Math.max(1, Math.ceil(l * resolution));
+  toile.height = Math.max(1, Math.ceil(h * resolution));
+  const c = toile.getContext('2d')!;
+  c.scale(resolution, resolution);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  return { toile, c, l, h };
+}
+
+export type Arret = [number, string];
+
+export function lueur(taille: number, arrets: Arret[]): HTMLCanvasElement {
+  const { toile, c } = calque(taille, taille, 1);
+  const g = c.createRadialGradient(taille / 2, taille / 2, 0, taille / 2, taille / 2, taille / 2);
+  for (const [p, coul] of arrets) g.addColorStop(p, coul);
+  c.fillStyle = g;
+  c.fillRect(0, 0, taille, taille);
+  return toile;
+}
+
+/** La même silhouette, remplie d'une seule couleur : sert au liseré de lumière. */
+export function teinter(source: HTMLCanvasElement, couleur: string): HTMLCanvasElement {
+  const t = document.createElement('canvas');
+  t.width = source.width;
+  t.height = source.height;
+  const c = t.getContext('2d')!;
+  c.drawImage(source, 0, 0);
+  c.globalCompositeOperation = 'source-in';
+  c.fillStyle = couleur;
+  c.fillRect(0, 0, t.width, t.height);
+  return t;
+}

@@ -1,0 +1,250 @@
+import type { Evenement } from '../moteur/types';
+
+/** Gamme mineure clairsemée (Hz) : quelques notes de boîte à musique dans le vent. */
+const GAMME = [293.66, 349.23, 392, 440, 523.25, 587.33, 698.46];
+
+/** Toute l'ambiance est synthétisée : aucun fichier audio. */
+export class Son {
+  private ctx: AudioContext | null = null;
+  private maitre!: GainNode;
+  private filtre!: BiquadFilterNode;
+  private echo!: GainNode;
+  private vent!: GainNode;
+  private feu!: GainNode;
+  private bruit!: AudioBuffer;
+  private prochaineNote = 0;
+  private prochainCrepitement = 0;
+  private prochainBattement = 0;
+  private dernierImpact = 0;
+  private derniereCire = 0;
+  private suiteCire = 0;
+
+  constructor(private actif: boolean) {}
+
+  get allume(): boolean {
+    return this.actif;
+  }
+
+  /** À appeler depuis un geste de l'utilisateur : les navigateurs l'exigent. */
+  reveiller(): void {
+    if (!this.ctx) this.construire();
+    if (this.ctx!.state !== 'running') void this.ctx!.resume();
+  }
+
+  endormir(): void {
+    if (this.ctx?.state === 'running') void this.ctx.suspend();
+  }
+
+  basculer(actif: boolean): void {
+    this.actif = actif;
+    if (!this.ctx) return;
+    this.maitre.gain.setTargetAtTime(actif ? 0.85 : 0, this.ctx.currentTime, 0.05);
+  }
+
+  private construire(): void {
+    const ctx = new AudioContext();
+    this.ctx = ctx;
+    this.maitre = ctx.createGain();
+    this.maitre.gain.value = this.actif ? 0.85 : 0;
+    const comp = ctx.createDynamicsCompressor();
+    this.filtre = ctx.createBiquadFilter();
+    this.filtre.type = 'lowpass';
+    this.filtre.frequency.value = 9000;
+    this.filtre.connect(this.maitre).connect(comp).connect(ctx.destination);
+
+    // écho long et sombre : la ville est vide
+    this.echo = ctx.createGain();
+    const retard = ctx.createDelay(1.5);
+    retard.delayTime.value = 0.46;
+    const retour = ctx.createGain();
+    retour.gain.value = 0.52;
+    const sombre = ctx.createBiquadFilter();
+    sombre.type = 'lowpass';
+    sombre.frequency.value = 1500;
+    this.echo.connect(retard).connect(sombre).connect(retour).connect(retard);
+    sombre.connect(this.filtre);
+
+    this.bruit = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+    const d = this.bruit.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+    const boucle = (type: BiquadFilterType, freq: number, q: number, sortie: GainNode): BiquadFilterNode => {
+      const s = ctx.createBufferSource();
+      s.buffer = this.bruit;
+      s.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      s.connect(f).connect(sortie).connect(this.filtre);
+      s.start();
+      return f;
+    };
+    this.vent = ctx.createGain();
+    this.vent.gain.value = 0.05;
+    const fv = boucle('bandpass', 340, 1.6, this.vent);
+    const houle = ctx.createOscillator();
+    houle.frequency.value = 0.07;
+    const ampl = ctx.createGain();
+    ampl.gain.value = 170;
+    houle.connect(ampl).connect(fv.frequency);
+    houle.start();
+    this.feu = ctx.createGain();
+    this.feu.gain.value = 0.02;
+    boucle('lowpass', 190, 0.6, this.feu);
+
+    // bourdon : la Nuit elle-même
+    const bourdon = ctx.createGain();
+    bourdon.gain.value = 0.05;
+    const fb = ctx.createBiquadFilter();
+    fb.type = 'lowpass';
+    fb.frequency.value = 230;
+    for (const f of [73.42, 73.9, 110.2]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.connect(fb);
+      o.start();
+    }
+    fb.connect(bourdon).connect(this.filtre);
+  }
+
+  private note(freq: number, type: OscillatorType, volume: number, duree: number, retard = 0, echo = 0.5, glisse = 0): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + retard;
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (glisse) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * glisse), t + duree);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(volume, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+    o.connect(g).connect(this.filtre);
+    if (echo > 0) {
+      const e = ctx.createGain();
+      e.gain.value = echo;
+      g.connect(e).connect(this.echo);
+    }
+    o.start(t);
+    o.stop(t + duree + 0.05);
+  }
+
+  private souffle(type: BiquadFilterType, f0: number, f1: number, volume: number, duree: number, inverse = false): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const s = ctx.createBufferSource();
+    s.buffer = this.bruit;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.Q.value = 0.9;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + duree);
+    const g = ctx.createGain();
+    if (inverse) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(volume, t + duree * 0.92);
+      g.gain.linearRampToValueAtTime(0, t + duree);
+    } else {
+      g.gain.setValueAtTime(volume, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+    }
+    s.connect(f).connect(g).connect(this.filtre);
+    s.start(t, Math.random() * 2, duree + 0.05);
+  }
+
+  private cloche(freq: number, volume: number): void {
+    // partiels inharmoniques d'une cloche de bronze
+    for (const [r, v, d] of [[0.5, 0.7, 5], [1, 1, 4.2], [1.19, 0.5, 3], [1.5, 0.34, 2.4], [2, 0.42, 2], [2.74, 0.2, 1.2]] as const) {
+      this.note(freq * r, 'sine', volume * v, d, 0, 0.35);
+    }
+  }
+
+  recevoir(e: Evenement): void {
+    if (!this.ctx || !this.actif || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    switch (e.type) {
+      case 'salve':
+        this.souffle('bandpass', 1900, 500, 0.07, 0.14);
+        break;
+      case 'impact':
+        if (t - this.dernierImpact < 0.05) return;
+        this.dernierImpact = t;
+        this.souffle('lowpass', 1300, 200, 0.13, 0.11);
+        break;
+      case 'mort':
+        if (t - this.dernierImpact < 0.03) return;
+        this.note(e.ennemi === 'rampant' ? 150 : 95, 'triangle', 0.09, 0.3, 0, 0.3, 0.4);
+        break;
+      case 'cire': {
+        if (t - this.derniereCire < 0.045) return;
+        this.suiteCire = t - this.derniereCire < 0.6 ? Math.min(this.suiteCire + 1, GAMME.length - 1) : 0;
+        this.derniereCire = t;
+        this.note(GAMME[this.suiteCire]! * 2, 'sine', 0.05, 0.28, 0, 0.35);
+        break;
+      }
+      case 'touche':
+        this.souffle('lowpass', e.souffle ? 3400 : 1500, 90, e.souffle ? 0.55 : 0.32, e.souffle ? 0.6 : 0.3);
+        this.note(e.souffle ? 82 : 104, 'sine', 0.32, 0.4, 0, 0.1, 0.45);
+        break;
+      case 'inspire':
+        this.souffle('bandpass', 420, 2500, 0.26, 0.8, true);
+        break;
+      case 'charge':
+        this.souffle('bandpass', 2300, 360, 0.3, 0.45);
+        break;
+      case 'reveilMime':
+        this.note(207, 'sawtooth', 0.07, 0.9, 0, 0.6, 1.5);
+        this.note(219, 'sawtooth', 0.07, 0.9, 0, 0.6, 1.42);
+        break;
+      case 'flambee':
+        this.souffle('lowpass', 240, 3000, 0.42, 0.6);
+        this.note(58, 'sine', 0.4, 0.7, 0, 0, 0.6);
+        break;
+      case 'debutTenue':
+        this.note(146.83, 'triangle', 0.12, 2.2, 0, 0.6);
+        this.note(220, 'triangle', 0.07, 2.2, 0.12, 0.6);
+        break;
+      case 'allume':
+        this.cloche(220, 0.17);
+        this.souffle('lowpass', 300, 5000, 0.22, 0.9);
+        break;
+      case 'niveau':
+        [0, 2, 4].forEach((k, i) => this.note(GAMME[k]!, 'triangle', 0.1, 1.4, i * 0.09, 0.6));
+        break;
+      case 'defaite':
+        this.souffle('lowpass', 2500, 60, 0.42, 2);
+        [440, 349.23, 293.66, 220].forEach((f, i) => this.note(f, 'triangle', 0.09, 2.2, 0.5 + i * 0.5, 0.7));
+        break;
+      case 'victoire':
+        this.cloche(293.66, 0.15);
+        [293.66, 369.99, 440, 587.33].forEach((f, i) => this.note(f, 'triangle', 0.09, 3.4, 0.4 + i * 0.32, 0.7));
+        break;
+    }
+  }
+
+  /** Suit la flamme : plus elle baisse, plus le monde s'étouffe, plus le cœur s'entend. */
+  suivre(part: number, concentration: number, enJeu: boolean): void {
+    if (!this.ctx || !this.actif || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    this.filtre.frequency.setTargetAtTime(enJeu ? 700 + 9000 * Math.pow(Math.min(1, part), 0.8) : 5000, t, 0.15);
+    this.feu.gain.setTargetAtTime(0.02 + 0.08 * Math.min(1, part) + 0.09 * concentration, t, 0.12);
+    this.vent.gain.setTargetAtTime(0.045 + 0.06 * (1 - Math.min(1, part)), t, 0.4);
+
+    if (t > this.prochainCrepitement) {
+      this.prochainCrepitement = t + 0.05 + Math.random() * (0.5 - 0.3 * concentration);
+      this.souffle('highpass', 1500 + Math.random() * 2600, 1300, 0.018 + Math.random() * 0.035 * (0.5 + part), 0.03);
+    }
+    if (t > this.prochaineNote) {
+      this.prochaineNote = t + 3.2 + Math.random() * 5;
+      const f = GAMME[Math.floor(Math.random() * GAMME.length)]!;
+      this.note(f, 'sine', 0.045, 2.8, 0, 0.9);
+      if (Math.random() < 0.4) this.note(f * 0.75, 'sine', 0.032, 2.8, 0.42, 0.9);
+    }
+    if (enJeu && part < 0.28 && t > this.prochainBattement) {
+      this.prochainBattement = t + 0.62 + part * 1.7;
+      this.note(56, 'sine', 0.42, 0.16, 0, 0, 0.7);
+      this.note(50, 'sine', 0.3, 0.2, 0.17, 0, 0.7);
+    }
+  }
+}

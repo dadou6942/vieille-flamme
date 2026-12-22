@@ -1,0 +1,259 @@
+import './interface/style.css';
+import { AMELIORATIONS, type IdAmelioration } from './donnees/ameliorations';
+import { REVERBERE } from './donnees/quartier';
+import { Commandes } from './entree';
+import { Interface } from './interface/interface';
+import { PAS, Partie } from './moteur/partie';
+import type { Evenement } from './moteur/types';
+import { Rendu } from './rendu/rendu';
+import { charger, enregistrer } from './sauvegarde';
+import { Son } from './son/son';
+
+type Etat = 'seuil' | 'jeu' | 'pause' | 'choix' | 'fin';
+
+const params = new URLSearchParams(location.search);
+const essai = params.has('essai');
+const nouvelleGraine = (): number => Number(params.get('graine')) || Math.floor(Math.random() * 2 ** 31);
+
+const save = charger();
+const toile = document.querySelector<HTMLCanvasElement>('#scene')!;
+const rendu = new Rendu(toile);
+const son = new Son(save.son);
+const commandes = new Commandes(toile);
+
+/** Le seuil : le Lampiste attend sur le parvis, près d'un réverbère éteint. */
+function sceneDuSeuil(): Partie {
+  const p = new Partie(nouvelleGraine());
+  Object.assign(p.joueur, { x: 944, y: 474, ox: 944, oy: 474 });
+  p.ennemis = [];
+  return p;
+}
+
+let partie = sceneDuSeuil();
+let etat: Etat = 'seuil';
+let accumulateur = 0;
+let dernier = performance.now();
+/** Arrêt sur image après un coup (s). */
+let gel = 0;
+/** Reprise en douceur après un choix : la vitesse remonte de 0,25 à 1. */
+let elan = 1;
+let finDans = 0;
+
+const mouvement = matchMedia('(prefers-reduced-motion: reduce)');
+const accorderMouvement = (): void => {
+  rendu.mouvementReduit = mouvement.matches;
+  rendu.particules.densite = mouvement.matches ? 0.4 : 1;
+};
+mouvement.addEventListener('change', accorderMouvement);
+accorderMouvement();
+
+const ui = new Interface(document.querySelector('#interface')!, {
+  jouer() {
+    son.reveiller();
+    partie = new Partie(nouvelleGraine());
+    rendu.cadrage = 0.045;
+    rendu.presages = true;
+    rendu.recommencer(partie);
+    accumulateur = 0;
+    gel = 0;
+    elan = 1;
+    finDans = 0;
+    etat = 'jeu';
+    ui.entrerEnJeu();
+    ui.indiquer('marcher');
+    ui.indiquer('lacher');
+    ui.indiquer('lueur');
+  },
+  pause: suspendre,
+  reprendre() {
+    son.reveiller();
+    ui.fermer();
+    etat = partie.phase === 'choix' ? 'choix' : 'jeu';
+    if (etat === 'choix') ui.montrerChoix(partie);
+    elan = 0.25;
+  },
+  abandonner: revenirAuSeuil,
+  seuil: revenirAuSeuil,
+  choisir(id: IdAmelioration) {
+    if (partie.niveaux[id] === 0) ui.dire(AMELIORATIONS[id].texte);
+    partie.choisir(id);
+    ui.fermer();
+    etat = 'jeu';
+    elan = 0.25;
+  },
+  basculerSon() {
+    save.son = !save.son;
+    son.reveiller();
+    son.basculer(save.son);
+    enregistrer(save);
+    return save.son;
+  },
+}, save);
+
+function suspendre(): void {
+  if (etat !== 'jeu') return;
+  etat = 'pause';
+  commandes.lacher();
+  ui.montrerPause();
+}
+
+function revenirAuSeuil(): void {
+  partie = sceneDuSeuil();
+  rendu.cadrage = -0.1;
+  rendu.presages = false;
+  rendu.recommencer(partie);
+  etat = 'seuil';
+  ui.montrerSeuil();
+}
+
+function conclure(victoire: boolean): void {
+  etat = 'fin';
+  finDans = victoire ? 3.4 : 1.9;
+  commandes.lacher();
+  save.nuits++;
+  save.record = Math.max(save.record, partie.nbAllumes);
+  if (victoire) {
+    save.victoires++;
+    save.meilleurTemps = Math.min(save.meilleurTemps ?? Infinity, partie.temps);
+  }
+  enregistrer(save);
+}
+
+function recevoir(e: Evenement): void {
+  rendu.recevoir(e, partie);
+  son.recevoir(e);
+  switch (e.type) {
+    case 'touche':
+      gel = e.souffle ? 0.09 : 0.045;
+      ui.indiquer('coup');
+      break;
+    case 'cire':
+      ui.indiquer('cire');
+      break;
+    case 'inspire':
+      ui.indiquer('moucheur', true);
+      break;
+    case 'reveilMime':
+      ui.indiquer('mime', true);
+      break;
+    case 'debutTenue':
+      ui.indiquer('reverbere', true);
+      break;
+    case 'allume': {
+      const r = partie.reverberes[e.indice]!;
+      ui.nommer(r.nom, r.murmure);
+      ui.indiquer('refuge');
+      break;
+    }
+    case 'niveau':
+      etat = 'choix';
+      commandes.lacher();
+      ui.montrerChoix(partie);
+      break;
+    case 'defaite':
+      conclure(false);
+      break;
+    case 'victoire':
+      conclure(true);
+      break;
+    default:
+  }
+}
+
+function observer(): void {
+  if (partie.reverberes.some((r) => r.bloque)) ui.indiquer('faible', true);
+  const j = partie.joueur;
+  if (partie.temps > 4 && partie.ennemis.some((e) => e.etat !== 'feinte' && !e.eclaire && Math.hypot(e.x - j.x, e.y - j.y) < 260)) ui.indiquer('yeux');
+}
+
+// ───────── performances : on baisse la définition plutôt que la fluidité ─────────
+
+let lenteur = 0;
+function surveiller(dt: number): void {
+  if (etat !== 'jeu' || params.has('qualite')) return;
+  lenteur = Math.max(0, lenteur + (dt > 0.0215 ? dt : -dt * 1.5));
+  if (lenteur > 1.6 && rendu.qualite > 0) {
+    rendu.qualite--;
+    rendu.redimensionner();
+    lenteur = 0;
+  }
+}
+
+function image(maintenant: number): void {
+  const dt = Math.min(0.1, Math.max(0, (maintenant - dernier) / 1000));
+  dernier = maintenant;
+  surveiller(dt);
+
+  if (etat === 'jeu') {
+    if (gel > 0) gel -= dt;
+    else {
+      elan = Math.min(1, elan + dt * 1.1);
+      accumulateur += dt * elan;
+      let n = 0;
+      while (accumulateur >= PAS && n < 6) {
+        partie.avancer(PAS, commandes.lire());
+        accumulateur -= PAS;
+        n++;
+        if (partie.phase !== 'jeu') break;
+      }
+      if (n === 6) accumulateur = 0;
+      for (const e of partie.relever()) recevoir(e);
+      observer();
+    }
+    ui.suivre(partie);
+    ui.animer(dt);
+  } else if (etat === 'fin' && finDans > 0) {
+    finDans -= dt;
+    if (finDans <= 0) ui.montrerFin(partie, partie.phase === 'victoire');
+  }
+
+  const fige = etat === 'pause' || etat === 'choix';
+  rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null);
+  son.suivre(partie.phase === 'defaite' ? 0 : partie.flamme / 100, partie.joueur.concentration, etat === 'jeu');
+  requestAnimationFrame(image);
+}
+
+window.addEventListener('resize', () => rendu.redimensionner());
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (etat === 'jeu') suspendre();
+    else if (etat === 'pause') document.querySelector<HTMLElement>('[data-reprendre]')?.click();
+  }
+  if (e.code === 'KeyM') document.querySelector<HTMLElement>('.ecran [data-son], .hud [data-son]')?.click();
+  if (etat === 'choix' && /^Digit[123]$/.test(e.code)) {
+    document.querySelectorAll<HTMLElement>('.carte')[Number(e.code.slice(5)) - 1]?.click();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    suspendre();
+    son.endormir();
+  } else {
+    dernier = performance.now();
+    if (etat !== 'seuil') son.reveiller();
+  }
+});
+
+if (params.has('qualite')) {
+  rendu.qualite = Number(params.get('qualite'));
+  rendu.redimensionner();
+}
+
+revenirAuSeuil();
+requestAnimationFrame(image);
+
+// Hors ligne : seulement dans la version construite.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => undefined));
+}
+
+// Prise de mesure pour les tests et les essais automatiques (?essai).
+if (essai) {
+  Object.assign(window, {
+    lampiste: {
+      get partie() { return partie; },
+      get etat() { return etat; },
+      rendu, save, REVERBERE,
+    },
+  });
+}

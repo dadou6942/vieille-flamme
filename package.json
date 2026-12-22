@@ -1,0 +1,28 @@
+{
+  "name": "le-dernier-lampiste",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Jeu de survie en 2D où une seule flamme sert de vie, de vue et de ressource.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "equilibrage": "tsx outils/simulation.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/im-fell-english": "^5.3.1",
+    "@fontsource/im-fell-english-sc": "^5.3.1"
+  }
+}
