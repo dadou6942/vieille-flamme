@@ -53,15 +53,15 @@ test('glisser fait marcher, lâcher arrête, et rien de plus', async ({ page }) 
 
 test('la barre de cire annonce le niveau, et se vide quand on choisit', async ({ page }) => {
   await commencer(page);
-  await expect(page.locator('.cire')).toContainText('Niveau 1');
+  await expect(page.getByLabel('Niveau 1', { exact: true })).toBeVisible();
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.cireRecue = 4; });
-  await expect(page.locator('.cire')).toHaveAttribute('aria-valuenow', '80');
+  await expect(page.locator('.jauge.cire')).toHaveAttribute('aria-valuenow', '80');
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.cireRecue = 5; });
   await expect(page.getByRole('heading', { name: 'Niveau 2' })).toBeVisible();
   await page.waitForTimeout(400);
   await page.locator('.carte').first().tap();
-  await expect(page.locator('.cire')).toContainText('Niveau 2');
-  await expect(page.locator('.cire')).toHaveAttribute('aria-valuenow', '0');
+  await expect(page.getByLabel('Niveau 2', { exact: true })).toBeVisible();
+  await expect(page.locator('.jauge.cire')).toHaveAttribute('aria-valuenow', '0');
 });
 
 test('la nuit se voit : plus d’écran noir, même blessé', async ({ page }) => {
@@ -127,13 +127,49 @@ async function revenirAvec(page: Page, save: object): Promise<void> {
   await page.goto('./?essai&graine=11');
 }
 
+/** Les quatre lieux entre deux nuits, sous le pouce. */
+const onglet = (page: Page, nom: 'Partir' | 'Atelier' | 'Malle' | 'Cité') => page.getByRole('navigation').getByRole('button', { name: new RegExp(`^${nom}`) });
+
+test('les onglets mènent partout, et une feuille ouverte se referme', async ({ page }) => {
+  await revenirAvec(page, { lampes: 9, etincelles: 30 });
+  await expect(onglet(page, 'Partir')).toHaveAttribute('aria-current', 'page');
+  await onglet(page, 'Malle').tap();
+  await expect(page.getByRole('heading', { name: 'La malle' })).toBeVisible();
+  await onglet(page, 'Atelier').tap();
+  await expect(page.getByRole('heading', { name: 'L’atelier' })).toBeVisible();
+  await onglet(page, 'Partir').tap();
+  const feuille = page.getByRole('dialog', { name: 'Partir avec' });
+  for (const fermer of [() => page.keyboard.press('Escape'), () => page.touchscreen.tap(200, 40), () => page.locator('.feuille .fermer').tap()]) {
+    await page.getByRole('button', { name: /^Arme de départ/ }).tap();
+    await expect(feuille).toBeVisible();
+    await fermer();
+    await expect(feuille).toHaveCount(0);
+  }
+  // rien ne passe sous la barre d'onglets : le bouton principal reste entier
+  const bouton = await page.getByRole('button', { name: 'Entrer dans la Nuit' }).boundingBox();
+  const barre = await page.getByRole('navigation').boundingBox();
+  expect(bouton!.y + bouton!.height).toBeLessThanOrEqual(barre!.y);
+});
+
+test('un téléphone couché garde une image et tous ses boutons', async ({ page }) => {
+  const erreurs: string[] = [];
+  page.on('pageerror', (e) => erreurs.push(String(e)));
+  await page.setViewportSize({ width: 740, height: 360 });
+  await revenirAvec(page, { lampes: 9 });
+  await onglet(page, 'Cité').tap();
+  await onglet(page, 'Partir').tap();
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Prise).lampiste.partie.temps)).toBeGreaterThan(0.3);
+  expect(erreurs).toEqual([]);
+});
+
 test('l’atelier vend un talent, qui compte dès la nuit suivante', async ({ page }) => {
   await revenirAvec(page, { etincelles: 20 });
-  await page.getByRole('button', { name: /L’atelier/ }).tap();
+  await onglet(page, 'Atelier').tap();
   await expect(page.getByRole('heading', { name: 'L’atelier' })).toBeVisible();
   await page.getByRole('button', { name: /Cœur de cire/ }).tap();
   await expect(page.getByRole('button', { name: /Cœur de cire/ })).toBeDisabled(); // 8 étincelles ne suffisent plus
-  await page.getByRole('button', { name: 'Revenir au seuil' }).tap();
+  await onglet(page, 'Partir').tap();
   await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
   await expect.poll(async () => (await lire(page)).vie).toBe(110);
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
@@ -142,9 +178,13 @@ test('l’atelier vend un talent, qui compte dès la nuit suivante', async ({ pa
 
 test('l’arme de départ se choisit, et une arme fermée dit comment l’ouvrir', async ({ page }) => {
   await revenirAvec(page, { lampes: 5 });
-  await page.getByRole('button', { name: /^Cloche/ }).tap();
-  await expect(page.getByText(/Cloche\s: encore 2 réverbères/)).toBeVisible();
-  await page.getByRole('button', { name: 'Encensoir' }).tap();
+  await page.getByRole('button', { name: 'Arme de départ : Lanterne. Changer' }).tap();
+  const cloche = page.getByRole('button', { name: /^Cloche/ });
+  await expect(cloche).toContainText('Encore 2 réverbères à rallumer');
+  await cloche.tap({ force: true });
+  await expect(cloche).toBeVisible(); // la feuille reste ouverte : rien n'a été choisi
+  await page.getByRole('button', { name: /^Encensoir/ }).tap();
+  await expect(page.getByRole('button', { name: 'Arme de départ : Encensoir. Changer' })).toBeVisible();
   await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
   await expect.poll(() => page.evaluate(() => (window as unknown as Prise).lampiste.partie.niveaux.encensoir)).toBe(1);
 });
@@ -176,7 +216,7 @@ test('la cinquième lampe fait venir le Veilleur, et sa fin fait venir l’aube'
   expect(await page.locator('.seuil-laisse .objet').count()).toBeGreaterThanOrEqual(5);
   await expect(page.getByText('De retour sur le quai : Blanche, la cirière')).toBeVisible();
   await page.getByRole('button', { name: 'Revenir à la cité' }).tap();
-  await page.getByRole('button', { name: /La cité/ }).tap();
+  await onglet(page, 'Cité').tap();
   await expect(page.getByRole('heading', { name: 'Blanche, la cirière' })).toBeVisible();
   await expect(page.getByText('Quelqu’un rentrera dans 1 réverbère.')).toBeVisible();
 });
@@ -185,15 +225,19 @@ const lireSave = (page: Page): Promise<Record<string, unknown>> => page.evaluate
 
 test('dans la malle, trois objets pareils en font un meilleur, qu’on porte la nuit suivante', async ({ page }) => {
   await revenirAvec(page, { lampes: 8, malle: { gabardine: [3, 0, 0, 0], chapeau: [1, 1, 0, 0] }, portes: { habit: { id: 'gabardine', grade: 0 }, coiffe: { id: 'chapeau', grade: 0 } } });
-  await page.getByRole('button', { name: /^La malle/ }).tap();
+  await onglet(page, 'Malle').tap();
   await page.getByRole('button', { name: /Gabardine cirée, Cendre, porté/ }).tap();
   await page.getByRole('button', { name: 'Fondre les trois' }).tap();
+  await expect(page.getByRole('dialog')).toContainText('Habit · Braise');
+  await page.locator('.feuille .fermer').tap();
   await expect(page.getByRole('button', { name: /Gabardine cirée, Braise, porté/ })).toBeVisible();
   await page.getByRole('button', { name: /Chapeau à large bord, Braise/ }).tap();
   await page.getByRole('button', { name: 'Porter', exact: true }).tap();
+  await expect(page.getByRole('dialog').getByText('Porté', { exact: true })).toBeVisible();
+  await page.locator('.feuille .fermer').tap();
   await expect(page.getByRole('button', { name: /Chapeau à large bord, Braise, porté/ })).toBeVisible();
   expect(await lireSave(page)).toMatchObject({ malle: { gabardine: [0, 1, 0, 0], chapeau: [1, 1, 0, 0] }, portes: { coiffe: { id: 'chapeau', grade: 1 } } });
-  await page.getByRole('button', { name: 'Revenir au seuil' }).tap();
+  await onglet(page, 'Partir').tap();
   await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
   await expect.poll(async () => (await lire(page)).vie).toBe(136); // 100, 16 du chapeau, 20 de la gabardine
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.toucher(30, 0, 0); });
@@ -202,16 +246,19 @@ test('dans la malle, trois objets pareils en font un meilleur, qu’on porte la 
 
 test('dans la cité, un habitant remercie, et la veuve du guet lit un présage', async ({ page }) => {
   await revenirAvec(page, { lampes: 17, habitants: { ciriere: { etape: 0, progres: 700, vu: true } } });
-  await page.getByRole('button', { name: /^Cierges/ }).tap();
-  await expect(page.getByText(/Cierges\s: Blanche, la cirière, peut te l’apprendre/)).toBeVisible();
-  await page.getByRole('button', { name: /^La cité/ }).tap();
+  const armes = page.getByRole('button', { name: /^Arme de départ/ });
+  await armes.tap();
+  await expect(page.getByRole('button', { name: /^Cierges/ })).toContainText('Blanche, la cirière, peut te l’apprendre');
+  await page.locator('.feuille .fermer').tap();
+  await onglet(page, 'Cité').tap();
   await page.locator('[data-saluer=pont]').tap();
   await page.locator('[data-remettre=ciriere]').tap();
   await expect(page.getByText('Brise 25 fioles d’huile')).toBeVisible();
   await page.getByRole('button', { name: 'Nuit d’ailes' }).tap();
   await expect(page.getByRole('button', { name: 'Nuit d’ailes' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Revenir au seuil' }).tap();
+  await onglet(page, 'Partir').tap();
   await expect(page.locator('.profondeur')).toContainText('Nuit d’ailes');
+  await armes.tap();
   await page.getByRole('button', { name: /^Cierges/ }).tap();
   await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
   await expect.poll(() => page.evaluate(() => {
@@ -236,5 +283,5 @@ test('le jeu s’ouvre et se joue hors ligne', async ({ page, context }) => {
   await page.goto('./?essai');
   await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
   await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
-  expect(await page.evaluate(() => document.fonts.check('20px "IM Fell English"'))).toBe(true);
+  expect(await page.evaluate(() => ['italic 20px "IM Fell English"', '20px "IM Fell English SC"', '700 20px "Bricolage Grotesque"'].map((f) => document.fonts.check(f)))).toEqual([true, true, true]);
 });

@@ -24,7 +24,7 @@ La question posée par l’étape 3 : **après quelques nuits, sait-on toujours 
 - **Rallumer les cinq réverbères** en restant dans leur cercle, même sans bouger. On peut en sortir et y revenir, rien n’est perdu.
 - **Vaincre le Veilleur Creux**, qui vient au cinquième. Ses coups s’annoncent au sol, et la lumière d’une lampe allumée le brûle.
 - **Ramasser la cire** : barre pleine, une amélioration à choisir parmi trois. On porte trois armes et trois objets.
-- **Faire évoluer une arme** : au niveau V, avec l’objet qui lui répond. La carte dit lequel.
+- **Faire évoluer une arme** : au niveau 5, avec l’objet qui lui répond. La carte dit lequel.
 - **Ouvrir les coffrets** : trois par nuit, signalés par une lueur dorée. Chacun offre un choix.
 - **Marcher sur une fiole d’huile** : tout s’embrase autour. Il y en a une près de chaque réverbère, et les gros ennemis en lâchent.
 
@@ -106,7 +106,7 @@ Les règles actuelles :
 
 - **La cité est l’écran d’accueil.** C’est elle qu’on rallume, on doit donc la voir changer à chaque retour, sans ouvrir de menu. Chaque réverbère allume des fenêtres, chaque habitant rentré la sienne, et sept monuments s’éclairent un par un.
 - **Quatre places et douze objets, pas davantage.** Trois objets par place suffisent pour hésiter, et l’on retrouve vite des pareils. La malle tient sur un écran.
-- **Le grade se lit deux fois**, par la couleur et par quatre losanges : la couleur seule exclut une partie des joueurs.
+- **Le grade se lit deux fois**, par la couleur et par quatre points : la couleur seule exclut une partie des joueurs.
 - **Un objet de Cendre dit déjà ce qu’il deviendra.** Son pouvoir est écrit, en gris, avant de se réveiller.
 - **Le hasard choisit les trouvailles, mais il est bordé.** On retrouve plus souvent ce qu’on porte et ce qu’on a déjà en double, et la première trouvaille d’une aube est toujours au moins une Braise.
 - **Rien ne se perd.** Fondre ne retire jamais au Lampiste un meilleur objet, et « tout fondre » ne dépense jamais d’étincelles.
@@ -117,13 +117,25 @@ Les règles actuelles :
 - **Une sauvegarde de l’étape 2 est reprise telle quelle**, avec en cadeau un objet par nuit déjà jouée, huit au plus.
 - **Le Veilleur Creux a une histoire.** Elle se lit dans ce que dit Mahaut, à qui veut bien l’aider.
 
+### L’interface
+
+Refaite après l’étape 3, qui la montrait vieillie : une seule police ancienne partout, chiffres compris, des cadres à filets empilés, de gros boutons « Revenir » et des listes de texte. L’univers et les dessins n’ont pas changé.
+
+- **Quatre onglets fixes sous le pouce** (Partir, Atelier, Malle, Cité) remplacent les allers-retours. Un point ambre signale l’endroit où quelque chose attend.
+- **Deux voix.** La gravure (*IM Fell English*) raconte : titres, noms, phrases. Une linéale (*Bricolage Grotesque*) sert : chiffres, boutons, effets, conseils.
+- **Des surfaces pleines plutôt que des cadres.** Chaque image est posée sur une tuile dont la couleur dit la famille ou le grade.
+- **L’ambre plein est réservé** au geste principal de l’écran et à ce qui attend. Il reste la couleur de la flamme.
+- **Le détail monte du bas** dans une feuille, là où est le pouce. Toucher à côté la referme. La fonte s’y lit en image : trois places, une flèche, le résultat.
+- **En jeu, tout part de la médaille du niveau** : la vie et la cire s’y accrochent. Un conseil est une étiquette ; une phrase du récit reste gravée sur la rue.
+- **Ce qui a été regardé** : l’organisation des écrans de jeux de téléphone récents (Survivor.io, Archero 2, Bonfire Survivors, Pokémon JCC Pocket, mo.co) et la sobriété de *Hollow Knight: Silksong* et de *Warhammer Survivors*. Des principes seulement : aucun visuel, icône, texte ou nom n’en vient.
+
 ### Le reste
 
 - **Le Mime** fait douter des lueurs qui guident vers les réverbères. On le reconnaît : sa lueur cligne, celle des vrais réverbères jamais.
 - **Son et installation hors ligne** en version simple : quand la vie baisse, le monde s’étouffe et un cœur se met à battre.
 - **Définition adaptative** : si le téléphone peine, le jeu réduit la finesse de l’image avant de perdre en fluidité.
 - **Code en français**, comme le jeu : les noms des règles et ceux de l’écran sont les mêmes.
-- **Rien n’est emprunté** à un autre jeu : dessins, icônes, textes et sons sont produits par le code de ce dépôt. Seule exception, la police *IM Fell English* d’Igino Marini, sous licence libre OFL.
+- **Rien n’est emprunté** à un autre jeu : dessins, icônes, textes et sons sont produits par le code de ce dépôt. Seules exceptions, deux polices sous licence libre OFL : *IM Fell English* d’Igino Marini et *Bricolage Grotesque* de Mathieu Triay (licences dans `public/licences/`).
 
 ## Mise en ligne
 

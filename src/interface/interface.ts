@@ -1,28 +1,36 @@
-import { lireCarte, nomPorte, type IdAmelioration } from '../donnees/ameliorations';
-import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from '../donnees/armes';
+import { estArme, lireCarte, nomPorte, type IdAmelioration } from '../donnees/ameliorations';
+import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type IdArme } from '../donnees/armes';
 import { JOUEUR } from '../donnees/lampiste';
-import { IDS_PASSIFS } from '../donnees/passifs';
+import { IDS_PASSIFS, PASSIFS } from '../donnees/passifs';
 import { IDS_TALENTS, prixTalent, TALENTS, type IdTalent } from '../donnees/talents';
-import { HABITANTS, IDS_HABITANTS, MONUMENTS, type FicheDemande, type IdHabitant } from '../donnees/cite';
-import type { Piece } from '../donnees/objets';
+import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type IdHabitant } from '../donnees/cite';
+import { EMPLACEMENTS_OBJETS, GRADES, IDS_EMPLACEMENTS, OBJETS, type Piece } from '../donnees/objets';
 import { PRESAGES } from '../donnees/presages';
 import { INDICES, TEXTES, type IdIndice } from '../donnees/textes';
-import { armeOuverte, citeAppelle, demandeDe, demandePrete, estRevenu, malleAppelle, monumentsPrets, quiConfie } from '../moteur/cite';
+import { armeOuverte, citeAppelle, demandeDe, demandePrete, estRevenu, malleAppelle, monumentsPrets, prochainMonument, quiConfie } from '../moteur/cite';
 import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
 import { ecranCite, ecranMalle, vignette, type ActionsCite } from './cite';
-import { CADENAS, CITE, COEUR, ETINCELLE, FILET, FLAMMECHE, ICONES, ICONES_TALENTS, LAMPE, MALLE, OUTILS, PAUSE, SON_NON, SON_OUI } from './icones';
+import { fermerFeuille, ouvrirFeuille } from './feuille';
+import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_TALENTS, LAMPE, OMBRE, ONGLETS, PAUSE, SON_NON, SON_OUI } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
 
-const ROMAINS = ['', 'I', 'II', 'III', 'IV', 'V'];
 /** Les armes que des lampes rallumées ouvrent, dans l'ordre. */
 const PAR_LAMPES = IDS_ARMES.filter((id) => ARMES[id].depart !== undefined);
 
-const ligneDemande = (id: IdHabitant, d: FicheDemande, progres: number): string =>
-  `<li><b>${HABITANTS[id].nom} :</b> ${minuscule(d.texte)}${d.but > 1 ? ` <i>${progres} / ${d.but}</i>` : ''}</li>`;
+/** Où en est ce qu'un habitant demande : une phrase, une jauge, un compte. */
+export const suivi = (id: IdHabitant, progres: number, but: number, texte: string): string => `
+  <li>
+    <p><b>${HABITANTS[id].nom}</b>\u00a0: ${minuscule(texte)}</p>
+    ${but > 1 ? `<span class="compte">${progres} / ${but}</span><span class="mesure" role="meter" aria-valuenow="${progres}" aria-valuemax="${but}" aria-label="${texte}"><i style="--p:${progres / but}"></i></span>` : ''}
+  </li>`;
 
 /** Ce qu'on regarde entre deux nuits : cela décide du cadrage de la ville. */
 export type Vue = 'premier' | 'seuil' | 'cite';
+
+/** Les quatre lieux entre deux nuits, toujours sous le pouce. */
+const LIEUX = ['seuil', 'atelier', 'malle', 'cite'] as const;
+export type Lieu = (typeof LIEUX)[number];
 
 /** Ce qu'une nuit vient de changer pour les suivantes. */
 export interface Gains {
@@ -60,26 +68,29 @@ export class Interface {
   private readonly gardien: HTMLElement;
   private readonly indice: HTMLElement;
   private readonly lieu: HTMLElement;
+  private readonly onglets: HTMLElement;
+  private readonly medaille: HTMLElement;
   private ecran: HTMLElement | null = null;
   private dernier = { v: -1, c: -1, n: -1, l: -1, t: -1, g: -1, basse: false };
   private finIndice = 0;
   private finLieu = 0;
-  private file: string[] = [];
+  private file: { texte: string; conseil: boolean }[] = [];
   /** Horloge propre : elle s'arrête pendant les pauses et les choix. */
   private horloge = 0;
 
   constructor(private readonly racine: HTMLElement, private readonly actions: Actions, private readonly save: Sauvegarde) {
     this.hud = el(`
       <div class="hud" hidden>
-        <button class="rond" data-pause aria-label="Pause">${PAUSE}</button>
+        <div class="medaille" role="status"><b></b></div>
         <div class="jauges">
-          <div class="jauge vie" role="meter" aria-label="Vie" aria-valuemin="0">${COEUR}<div><i></i></div><b></b></div>
-          <div class="jauge cire" role="meter" aria-label="Cire avant le prochain niveau, en pour cent" aria-valuemin="0" aria-valuemax="100">${FLAMMECHE}<div><i></i></div><b></b></div>
+          <div class="jauge vie" role="meter" aria-label="Vie" aria-valuemin="0"><div><i></i></div>${COEUR}<b></b></div>
+          <div class="jauge cire" role="meter" aria-label="Cire avant le prochain niveau, en pour cent" aria-valuemin="0" aria-valuemax="100"><div><i></i></div></div>
           <div class="sous"><span class="lampes"></span><span class="minuteur"></span></div>
-          <div class="gardien" role="meter" aria-label="Vie du Veilleur Creux, en pour cent" aria-valuemin="0" aria-valuemax="100" hidden><b>${TEXTES.veilleur.nom}</b><div><i></i></div></div>
         </div>
-        ${this.boutonSon()}
+        <button class="rond" data-pause aria-label="Pause">${PAUSE}</button>
+        <div class="gardien" role="meter" aria-label="Vie du Veilleur Creux, en pour cent" aria-valuemin="0" aria-valuemax="100" hidden><b>${TEXTES.veilleur.nom}</b><div><i></i></div></div>
       </div>`);
+    this.medaille = this.hud.querySelector('.medaille')!;
     this.vie = this.hud.querySelector('.vie')!;
     this.cire = this.hud.querySelector('.cire')!;
     this.lampes = this.hud.querySelector('.lampes')!;
@@ -87,19 +98,31 @@ export class Interface {
     this.gardien = this.hud.querySelector('.gardien')!;
     this.indice = el('<p class="indice" role="status"></p>');
     this.lieu = el('<div class="lieu" role="status"></div>');
-    racine.append(this.hud, this.lieu, this.indice);
+    this.onglets = el(`
+      <nav class="onglets" aria-label="${TEXTES.onglets.nom}" hidden>
+        ${LIEUX.map((k) => `<button data-onglet="${k}">${ONGLETS[k]}<span>${TEXTES.onglets[k]}</span></button>`).join('')}
+      </nav>`);
+    racine.append(this.hud, this.lieu, this.indice, this.onglets);
+    this.onglets.addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLElement>('[data-onglet]');
+      if (b && !b.hasAttribute('aria-current')) this.aller(b.dataset.onglet as Lieu);
+    });
     this.hud.querySelector('[data-pause]')!.addEventListener('click', () => actions.pause());
     racine.addEventListener('click', (e) => {
-      if ((e.target as Element).closest('[data-son]')) {
-        const actif = actions.basculerSon();
-        racine.querySelectorAll('[data-son]').forEach((b) => this.peindreSon(b as HTMLElement, actif));
-      }
+      if ((e.target as Element).closest('[data-son]')) this.changerSon();
+      this.signaler(); // un achat, une fonte ou un merci peut éteindre un signal
     });
   }
 
-  private boutonSon(classe = ''): string {
+  /** Coupe ou remet le son, et repeint les boutons qui le montrent. */
+  changerSon(): void {
+    const actif = this.actions.basculerSon();
+    document.querySelectorAll<HTMLElement>('[data-son]').forEach((b) => this.peindreSon(b, actif));
+  }
+
+  private boutonSon(): string {
     const s = this.save.son;
-    return `<button class="rond ${classe}" data-son aria-label="${s ? TEXTES.son.actif : TEXTES.son.coupe}">${s ? SON_OUI : SON_NON}</button>`;
+    return `<button class="rond" data-son aria-label="${s ? TEXTES.son.actif : TEXTES.son.coupe}">${s ? SON_OUI : SON_NON}</button>`;
   }
 
   private peindreSon(b: HTMLElement, actif: boolean): void {
@@ -107,17 +130,48 @@ export class Interface {
     b.setAttribute('aria-label', actif ? TEXTES.son.actif : TEXTES.son.coupe);
   }
 
-  private montrer(e: HTMLElement): void {
+  private montrer(e: HTMLElement, lieu?: Lieu): void {
     this.fermer();
     this.ecran = e;
     this.racine.dataset.ecran = '';
-    this.racine.append(e);
+    this.onglets.hidden = !lieu;
+    if (lieu) {
+      for (const b of this.onglets.querySelectorAll<HTMLElement>('[data-onglet]')) {
+        if (b.dataset.onglet === lieu) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      }
+      this.signaler();
+    }
+    this.racine.insertBefore(e, this.onglets);
   }
 
   fermer(): void {
+    fermerFeuille(false);
     this.ecran?.remove();
     this.ecran = null;
+    this.onglets.hidden = true;
     delete this.racine.dataset.ecran;
+  }
+
+  aller(lieu: Lieu): void {
+    ({ seuil: () => this.montrerSeuil(), atelier: () => this.montrerAtelier(), malle: () => this.montrerMalle(), cite: () => this.montrerCite() })[lieu]();
+  }
+
+  /** Une braise sur l'onglet où quelque chose attend. */
+  private signaler(): void {
+    if (this.onglets.hidden) return;
+    const s = this.save;
+    const appelle: Record<Lieu, boolean> = {
+      seuil: false,
+      atelier: IDS_TALENTS.some((id) => (prixTalent(id, s.talents) ?? Infinity) <= s.etincelles),
+      malle: malleAppelle(s),
+      cite: citeAppelle(s),
+    };
+    for (const b of this.onglets.querySelectorAll<HTMLElement>('[data-onglet]')) {
+      const k = b.dataset.onglet as Lieu;
+      b.classList.toggle('appelle', appelle[k]);
+      b.setAttribute('aria-label', appelle[k] ? `${TEXTES.onglets[k]}, ${TEXTES.onglets.appelle}` : TEXTES.onglets[k]);
+    }
   }
 
   // ───────── écrans ─────────
@@ -128,7 +182,7 @@ export class Interface {
     const e = el(premier
       ? `
       <section class="ecran seuil premier">
-        ${this.boutonSon('coin')}
+        <header class="tete">${this.boutonSon()}</header>
         <h1>Le Dernier <em>Lampiste</em></h1>
         <div class="pied">
           <p class="accroche">${TEXTES.accroche.join('<br>')}</p>
@@ -137,105 +191,117 @@ export class Interface {
       </section>`
       : `
       <section class="ecran seuil">
-        ${this.boutonSon('coin')}
+        <header class="tete">
+          <span class="puce" role="status" aria-label="${s.etincelles} ${TEXTES.atelier.monnaie}">${ETINCELLE}${s.etincelles}</span>
+          <span class="puce" aria-label="${TEXTES.cite.lampes(s.lampes)}">${LAMPE}${s.lampes}</span>
+          ${this.boutonSon()}
+        </header>
         <h1>Le Dernier Lampiste</h1>
-        <p class="nouvelles ${citeAppelle(s) ? 'la' : ''}">${this.nouvelles()}</p>
         <div class="pied">
-          ${this.preparatifs()}
+          ${this.objectif()}
+          <div class="preparatifs">${this.preparatifs()}</div>
           <button class="principal" data-jouer>${TEXTES.jouer}</button>
-          <nav>${this.lieux()}</nav>
         </div>
       </section>`);
     e.addEventListener('click', (ev) => {
       const b = (ev.target as Element).closest<HTMLElement>('button');
       if (!b) return;
       if ('jouer' in b.dataset) this.actions.jouer();
-      if ('atelier' in b.dataset) this.montrerAtelier();
+      if ('armes' in b.dataset) this.montrerArmes(e);
       if ('malle' in b.dataset) this.montrerMalle();
       if ('cite' in b.dataset) this.montrerCite();
       if (b.dataset.pas) {
         this.actions.descendre(s.profondeur + Number(b.dataset.pas));
         this.rafraichirPreparatifs(e);
       }
-      const arme = b.dataset.arme as IdArme | undefined;
-      if (!arme) return;
-      if (armeOuverte(arme, s)) {
-        this.actions.prendreArme(arme);
-        this.rafraichirPreparatifs(e);
-      } else e.querySelector('.avec')!.textContent = insecable(this.verrou(arme));
     });
     this.hud.hidden = true;
     this.effacerIndices();
     this.actions.regarder(premier ? 'premier' : 'seuil');
-    this.montrer(e);
+    this.montrer(e, premier ? undefined : 'seuil');
+  }
+
+  /** Avec quoi ouvrir la nuit. Une arme fermée dit comment l'ouvrir. */
+  private montrerArmes(seuil: HTMLElement): void {
+    const s = this.save;
+    const ligne = (id: IdArme): string => {
+      const ouverte = armeOuverte(id, s);
+      return `
+        <li><button class="arme" data-arme="${id}" aria-pressed="${s.arme === id}" ${ouverte ? '' : 'aria-disabled="true"'}>
+          <span class="tuile">${ICONES[id]}</span>
+          <span><strong>${ARMES[id].nom}</strong><small>${ouverte ? ARMES[id].effet : this.verrou(id)}</small></span>
+          ${ouverte ? `<i class="choix-fait">${COCHE}</i>` : `<i class="cadenas">${CADENAS}</i>`}
+        </button></li>`;
+    };
+    const f = ouvrirFeuille(TEXTES.depart, 'armes', `<h2>${TEXTES.depart}</h2><ul>${IDS_ARMES.map(ligne).join('')}</ul>`);
+    f.addEventListener('click', (ev) => {
+      const id = (ev.target as Element).closest<HTMLElement>('[data-arme]')?.dataset.arme as IdArme | undefined;
+      if (!id || !armeOuverte(id, s)) return;
+      this.actions.prendreArme(id);
+      this.rafraichirPreparatifs(seuil);
+      fermerFeuille();
+    });
   }
 
   /** Comment ouvrir cette arme. */
   private verrou(id: IdArme): string {
     const s = this.save;
     const seuil = ARMES[id].depart;
-    if (seuil !== undefined) return TEXTES.verrou(ARMES[id].nom, seuil - s.lampes);
+    if (seuil !== undefined) return TEXTES.encore(seuil - s.lampes);
     const h = HABITANTS[quiConfie(id)!];
-    return estRevenu(s, quiConfie(id)!) ? TEXTES.confiee(ARMES[id].nom, `${h.nom}, ${h.metier},`) : TEXTES.verrou(ARMES[id].nom, h.retour - s.lampes);
+    return estRevenu(s, quiConfie(id)!) ? TEXTES.confiee(`${h.nom}, ${h.metier},`) : TEXTES.encore(h.retour - s.lampes);
   }
 
-  /** Une ligne sous le titre : ce qui a changé dans la ville, sinon où l'on en est. */
-  private nouvelles(): string {
+  /** Ce que la ville a de neuf, sinon ce que les prochaines lampes y rallumeront. */
+  private objectif(): string {
     const s = this.save;
     const C = TEXTES.cite;
+    const ligne = (classe: string, texte: string, reste = ''): string =>
+      `<button class="objectif ${classe}" data-cite><span class="tuile">${ONGLETS.cite}</span><span class="dit">${texte}</span>${CHEVRON}${reste}</button>`;
     const nouveau = IDS_HABITANTS.find((id) => estRevenu(s, id) && !s.habitants[id].vu);
-    if (nouveau) return C.rentre(HABITANTS[nouveau].nom, HABITANTS[nouveau].metier);
+    if (nouveau) return ligne('neuf', C.rentre(HABITANTS[nouveau].nom, HABITANTS[nouveau].metier));
     const monument = monumentsPrets(s)[0];
-    if (monument) return C.rallume(MONUMENTS[monument].nom);
+    if (monument) return ligne('neuf', C.rallume(MONUMENTS[monument].nom));
     const pret = IDS_HABITANTS.find((id) => demandePrete(s, id));
-    if (pret) return C.attend(HABITANTS[pret].nom);
-    return C.lampes(s.lampes);
-  }
-
-  /** Les trois endroits où l'on va entre deux nuits. */
-  private lieux(): string {
-    const s = this.save;
-    const atelier = IDS_TALENTS.some((id) => (prixTalent(id, s.talents) ?? Infinity) <= s.etincelles);
-    const lieu = (cle: string, icone: string, nom: string, appelle: boolean, sous: string): string =>
-      `<button class="${appelle ? 'appelle' : ''}" data-${cle}>${icone}<span>${nom}</span><small>${sous}</small></button>`;
-    const portes = Object.values(s.portes).filter((p) => p !== null).length;
-    return [
-      lieu('atelier', OUTILS, TEXTES.atelier.ouvrir, atelier, `${ETINCELLE}${s.etincelles}`),
-      lieu('malle', MALLE, TEXTES.malle.ouvrir, malleAppelle(s), `${portes} sur 4`),
-      lieu('cite', CITE, TEXTES.cite.ouvrir, citeAppelle(s), `${LAMPE}${s.lampes}`),
-    ].join('');
+    if (pret) return ligne('neuf', C.attend(HABITANTS[pret].nom));
+    const suivant = prochainMonument(s);
+    if (!suivant) return ligne('', C.tout);
+    const m = MONUMENTS[suivant];
+    const avant = IDS_MONUMENTS[IDS_MONUMENTS.indexOf(suivant) - 1];
+    const depuis = avant ? MONUMENTS[avant].lampes : 0;
+    return ligne('', `<strong>${m.nom}</strong> ${C.dans(m.lampes - s.lampes)}`, `<span class="mesure"><i style="--p:${(s.lampes - depuis) / (m.lampes - depuis)}"></i></span>`);
   }
 
   montrerMalle(): void {
-    this.montrer(ecranMalle(this.save, this.actions, () => this.montrerSeuil()));
+    this.montrer(ecranMalle(this.save, this.actions), 'malle');
   }
 
   montrerCite(): void {
     this.actions.regarder('cite');
-    this.montrer(ecranCite(this.save, this.actions, { malle: () => this.montrerMalle(), seuil: () => this.montrerSeuil() }));
+    this.montrer(ecranCite(this.save, this.actions, () => this.montrerMalle()), 'cite');
   }
 
-  /** L'arme de départ, et la profondeur de la nuit si une aube en a ouvert une. */
+  /** Ce qu'on emporte, d'un coup d'œil, et la profondeur de la nuit si une aube en a ouvert une. */
   private preparatifs(): string {
     const s = this.save;
-    const armes = IDS_ARMES.map((id) => {
-      const ouverte = armeOuverte(id, s);
-      return `<button class="arme ${ouverte ? '' : 'close'}" data-arme="${id}" aria-pressed="${s.arme === id}" aria-label="${ARMES[id].nom}${ouverte ? '' : ', pas encore ouverte'}">${ICONES[id]}${ouverte ? '' : `<span class="cadenas">${CADENAS}</span>`}</button>`;
-    });
+    const place = (k: (typeof IDS_EMPLACEMENTS)[number]): string => {
+      const p = s.portes[k];
+      return `<button data-malle aria-label="${EMPLACEMENTS_OBJETS[k]} : ${p ? `${OBJETS[p.id].nom}, ${GRADES[p.grade]}` : TEXTES.porteRien}">${p ? vignette(p) : '<span class="objet vide"></span>'}<small>${EMPLACEMENTS_OBJETS[k]}</small></button>`;
+    };
     const presage = s.presage ? `<small>${PRESAGES[s.presage].nom}</small>` : '';
     const profondeur = s.profondeurMax > 1 || presage
       ? `<div class="profondeur"><button class="rond" data-pas="-1" aria-label="Moins profonde" ${s.profondeur <= 1 ? 'disabled' : ''}>−</button><span>${TEXTES.profondeur(s.profondeur)}${presage}</span><button class="rond" data-pas="1" aria-label="Plus profonde" ${s.profondeur >= s.profondeurMax ? 'disabled' : ''}>+</button></div>`
       : '';
     return `
-      <div class="preparatifs">
-        <p class="avec">${TEXTES.depart} : <strong>${ARMES[s.arme].nom}</strong><small>${ARMES[s.arme].effet}</small></p>
-        <div class="armes">${armes.join('')}</div>
-        ${profondeur}
-      </div>`;
+      <div class="bagage">
+        <button class="depart" data-armes aria-label="${TEXTES.changerArme(ARMES[s.arme].nom)}"><span class="objet g2">${ICONES[s.arme]}<i>${CHANGER}</i></span><small>${ARMES[s.arme].nom}</small></button>
+        ${IDS_EMPLACEMENTS.map(place).join('')}
+      </div>
+      ${profondeur}`;
   }
 
   private rafraichirPreparatifs(e: HTMLElement): void {
-    e.querySelector('.preparatifs')?.replaceWith(el(this.preparatifs()));
+    e.querySelector('.preparatifs')!.innerHTML = insecable(this.preparatifs());
   }
 
   /** Ce qu'on garde d'une nuit à l'autre. */
@@ -247,37 +313,40 @@ export class Interface {
       const prix = prixTalent(id, s.talents);
       const rangs = t.prix.map((_, i) => `<i class="${i < s.talents[id] ? 'pris' : ''}"></i>`).join('');
       return `
-        <li>
-          ${ICONES_TALENTS[id]}
-          <div><h3>${t.nom}<span class="rangs" role="img" aria-label="rang ${s.talents[id]} sur ${t.prix.length}">${rangs}</span></h3><p>${t.effet}</p></div>
-          ${prix === null ? `<span class="acquis">${A.complet}</span>` : `<button data-talent="${id}" aria-label="${t.nom} : ${prix} ${A.monnaie}" ${prix > s.etincelles ? 'disabled' : ''}>${ETINCELLE}${prix}</button>`}
+        <li class="${prix === null ? 'plein' : ''}">
+          <span class="tuile">${ICONES_TALENTS[id]}</span>
+          <div><h3>${t.nom}</h3><span class="rangs" role="img" aria-label="rang ${s.talents[id]} sur ${t.prix.length}">${rangs}</span></div>
+          <p>${t.effet}</p>
+          ${prix === null ? `<span class="acquis">${COCHE}${A.complet}</span>` : `<button class="prix" data-talent="${id}" aria-label="${t.nom} : ${prix} ${A.monnaie}" ${prix > s.etincelles ? 'disabled' : ''}>${ETINCELLE}${prix}</button>`}
         </li>`;
     };
     const e = el(`
-      <section class="ecran atelier">
-        <header><h2>${A.titre}</h2><span class="monnaie" role="status" aria-label="${s.etincelles} ${A.monnaie}">${ETINCELLE}${s.etincelles}</span><p>${A.sous}</p></header>
-        <ul>${IDS_TALENTS.map(ligne).join('')}</ul>
-        <button class="principal" data-seuil>${A.retour}</button>
+      <section class="ecran lieux atelier">
+        <header class="tete"><h2>${A.titre}</h2><span class="puce" role="status" aria-label="${s.etincelles} ${A.monnaie}">${ETINCELLE}${s.etincelles}</span></header>
+        <p class="chapeau">${A.sous}</p>
+        <ul class="talents">${IDS_TALENTS.map(ligne).join('')}</ul>
       </section>`);
     e.addEventListener('click', (ev) => {
-      const b = (ev.target as Element).closest<HTMLElement>('button');
-      if (!b) return;
-      if ('seuil' in b.dataset) this.montrerSeuil();
-      if (b.dataset.talent && this.actions.apprendre(b.dataset.talent as IdTalent)) {
-        const haut = e.scrollTop;
-        this.montrerAtelier();
-        this.ecran!.classList.add('sans-entree');
-        this.ecran!.scrollTop = haut;
-      }
+      const b = (ev.target as Element).closest<HTMLElement>('[data-talent]');
+      if (!b || !this.actions.apprendre(b.dataset.talent as IdTalent)) return;
+      const haut = e.scrollTop;
+      this.montrerAtelier();
+      this.ecran!.classList.add('sans-entree');
+      this.ecran!.scrollTop = haut;
+      this.ecran!.querySelector(`[data-talent="${b.dataset.talent}"]`)?.closest('li')?.classList.add('appris');
     });
-    this.montrer(e);
+    this.actions.regarder('seuil');
+    this.montrer(e, 'atelier');
   }
 
   /** Ce que porte le Lampiste : trois armes, trois objets. */
   private porte(p: Partie): string {
     const rangee = (ids: readonly IdAmelioration[], places: number, nom: string): string => {
       const pris = ids.filter((id) => p.niveaux[id] > 0);
-      const cases = pris.map((id) => `<li class="${p.niveaux[id] >= NIVEAU_EVOLUE ? 'evoluee' : ''}" title="${nomPorte(id, p.niveaux[id])}">${ICONES[id]}<b>${p.niveaux[id] >= NIVEAU_EVOLUE ? '✦' : ROMAINS[p.niveaux[id]]}</b></li>`);
+      const cases = pris.map((id) => {
+        const evoluee = estArme(id) && p.niveaux[id] >= NIVEAU_EVOLUE;
+        return `<li class="${estArme(id) ? 'arme' : PASSIFS[id].famille} ${evoluee ? 'evoluee' : ''}" title="${nomPorte(id, p.niveaux[id])}">${ICONES[id]}<b>${evoluee ? ETINCELLE : p.niveaux[id]}</b></li>`;
+      });
       while (cases.length < places) cases.push(`<li class="vide" aria-label="${TEXTES.porteRien}"></li>`);
       return `<div><small>${nom}</small><ul>${cases.join('')}</ul></div>`;
     };
@@ -289,7 +358,7 @@ export class Interface {
     const lignes = IDS_HABITANTS.flatMap((id) => {
       const d = demandeDe(this.save, id);
       if (!d || !estRevenu(this.save, id) || demandePrete(this.save, id)) return [];
-      return [ligneDemande(id, d, this.save.habitants[id].progres)];
+      return [suivi(id, this.save.habitants[id].progres, d.but, d.texte)];
     });
     return lignes.length ? `<ul class="attentes">${lignes.join('')}</ul>` : '';
   }
@@ -297,14 +366,14 @@ export class Interface {
   montrerPause(p: Partie): void {
     const e = el(`
       <section class="ecran voile">
-        ${this.boutonSon('coin')}
-        <h2>${TEXTES.pause}</h2>
-        <div class="filet" style="width:180px;color:var(--trait)">${FILET}</div>
-        ${this.porte(p)}
-        ${this.demandesEnCours()}
-        <div class="actions">
-          <button class="principal" data-reprendre>${TEXTES.reprendre}</button>
-          <button class="discret" data-abandonner>${TEXTES.abandonner}</button>
+        <div class="panneau">
+          <header class="tete"><h2>${TEXTES.pause}</h2>${this.boutonSon()}</header>
+          ${this.porte(p)}
+          ${this.demandesEnCours()}
+          <div class="actions">
+            <button class="principal" data-reprendre>${TEXTES.reprendre}</button>
+            <button class="discret" data-abandonner>${TEXTES.abandonner}</button>
+          </div>
         </div>
       </section>`);
     e.querySelector('[data-reprendre]')!.addEventListener('click', () => this.actions.reprendre());
@@ -315,23 +384,26 @@ export class Interface {
   montrerChoix(p: Partie): void {
     const cartes = p.choix.map((id) => {
       const a = lireCarte(id, p.niveaux);
+      const max = estArme(id) ? NIVEAU_MAX_ARME : PASSIFS[id].niveauMax;
+      const rang = a.genre === 'evolution' ? ''
+        : `<span class="rangs" role="img" aria-label="${TEXTES.rang(a.niveau, max)}">${Array.from({ length: max }, (_, i) => `<i class="${i + 1 < a.niveau ? 'pris' : i + 1 === a.niveau ? 'gagne' : ''}"></i>`).join('')}</span>`;
       return `
         <button class="carte ${a.genre}" data-id="${id}">
-          ${ICONES[id]}
-          <div>
-            <small class="famille">${TEXTES.genres[a.genre]}</small>
-            <h3>${a.nom}<small>${a.genre === 'evolution' ? '✦' : a.nouvelle ? TEXTES.nouveau : ROMAINS[a.niveau]}</small></h3>
-            <p>${a.effet}</p>
-            ${a.promesse ? `<p class="promesse">${a.promesse}</p>` : ''}
-          </div>
+          <span class="tuile">${ICONES[id]}</span>
+          <span class="texte">
+            <span class="ligne"><small class="famille">${TEXTES.genres[a.genre]}</small>${a.nouvelle ? `<small class="nouveau">${TEXTES.nouveau}</small>` : ''}${rang}</span>
+            <strong>${a.nom}</strong>
+            <span class="effet">${a.effet}</span>
+            ${a.promesse ? `<span class="promesse">${ETINCELLE}${a.promesse}</span>` : ''}
+          </span>
         </button>`;
     });
     const coffret = p.offrande === 'coffret';
     const e = el(`
       <section class="ecran choix">
-        <header><h2>${coffret ? TEXTES.coffret : `${TEXTES.niveau} ${p.niveau}`}</h2><p>${coffret ? TEXTES.coffretSous : TEXTES.niveauSous}</p></header>
+        <header><h2>${coffret ? TEXTES.coffret : `${TEXTES.niveau} <span class="chiffre">${p.niveau}</span>`}</h2><p>${coffret ? TEXTES.coffretSous : TEXTES.niveauSous}</p></header>
         <div class="cartes">${cartes.join('')}</div>
-        ${p.relances > 0 ? `<button class="discret" data-relancer>${TEXTES.relancer} (${p.relances})</button>` : ''}
+        ${p.relances > 0 ? `<button class="second relancer" data-relancer>${CHANGER}${TEXTES.relancer}<b>${p.relances}</b></button>` : ''}
         ${this.porte(p)}
       </section>`);
     // le pouce était en train de jouer : on n'accepte rien pendant un battement
@@ -361,8 +433,8 @@ export class Interface {
     const suivis = gains.avances.map((id) => {
       const d = demandeDe(s, id)!;
       return demandePrete(s, id)
-        ? `<li class="fait">${C.attend(HABITANTS[id].nom)}</li>`
-        : ligneDemande(id, d, s.habitants[id].progres);
+        ? `<li class="fait">${COCHE}<p>${C.attend(HABITANTS[id].nom)}</p></li>`
+        : suivi(id, s.habitants[id].progres, d.but, d.texte);
     });
     // toujours dire ce que la prochaine nuit peut apporter
     const suivante = PAR_LAMPES.find((id) => !armeOuverte(id, s));
@@ -370,18 +442,21 @@ export class Interface {
     const e = el(`
       <section class="ecran voile fin ${victoire ? 'victoire' : ''}">
         <h2>${t.titre}</h2>
-        <p>${texte}</p>
+        <div class="filet">${FILET}</div>
+        <p class="phrase">${texte}</p>
         <dl class="bilan">
-          <div><dt>${b.lampes}</dt><dd>${p.nbAllumes} sur ${p.reverberes.length}</dd></div>
-          <div><dt>${b.temps}</dt><dd>${duree(p.temps)}</dd></div>
-          <div><dt>${b.ombres}</dt><dd>${p.bilan.ombres}</dd></div>
-          <div><dt>${b.niveau}</dt><dd>${p.niveau}</dd></div>
+          <div><dt>${LAMPE}${b.lampes}</dt><dd>${p.nbAllumes} / ${p.reverberes.length}</dd></div>
+          <div><dt>${HORLOGE}${b.temps}</dt><dd>${duree(p.temps)}</dd></div>
+          <div><dt>${OMBRE}${b.ombres}</dt><dd>${p.bilan.ombres}</dd></div>
+          <div><dt>${ECHELON}${b.niveau}</dt><dd>${p.niveau}</dd></div>
         </dl>
-        <p class="gain">${ETINCELLE}<strong>${gains.etincelles}</strong> ${b.etincelles(gains.etincelles)}</p>
-        ${gains.objets.length ? `<div class="seuil-laisse"><small>${TEXTES.seuilLaisse}</small><div>${gains.objets.map((o) => vignette(o)).join('')}</div></div>` : ''}
-        ${suivis.length ? `<ul class="attentes">${suivis.join('')}</ul>` : ''}
-        ${nouvelles.map((n) => `<p class="nouvelle">${n}</p>`).join('')}
-        ${but ? `<p class="but">${but}</p>` : ''}
+        <div class="recolte">
+          <p class="gain">${ETINCELLE}<strong>+${gains.etincelles}</strong> ${b.etincelles(gains.etincelles)}</p>
+          ${gains.objets.length ? `<div class="seuil-laisse"><small>${TEXTES.seuilLaisse}</small><div>${gains.objets.map((o) => vignette(o)).join('')}</div></div>` : ''}
+          ${suivis.length ? `<ul class="attentes">${suivis.join('')}</ul>` : ''}
+          ${nouvelles.map((n) => `<p class="nouvelle">${n}</p>`).join('')}
+          ${but ? `<p class="but">${but}</p>` : ''}
+        </div>
         <div class="actions">
           <button class="principal" data-seuil>${TEXTES.retour}</button>
           <button class="second" data-jouer>${t.bouton}</button>
@@ -430,10 +505,18 @@ export class Interface {
       this.cire.style.setProperty('--p', String(c));
       this.cire.setAttribute('aria-valuenow', String(Math.round(c * 100)));
     }
-    if (p.niveau !== d.n) this.cire.querySelector('b')!.textContent = `${TEXTES.niveau} ${(d.n = p.niveau)}`;
+    if (p.niveau !== d.n) {
+      if (d.n > 0) {
+        this.medaille.classList.remove('monte');
+        void this.medaille.offsetWidth; // relance l'éclat
+        this.medaille.classList.add('monte');
+      }
+      this.medaille.firstElementChild!.textContent = String((d.n = p.niveau));
+      this.medaille.setAttribute('aria-label', `${TEXTES.niveau} ${p.niveau}`);
+    }
     if (t !== d.t) {
       d.t = t;
-      this.minuteur.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+      this.minuteur.textContent = duree(t);
     }
     const g = p.veilleur ? Math.max(0, Math.ceil((100 * p.veilleur.e.vie) / p.veilleur.e.vieMax)) : -1;
     if (g !== d.g) {
@@ -453,17 +536,22 @@ export class Interface {
   indiquer(id: IdIndice, urgent = false): void {
     if (this.save.indicesVus.includes(id)) return;
     this.save.indicesVus.push(id);
-    this.dire(INDICES[id], urgent);
+    this.annoncer({ texte: INDICES[id], conseil: true }, urgent);
   }
 
-  /** Une phrase, à son tour, en haut de l'écran : jamais sous le pouce. */
-  dire(texte: string, urgent = false): void {
+  /** Une phrase du récit, en gravure. Les conseils, eux, ont leur étiquette. */
+  dire(texte: string): void {
+    this.annoncer({ texte, conseil: false });
+  }
+
+  /** À son tour, en haut de l'écran : jamais sous le pouce. */
+  private annoncer(mot: { texte: string; conseil: boolean }, urgent = false): void {
     if (urgent) {
-      this.file.unshift(texte);
+      this.file.unshift(mot);
       this.finIndice = Math.min(this.finIndice, this.horloge);
       this.lieu.classList.remove('la');
       this.finLieu = 0;
-    } else this.file.push(texte);
+    } else this.file.push(mot);
   }
 
   nommer(nom: string, murmure: string): void {
@@ -488,9 +576,11 @@ export class Interface {
       this.finIndice = maintenant + 0.45;
       return;
     }
-    const texte = this.file.shift();
-    if (!texte) return;
-    this.indice.textContent = insecable(texte);
+    const mot = this.file.shift();
+    if (!mot) return;
+    const { texte, conseil } = mot;
+    this.indice.innerHTML = `<span>${insecable(texte)}</span>`;
+    this.indice.classList.toggle('conseil', conseil);
     this.indice.classList.add('la');
     this.finIndice = maintenant + 2 + texte.length * 0.042;
   }

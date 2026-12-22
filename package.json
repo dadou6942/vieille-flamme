@@ -1,6 +1,6 @@
 {
   "name": "le-dernier-lampiste",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "Jeu de survie en 2D : rallumer les réverbères d’une cité noyée dans la Nuit, jusqu’à l’aube.",
@@ -22,6 +22,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fontsource/bricolage-grotesque": "^5.3.2",
     "@fontsource/im-fell-english": "^5.3.1",
     "@fontsource/im-fell-english-sc": "^5.3.1"
   }

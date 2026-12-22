@@ -72,7 +72,7 @@ export class VueCite {
     this.horloge += dt;
     this.pas = dt;
     const s0 = Math.min(l / LARGE, h / 640);
-    const zoom = Math.min(1, (h * eau - haut) / FLECHES / s0);
+    const zoom = Math.max(0.25, Math.min(1, (h * eau - haut) / FLECHES / s0));
     this.preparer(Math.min(3, s0 * dpr));
     if (this.montre < 0) this.montre = e.lampes;
     const avant = this.nombre(Math.floor(this.montre));

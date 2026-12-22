@@ -135,9 +135,26 @@ export const PORTRAITS: Record<IdHabitant, string> = {
 };
 export const FENETRE_NOIRE = `<svg viewBox="0 0 72 92" aria-hidden="true"><path d="M6 88V36C6 16 20 5 36 3c16 2 30 13 30 33v52z" fill="#0a0f22" stroke="#3d4f82" stroke-width="1.4"/><path d="M36 3v85M6 46h60M1 89h70" stroke="#3d4f82" stroke-width="1.6"/><path d="M12 80l16-22M44 34l14-18M44 82l10-13" stroke="#1b2543" stroke-width="1.4"/></svg>`;
 
-export const MALLE = svg('<path d="M4 13c0-5 3-7 7-7h10c4 0 7 2 7 7v12H4zM4 14h24M9 6v19M23 6v19"/><path class="a" d="M14 12h4v6h-4z"/>', '0 0 32 32');
-export const CITE = svg('<path d="M3 28V16l5-6 5 6v12M13 28V11l6-8 6 8v17M25 28V18l3-3M1 28h30"/><path class="a" d="M7 19h2v3H7zM18 13h2v4h-2zM18 21h2v3h-2z"/>', '0 0 32 32');
-export const OUTILS = svg('<path d="M8 28L20 12M14 6l12 8-3 4L11 10z"/><path class="a" d="M25 22c-4-3-1.5-5.5 0-8 1.5 2.5 4 5 0 8z"/><path d="M4 28h24"/>', '0 0 32 32');
+/** Les onglets : des formes pleines, qu'on reconnaît du coin de l'œil. */
+const plein = (corps: string): string => `<svg viewBox="0 0 28 28" fill="currentColor" stroke="none" aria-hidden="true">${corps}</svg>`;
+export const ONGLETS = {
+  // la lanterne qu'on décroche en partant
+  seuil: plein('<path d="M14 1.500a3.6 3.6 0 0 1 3.6 3.600h-2a1.6 1.6 0 0 0-3.2 0h-2A3.6 3.6 0 0 1 14 1.500zM6.2 10.600L14 5.800l7.8 4.800v1.900H6.200z"/><path fill-rule="evenodd" d="M7.4 13.800h13.200l-1.3 9.700H8.700zM14 22c3.6-2.3 1.9-4.9 0-7.4-1.9 2.5-3.6 5.1 0 7.400z"/><rect x="7" y="24.6" width="14" height="2.2" rx="1.1"/>'),
+  // un maillet sur l'établi
+  atelier: plein('<path d="M14.3 2.200l9.3 6.600a1.2 1.2 0 0 1 .3 1.700l-2.7 3.700a1.2 1.2 0 0 1-1.7.3L10.2 7.900a1.2 1.2 0 0 1-.3-1.700l2.7-3.700a1.2 1.2 0 0 1 1.7-.3z"/><path d="M13 12l3.3 2.4-7 9.600H5.200z"/><rect x="2.5" y="24.6" width="23" height="2.2" rx="1.1"/>'),
+  malle: plein('<path d="M2.5 11.500C2.5 6.8 5 4.5 9 4.500h10c4 0 6.5 2.3 6.5 7v1H17v-1.700h-6v1.700H2.500z"/><path d="M2.5 14.300H11v2.900h6v-2.900h8.500v8a1.7 1.7 0 0 1-1.7 1.700H4.200a1.7 1.7 0 0 1-1.7-1.700z"/>'),
+  cite: plein('<path fill-rule="evenodd" d="M1.5 24V13.200L6 7.700l4.5 5.500V24zM5 15v3.200h2.100V15z"/><path fill-rule="evenodd" d="M12 24V9.300l5-7.5 5 7.500V24zM15.9 10.800V15H18v-4.200zM15.9 17.500v3.600H18v-3.600z"/><path d="M23.5 24V12.500l3 3V24z"/>'),
+} as const;
+
+const trait24 = (corps: string): string => svg(corps, '0 0 24 24');
+export const CROIX = trait24('<path d="M6 6l12 12M18 6L6 18" stroke-width="2.4"/>');
+export const CHEVRON = trait24('<path d="M9 5l7 7-7 7" stroke-width="2.4"/>');
+export const FLECHE = trait24('<path d="M4 12h15M13 6l6 6-6 6" stroke-width="2.4"/>');
+export const COCHE = trait24('<path d="M5 12.500l5 5L19.5 7" stroke-width="2.8"/>');
+export const CHANGER = trait24('<path d="M4 9h14M14 5l4 4-4 4M20 15H6M10 11l-4 4 4 4" stroke-width="2.2"/>');
+export const HORLOGE = trait24('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.300l3.5 2" stroke-width="2.2"/>');
+export const OMBRE = trait24('<path d="M4 20c-1-9 2-15.5 8-15.500S21 11 20 20l-3.2-2.400L14.4 20 12 17.6 9.6 20l-2.4-2.400z" fill="currentColor"/><path d="M9.3 11.300v.1M14.7 11.300v.1" stroke="#0d1430" stroke-width="2.8"/>');
+export const ECHELON = trait24('<path d="M5 13.500l7-7 7 7M5 19.500l7-7 7 7" stroke-width="2.6"/>');
 
 export const ETINCELLE = svg('<path d="M8 .8c.7 4.2 2.9 6.5 7.2 7.2-4.3.7-6.5 3-7.2 7.2C7.3 11 5.1 8.7.8 8 5.1 7.3 7.3 5 8 .8z" fill="currentColor" stroke="none"/>', '0 0 16 16');
 export const CADENAS = svg('<path d="M5 11h14v10H5zM8 11V8c0-5 8-5 8 0v3M12 15v2.5"/>', '0 0 24 24');
@@ -147,9 +164,10 @@ export const LAMPE = svg(
   '<path d="M4 7l6-5 6 5M5 7l1.5 11h7L15 7M10 18v10M7 28h6" stroke-width="1.5"/><path class="feu" d="M10 16c-3.5-2.5-1.5-5 0-8 1.5 3 3.5 5.5 0 8z" stroke="none"/>',
   '0 0 20 30',
 );
-export const PAUSE = svg('<path d="M9 5v14M15 5v14"/>', '0 0 24 24');
-export const SON_OUI = svg('<path d="M12 4c-4 1-5.5 4-5.5 8L4.5 16h15l-2-4c0-4-1.5-7-5.5-8zM10.5 19c.8 1.3 2.2 1.3 3 0"/><path d="M2.5 8c-.8 1.5-.8 3 0 4.500M21.5 8c.8 1.5.8 3 0 4.5" stroke-width="1.5"/>', '0 0 24 24');
-export const SON_NON = svg('<path d="M12 4c-4 1-5.5 4-5.5 8L4.5 16h15l-2-4c0-4-1.5-7-5.5-8zM10.5 19c.8 1.3 2.2 1.3 3 0"/><path d="M3.5 3.500l17 17"/>', '0 0 24 24');
+export const PAUSE = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4"/><rect x="13.5" y="5" width="4" height="14" rx="1.4"/></svg>`;
+const HAUT_PARLEUR = '<path d="M4 9.500h3.500L12.5 5v14l-5-4.500H4z" fill="currentColor"/>';
+export const SON_OUI = trait24(`${HAUT_PARLEUR}<path d="M16 9c1.5 1.8 1.5 4.2 0 6M18.7 6.500c2.8 3.3 2.8 7.7 0 11"/>`);
+export const SON_NON = trait24(`${HAUT_PARLEUR}<path d="M16.5 9.500l5 5M21.5 9.500l-5 5"/>`);
 export const FILET = svg(
   '<path d="M2 8h66M112 8h66" stroke-width="1"/><path d="M72 8l4-3 4 3-4 3zM100 8l4-3 4 3-4 3z" stroke-width="1"/><path class="a" d="M90 15c-6-4-3-8 0-14 3 6 6 10 0 14z" fill="currentColor" stroke="none"/>',
   '0 0 180 16',

@@ -6,6 +6,7 @@ import { REVERBERE } from './donnees/quartier';
 import { prixTalent } from './donnees/talents';
 import { TEXTES } from './donnees/textes';
 import { Commandes } from './entree';
+import { fermerFeuille, feuilleOuverte } from './interface/feuille';
 import { Interface, type Gains, type Vue } from './interface/interface';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
@@ -34,7 +35,7 @@ const commandes = new Commandes(toile);
 const cite = new VueCite();
 /** Où tombe l'eau à l'écran, et la place laissée au-dessus des flèches (pixels). */
 const CADRES: Record<Vue, { eau: number; haut: number }> = {
-  premier: { eau: 0.67, haut: 196 }, seuil: { eau: 0.485, haut: 84 }, cite: { eau: 0.335, haut: 70 },
+  premier: { eau: 0.67, haut: 196 }, seuil: { eau: 0.5, haut: 112 }, cite: { eau: 0.325, haut: 66 },
 };
 let vue: Vue = 'premier';
 
@@ -42,7 +43,10 @@ let vue: Vue = 'premier';
 function cadre(h: number): { eau: number; haut: number } {
   const c = CADRES[vue];
   const panneau = vue === 'seuil' ? document.querySelector<HTMLElement>('.seuil .pied')?.offsetTop : undefined;
-  return panneau ? { eau: Math.min(c.eau, (panneau - Math.min(88, h * 0.115)) / h), haut: c.haut } : c;
+  if (!panneau) return c;
+  if (panneau < 200) return { eau: 0.62, haut: 40 }; // téléphone couché : la ville passe derrière le panneau
+  const petit = h <= 700; // la feuille de style y retire le titre
+  return { eau: Math.min(c.eau, (panneau - (petit ? 46 : 88)) / h), haut: petit ? 62 : c.haut };
 }
 
 let partie = new Partie(nouvelleGraine());
@@ -338,11 +342,12 @@ function image(maintenant: number): void {
 
 window.addEventListener('resize', () => rendu.redimensionner());
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' || e.code === 'KeyP') {
+  if (e.code === 'Escape' && feuilleOuverte()) fermerFeuille();
+  else if (e.code === 'Escape' || e.code === 'KeyP') {
     if (etat === 'jeu') suspendre();
     else if (etat === 'pause') document.querySelector<HTMLElement>('[data-reprendre]')?.click();
   }
-  if (e.code === 'KeyM') document.querySelector<HTMLElement>('.ecran [data-son], .hud [data-son]')?.click();
+  if (e.code === 'KeyM') ui.changerSon();
   if (etat === 'choix' && /^Digit[123]$/.test(e.code)) {
     document.querySelectorAll<HTMLElement>('.carte')[Number(e.code.slice(5)) - 1]?.click();
   }
