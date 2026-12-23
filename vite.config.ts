@@ -11,7 +11,9 @@ function horsLigne(): Plugin {
     generateBundle(_, lot) {
       const publics = readdirSync('public', { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile())
-        .map((f) => join(f.parentPath, f.name).replace(/\\/g, '/').replace(/^public\//, ''));
+        .map((f) => join(f.parentPath, f.name).replace(/\\/g, '/').replace(/^public\//, ''))
+        // l'image des liens partagés et les vues de la fiche d'installation ne servent qu'en ligne
+        .filter((f) => !/^(partage|vues\/)/.test(f));
       // les .woff ne servent qu'aux navigateurs trop vieux pour le jeu
       const fichiers = [...Object.keys(lot).filter((f) => !f.endsWith('.woff')), ...publics].sort();
       const h = createHash('sha256');

@@ -110,10 +110,6 @@ export const ECHELON = trait24('<path d="M5 13.500l7-7 7 7M5 19.500l7-7 7 7" str
 export const ECLAT = svg('<path d="M8 .8c.7 4.2 2.9 6.5 7.2 7.2-4.3.7-6.5 3-7.2 7.2C7.3 11 5.1 8.7.8 8 5.1 7.3 7.3 5 8 .8z" fill="currentColor" stroke="none"/>', '0 0 16 16');
 export const CADENAS = svg('<path d="M5 11h14v10H5zM8 11V8c0-5 8-5 8 0v3M12 15v2.5"/>', '0 0 24 24');
 export const COEUR = svg('<path d="M8 14.500C3 10.5 1 8 1 5.2 1 1.5 6 .8 8 4.3 10 .8 15 1.5 15 5.200c0 2.8-2 5.3-7 9.300z" fill="currentColor" stroke="none"/>', '0 0 16 16');
-export const LAMPE = svg(
-  '<path d="M4 7l6-5 6 5M5 7l1.5 11h7L15 7M10 18v10M7 28h6" stroke-width="1.5"/><path class="feu" d="M10 16c-3.5-2.5-1.5-5 0-8 1.5 3 3.5 5.5 0 8z" stroke="none"/>',
-  '0 0 20 30',
-);
 export const PAUSE = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4"/><rect x="13.5" y="5" width="4" height="14" rx="1.4"/></svg>`;
 const HAUT_PARLEUR = '<path d="M4 9.500h3.500L12.5 5v14l-5-4.500H4z" fill="currentColor"/>';
 export const SON_OUI = trait24(`${HAUT_PARLEUR}<path d="M16 9c1.5 1.8 1.5 4.2 0 6M18.7 6.500c2.8 3.3 2.8 7.7 0 11"/>`);

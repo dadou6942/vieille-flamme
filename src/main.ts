@@ -9,7 +9,9 @@ import { GRANDS, TEXTES } from './donnees/textes';
 import { Ecran } from './ecran';
 import { Commandes } from './entree';
 import { fermerFeuille, feuilleOuverte } from './interface/feuille';
+import { leverRideau } from './interface/rideau';
 import { Interface, type Gains, type Restee, type Vue } from './interface/interface';
+import { graver, reprendre as rouvrir } from './moteur/memoire';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { JAUGES, Rendu } from './rendu/rendu';
@@ -23,8 +25,12 @@ import { MoteurGL } from './rendu/gl/moteur';
 import { carteSure } from './rendu/gl/prudence';
 import { chargerPieces } from './rendu/planche';
 import { portraitOmbre } from './rendu/portraits';
+import coffreBas from './interface/coffreBas.webp';
+import coffreHaut from './interface/coffreHaut.webp';
+import grandHeros from './interface/heros.webp';
+import illustrations from './interface/illustrations.webp';
 import { Mesure } from './mesure';
-import { charger, ecrireCode, enregistrer, remplacer } from './sauvegarde';
+import { charger, ecrireCode, enregistrer, noterChute, nuitRangee, oublierNuit, rangerNuit, remplacer } from './sauvegarde';
 import type { Air } from './son/musique';
 import { Son } from './son/son';
 
@@ -34,6 +40,16 @@ type Etat = 'seuil' | 'jeu' | 'pause' | 'choix' | 'fin' | 'finale' | 'mesure';
 const params = new URLSearchParams(location.search);
 const essai = params.has('essai');
 const nouvelleGraine = (): number => Number(params.get('graine')) || Math.floor(Math.random() * 2 ** 31);
+
+/** Les images de l'interface, demandées tout de suite plutôt qu'à l'ouverture de l'écran qui les montre. */
+const PREMIERES = [illustrations, grandHeros, coffreBas, coffreHaut];
+const gardees: HTMLImageElement[] = [];
+async function peindreDAvance(url: string): Promise<void> {
+  const im = new Image();
+  im.src = url;
+  gardees.push(im);
+  await im.decode();
+}
 
 const save = charger();
 const toile = document.querySelector<HTMLCanvasElement>('#scene')!;
@@ -95,10 +111,11 @@ let mesure: Mesure | null = null;
 /** L'image allégée des réglages, telle qu'appliquée. */
 let allege = false;
 const mouvement = matchMedia('(prefers-reduced-motion: reduce)');
+const calme = (): boolean => save.reglages.calme || mouvement.matches;
 /** Applique les réglages, et ce que le téléphone demande de son côté. */
 const accorder = (): void => {
-  const { calme, contours, grandsTextes, leger } = save.reglages;
-  const doux = calme || mouvement.matches;
+  const { contours, grandsTextes, leger } = save.reglages;
+  const doux = calme();
   rendu.apaiser(doux);
   rendu.contours = contours;
   if (!params.has('qualite') && allege !== leger) {
@@ -117,6 +134,7 @@ accorder();
 const ui = new Interface(document.querySelector('#interface')!, {
   jouer() {
     son.reveiller();
+    oublierNuit();
     partie = new Partie(nouvelleGraine(), {
       arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, quartier: save.quartier, veilles: save.fin ? 0 : save.veilles,
       pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
@@ -129,6 +147,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     attenteChoix = 0;
     etat = 'jeu';
     ui.entrerEnJeu();
+    if (!calme()) leverRideau('lampe');
     ui.indiquer('marcher');
     ui.indiquer('lueur');
     if (save.nuits > 0) {
@@ -157,7 +176,10 @@ const ui = new Interface(document.querySelector('#interface')!, {
     ui.entrerEnJeu();
     ui.nommer(TEXTES.blanche.lieu, TEXTES.blanche.phrase);
   },
-  seuil: revenirAuSeuil,
+  seuil() {
+    revenirAuSeuil();
+    if (!calme()) leverRideau('noir');
+  },
   choisir(id: IdCarte) {
     const { genre, murmure } = lireCarte(id, partie.niveaux);
     const connus = partie.accords.length;
@@ -266,6 +288,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     enregistrer(save);
   },
   reprendrePartie(neuve) {
+    oublierNuit(); // elle appartenait à l'autre partie
     remplacer(save, neuve);
     son.basculer(save.son);
     accorder();
@@ -295,8 +318,38 @@ function lever(): void {
   enregistrer(save);
 }
 
+/** Range la nuit en cours : un téléphone ferme un jeu sans prévenir dès qu'on regarde ailleurs. */
+function garder(): void {
+  if (!(etat === 'jeu' || etat === 'pause' || etat === 'choix') || !(partie.phase === 'jeu' || partie.phase === 'choix')) return;
+  try {
+    rangerNuit(save, graver(partie));
+  } catch {
+    // ne pas pouvoir la ranger n'empêche ni la pause ni la suite ; et une copie dépassée ne vaut rien
+    oublierNuit();
+  }
+}
+
+/** Le jeu s'ouvre sur la nuit laissée en plan, en pause. Vrai s'il y en avait une. */
+function retrouver(): boolean {
+  const nuit = nuitRangee(save);
+  if (!nuit) return false;
+  try {
+    partie = rouvrir(nuit);
+  } catch {
+    oublierNuit();
+    return false;
+  }
+  rendu.recommencer(partie);
+  etat = 'pause';
+  ui.entrerEnJeu();
+  ui.suivre(partie);
+  ui.montrerPause(partie, true);
+  return true;
+}
+
 function suspendre(): void {
   if (etat !== 'jeu') return;
+  garder();
   etat = 'pause';
   commandes.lacher();
   ui.montrerPause(partie);
@@ -317,6 +370,7 @@ function revenirAuSeuil(): void {
 }
 
 function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 : 5.6) : 1.9): void {
+  oublierNuit();
   etat = 'fin';
   finDans = attente;
   commandes.lacher();
@@ -364,6 +418,7 @@ function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 :
 
 /** La nuit blanche finit toujours pareil. On retient combien de temps on a tenu. */
 function conclureBlanche(attente = 1.9): void {
+  oublierNuit();
   etat = 'fin';
   finDans = attente;
   commandes.lacher();
@@ -560,7 +615,10 @@ function image(maintenant: number): void {
     ui.animer(dt);
   } else if (etat === 'choix' && attenteChoix > 0) {
     attenteChoix -= dt;
-    if (attenteChoix <= 0) ui.montrerChoix(partie);
+    if (attenteChoix <= 0) {
+      ui.montrerChoix(partie);
+      garder(); // le jeu s'arrête pour choisir : le bon moment, personne ne sent rien
+    }
   } else if (etat === 'fin' && finDans > 0) {
     finDans -= dt;
     if (partie.derniere) ui.animer(dt);
@@ -593,7 +651,25 @@ function image(maintenant: number): void {
   son.suivre(partie.vie / partie.stats.vieMax, etat === 'jeu', air(), {
     lampes: partie.nbAllumes, tenue: partie.reverberes.some((r) => r.enCours), phase: (partie.gardien ?? partie.mere)?.phase ?? 1, loin: etat === 'pause' || etat === 'choix',
   });
-  requestAnimationFrame(image);
+}
+
+/** Images ratées d'affilée. */
+let ratees = 0;
+/** Une erreur ne doit jamais figer l'écran : on passe à l'image suivante, et si rien ne revient, on le dit. */
+function tourner(maintenant: number): void {
+  try {
+    image(maintenant);
+    ratees = 0;
+  } catch (e) {
+    if (ratees++ === 0) reportError(e);
+    if (ratees > 40) {
+      const enNuit = etat === 'jeu' || etat === 'pause' || etat === 'choix';
+      noterChute();
+      ui.montrerPanne(enNuit && nuitRangee(save) !== null);
+      return;
+    }
+  }
+  requestAnimationFrame(tourner);
 }
 
 window.addEventListener('keydown', (e) => {
@@ -610,6 +686,7 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     suspendre();
+    garder();
     son.endormir();
   } else {
     dernier = performance.now();
@@ -626,8 +703,24 @@ if (params.has('qualite')) {
 document.addEventListener('click', () => son.reveiller(), { once: true });
 cite.surFenetre = () => son.fenetre();
 if (save.nuits > 0) lever(); // une partie d'avant les étoiles en a déjà gagné quelques-unes
-revenirAuSeuil();
-void chargerPieces().catch(() => undefined).then(() => requestAnimationFrame(image));
+if (!retrouver()) revenirAuSeuil();
+
+// tout ce qu'on voit en premier est là avant qu'on le montre : ni texte qui change de forme, ni image qui arrive en retard
+const attente = document.querySelector<HTMLElement>('#attente');
+const aCharger = [
+  chargerPieces(), ...PREMIERES.map(peindreDAvance),
+  ...['400 20px "IM Fell English SC"', 'italic 400 20px "IM Fell English"', '500 16px "Bricolage Grotesque"', '700 16px "Bricolage Grotesque"'].map((f) => document.fonts.load(f)),
+];
+let faits = 0;
+for (const p of aCharger) void p.catch(() => undefined).then(() => attente?.style.setProperty('--fait', String(++faits / aCharger.length)));
+void Promise.race([Promise.allSettled(aCharger), new Promise((r) => setTimeout(r, 8000))]).then(() => {
+  dernier = performance.now();
+  requestAnimationFrame(tourner);
+  requestAnimationFrame(() => {
+    attente?.classList.add('parti');
+    setTimeout(() => attente?.remove(), 600);
+  });
+});
 
 // Hors ligne : seulement dans la version construite.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

@@ -24,6 +24,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 12. La carte graphique | Les mêmes dessins, mais une vraie lumière : relief, ombres couchées, sol mouillé, brume, eau vivante, halos | En ligne (1.4) |
 | 13. Les objets | Armes, équipement, cartes, talents, onglets, coffre et personnage : soixante-cinq illustrations en volume à la place des icônes au trait | En ligne (1.5) |
 | 14. Le mouvement | Un héros articulé et son écharpe, des ombres qui brûlent en mourant, un temps propre à chaque quartier, des oiseaux qui s’envolent | En ligne (1.6) |
+| 15. La finition | Une nuit interrompue se reprend, un vrai chargement, des passages d’un lieu à l’autre, une icône peinte, les licences, une image pour les liens | En ligne (2.0) |
 
 ## Jouer
 
@@ -235,6 +236,16 @@ Une fois la rue éclairée, les menus faisaient pauvre : des icônes au trait bl
 - **Un coup se sent** : l’ombre se tasse, penche et recule. Celles qui sortent de terre jaillissent un peu trop haut, puis retombent à leur taille.
 - **Chaque quartier a son temps** (`air.ts`) : la cendre à Cendrefond, la pluie et ses ronds à Noyelune, la suie à Sifflenoir, des aigrettes à Tombeglas, des feuilles à Hauteronce, la neige à l’Âtre. Des oiseaux picorent hors de la lumière et s’envolent quand on approche ; des papillons de nuit reviennent autour des lampes rallumées. Rien de tout cela ne compte pour la partie, et « Effets calmes » en garde le strict nécessaire.
 - **Au bord de l’écran, des médaillons** (`guides.ts`) disent ce qu’ils montrent : une lampe, un coffre, le marchand, une cloche, un gardien. Avant, c’étaient des boules de lumière qu’il fallait deviner. Une Fausse lampe s’y fait toujours passer pour une vraie, et cligne des yeux.
+
+### Ce qui fait un jeu fini
+
+- **Une nuit interrompue n’est plus perdue** (`src/moteur/memoire.ts`). Un téléphone ferme un jeu sans prévenir dès qu’on regarde ailleurs. La nuit entière est rangée quand la page se cache, à chaque pause et à chaque choix de cartes ; à l’ouverture suivante, le jeu est en pause, là où on l’avait laissé. Tout y est, jusqu’à la cible de chaque phalène : un essai rejoue dix secondes des deux côtés, dans les six lieux, et compare les deux nuits signe par signe. Une nuit rangée ne sert qu’à la version qui l’a écrite, et disparaît dès que la nuit est comptée.
+- **Une erreur ne fige plus l’écran.** On passe à l’image suivante ; si rien ne revient, le jeu le dit, range ce qu’il faut et propose de repartir. Une nuit qui le ferait tomber deux fois est oubliée.
+- **Le chargement est une flamme**, montrée seulement s’il se fait sentir (un quart de seconde). Les polices et les grandes images sont prêtes avant qu’on voie le bourg : plus de texte qui change de forme.
+- **On entre dans la Nuit par la lampe** : une lumière s’ouvre dans le noir, autour du héros. Le jeu tourne déjà dessous, un toucher n’attend jamais.
+- **L’icône** est la lanterne du jeu, peinte par le même atelier (`node outils/icones.mjs`). L’image des liens partagés et les vues de la fiche d’installation sont des photos du jeu (`node outils/vitrine.mjs`) ; elles ne sont pas rangées hors ligne.
+- **À propos**, dans les réglages, dit ce que le jeu garde (rien ne sort du téléphone) et montre les licences sans quitter le jeu.
+- **Pas de version anglaise.** Les phrases comptent autant que les images ici, et une traduction ne se vérifie pas toute seule : elle attendra qu’on la demande.
 
 ### La finition
 

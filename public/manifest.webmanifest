@@ -3,6 +3,7 @@
   "short_name": "Noctambre",
   "description": "Le soleil est mort. Il reste des lampes à rallumer, et toi pour le faire.",
   "lang": "fr",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -14,5 +15,10 @@
     { "src": "./icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "./icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "./icones/icone-masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "./vues/bourg.jpg", "sizes": "786x1704", "type": "image/jpeg", "form_factor": "narrow", "label": "Le bourg, rallumé lampe après lampe" },
+    { "src": "./vues/nuit.jpg", "sizes": "786x1704", "type": "image/jpeg", "form_factor": "narrow", "label": "Une nuit à Cendrefond" },
+    { "src": "./vues/cartes.jpg", "sizes": "786x1704", "type": "image/jpeg", "form_factor": "narrow", "label": "Trois cartes à chaque niveau" }
   ]
 }

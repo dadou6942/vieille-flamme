@@ -1,3 +1,4 @@
+import type { NuitGravee } from './moteur/memoire';
 import { IDS_ARMES, type IdArme } from './donnees/armes';
 import { CARNET } from './donnees/carnet';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, type IdHabitant, type IdMonument } from './donnees/cite';
@@ -15,6 +16,8 @@ export const VERSION = 9;
 const CLE = 'dernier-lampiste';
 /** La partie remplacée par un code collé : de quoi revenir en arrière. */
 const CLE_AVANT = 'dernier-lampiste-avant';
+/** La nuit en cours, si le téléphone ferme le jeu au milieu. */
+const CLE_NUIT = 'dernier-lampiste-nuit';
 
 /** Ce qui se règle, et reste sur ce téléphone. */
 export interface Reglages {
@@ -226,6 +229,47 @@ export function decoder(texte: string | null): Sauvegarde {
   lue.presage = presagesOuverts(lue).find((id) => id === s.presage) ?? null;
   lue.quartier = ([...IDS_QUARTIERS, 'place'] as const).find((id) => id === s.quartier && lieuOuvert(lue, id)) ?? vide.quartier;
   return lue;
+}
+
+/** Une nuit interrompue, gravée par le moteur. Elle ne vaut que pour la version du jeu qui l'a écrite, et tant que cette nuit n'est pas comptée. */
+interface NuitRangee { version: string; nuits: number; /** Le jeu est tombé en la jouant : une deuxième chute, et on l'oublie. */ chute?: boolean; nuit: NuitGravee }
+
+export function rangerNuit(s: Sauvegarde, nuit: NuitGravee): void {
+  try {
+    localStorage.setItem(CLE_NUIT, JSON.stringify({ version: __VERSION__, nuits: s.nuits, nuit } satisfies NuitRangee));
+  } catch {
+    // sans place pour elle, la nuit reste jouable tant que le jeu est ouvert
+  }
+}
+
+export function oublierNuit(): void {
+  try {
+    localStorage.removeItem(CLE_NUIT);
+  } catch {
+    // rien n'avait pu être rangé
+  }
+}
+
+export function nuitRangee(s: Sauvegarde): NuitGravee | null {
+  try {
+    const n = JSON.parse(localStorage.getItem(CLE_NUIT) ?? 'null') as NuitRangee | null;
+    if (n && n.version === __VERSION__ && n.nuits === s.nuits) return n.nuit;
+  } catch {
+    // illisible : on repart du bourg
+  }
+  oublierNuit();
+  return null;
+}
+
+/** Le jeu vient de tomber. La nuit rangée resservira une fois ; si elle le fait tomber encore, elle était la cause. */
+export function noterChute(): void {
+  try {
+    const n = JSON.parse(localStorage.getItem(CLE_NUIT) ?? 'null') as NuitRangee | null;
+    if (n?.chute) oublierNuit();
+    else if (n) localStorage.setItem(CLE_NUIT, JSON.stringify({ ...n, chute: true }));
+  } catch {
+    oublierNuit();
+  }
 }
 
 export function charger(): Sauvegarde {

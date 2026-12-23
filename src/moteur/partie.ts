@@ -182,7 +182,9 @@ export class Partie {
   /** Où et depuis quand il s'attarde. */
   private halte = { x: 0, y: 0, t: 0 };
 
-  constructor(graine: number, { arme = 'lanterne', talents = talentsVides(), profondeur = 1, pieces = [], presage = null, vitrail = [], quartier = 'cendres', nuits = 0, veilles = 0 }: Preparatifs = {}) {
+  constructor(readonly graine: number, readonly preparatifs: Preparatifs = {}) {
+    const { arme = 'lanterne', talents = talentsVides(), pieces = [], vitrail = [], quartier = 'cendres', nuits = 0, veilles = 0 } = preparatifs;
+    let { profondeur = 1, presage = null } = preparatifs;
     this.alea = new Alea(graine);
     const q = (this.quartier = QUARTIERS[quartier]);
     this.nuits = nuits;

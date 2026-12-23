@@ -82,9 +82,7 @@ export class Rencontres {
       .sort((a, b) => b.s - a.s);
     if (!buts[0]) return false;
     this.but = buts[0];
-    this.champ = new Champ(q.largeur, q.hauteur, this.p.obstacles, 40, 16);
-    this.champ.viser(this.but.x, this.but.y);
-    if (!this.champ.direction(depart.x, depart.y, tmp)) return false;
+    if (!this.tracer().direction(depart.x, depart.y, tmp)) return false;
     this.trace = [depart];
     this.parcouru = 0;
     this.procession = {
@@ -93,6 +91,19 @@ export class Rencontres {
     };
     this.p.evenements.push({ type: 'procession', x: depart.x, y: depart.y });
     return true;
+  }
+
+  /** Le chemin vers le but de la procession, autour des murs et des canaux. */
+  private tracer(): Champ {
+    const { largeur, hauteur } = this.p.quartier;
+    this.champ = new Champ(largeur, hauteur, this.p.obstacles, 40, 16);
+    this.champ.viser(this.but.x, this.but.y);
+    return this.champ;
+  }
+
+  /** Une nuit reprise a oublié ce chemin : on le refait. */
+  retracer(): void {
+    if (this.procession) this.tracer();
   }
 
   private marcher(k: Procession, dt: number): void {

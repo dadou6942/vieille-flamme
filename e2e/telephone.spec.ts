@@ -4,11 +4,11 @@ import { VERSION } from '../src/sauvegarde';
 
 type Prise = Window & { lampiste: { partie: Partie; etat: string } };
 
-interface Etat { etat: string; phase: string; x: number; y: number; vie: number; immobile: boolean; ondes: number; allumes: number; niveau: number }
+interface Etat { etat: string; phase: string; x: number; y: number; vie: number; immobile: boolean; ondes: number; allumes: number; niveau: number; temps: number }
 
 const lire = (page: Page): Promise<Etat> => page.evaluate(() => {
   const { partie: p, etat } = (window as unknown as Prise).lampiste;
-  return { etat, phase: p.phase, x: p.joueur.x, y: p.joueur.y, vie: p.vie, immobile: p.joueur.immobile, ondes: p.ondes.length, allumes: p.nbAllumes, niveau: p.niveau };
+  return { etat, phase: p.phase, x: p.joueur.x, y: p.joueur.y, vie: p.vie, immobile: p.joueur.immobile, ondes: p.ondes.length, allumes: p.nbAllumes, niveau: p.niveau, temps: p.temps };
 });
 
 /** Un vrai doigt, par le protocole du navigateur. */
@@ -619,4 +619,55 @@ test('la dernière nuit : on y est appelé, on pose sa lampe, et le jour se lèv
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
   expect(save).toMatchObject({ fin: 1, veilles: 0, victoires: 6, nuits: 31 });
   expect(save.rues.place).toBeUndefined();
+});
+
+test('le téléphone ferme le jeu en pleine nuit : on la retrouve où on l’avait laissée', async ({ page }) => {
+  await commencer(page);
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    p.reverberes[0]!.allume = true;
+    p.vie = 61;
+    p.temps = 95;
+    p.faireNaitre('rampant', p.joueur.x + 200, p.joueur.y);
+  });
+  // regarder ailleurs suffit : le navigateur prévient que la page se cache, puis il peut la fermer à tout moment
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const ici = await lire(page);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'La nuit t’attend' })).toBeVisible();
+  await expect(page.getByText(/^Cendrefond, 1 lampe sur 5/)).toBeVisible();
+  const la = await lire(page);
+  expect(la.vie).toBe(ici.vie);
+  expect(la.temps).toBe(ici.temps);
+  await page.getByRole('button', { name: 'Reprendre' }).tap();
+  await expect.poll(async () => (await lire(page)).temps).toBeGreaterThan(ici.temps);
+  // une nuit finie ne revient pas
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Souffler la mèche' }).tap();
+  await expect(page.getByRole('button', { name: 'Revenir au bourg' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Entrer dans la Nuit' })).toBeVisible();
+});
+
+test('une panne ne fige pas l’écran : le jeu le dit, et repart', async ({ page }) => {
+  await commencer(page);
+  await page.getByRole('button', { name: 'Pause' }).tap(); // la nuit est rangée
+  await page.evaluate(() => { (window as unknown as { lampiste: { rendu: { dessiner(): void } } }).lampiste.rendu.dessiner = () => { throw new Error('essai de panne'); }; });
+  await expect(page.getByRole('heading', { name: 'La flamme a vacillé' })).toBeVisible();
+  await page.getByRole('button', { name: 'Relancer le jeu' }).tap();
+  await expect(page.getByRole('heading', { name: 'La nuit t’attend' })).toBeVisible();
+});
+
+test('à propos : ce que le jeu garde, et les licences lisibles sans quitter le jeu', async ({ page }) => {
+  await page.goto('./?essai');
+  await page.getByRole('button', { name: 'Réglages' }).tap();
+  await page.getByRole('button', { name: /^À propos/ }).tap();
+  await expect(page.getByText(/ne quitte ton téléphone/)).toBeVisible();
+  await page.getByRole('button', { name: /^Earcut/ }).tap();
+  await expect(page.locator('.licence')).toContainText('ISC License');
+  await page.getByRole('button', { name: 'Retour' }).tap();
+  await expect(page.getByRole('heading', { name: 'À propos' })).toBeVisible();
 });

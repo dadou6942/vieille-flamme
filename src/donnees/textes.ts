@@ -177,6 +177,17 @@ export const TEXTES = {
     tenu: 'Tenu',
     retour: 'Revenir au bourg',
   },
+  /** Le téléphone a fermé le jeu au milieu d'une nuit : on la rend telle quelle. */
+  nuitGardee: {
+    titre: 'La nuit t’attend',
+    phrase: (lieu: string, n: number, sur: number): string => `${lieu}, ${n} lampe${n > 1 ? 's' : ''} sur ${sur}. Rien n’a bougé depuis ton départ.`,
+  },
+  panne: {
+    titre: 'La flamme a vacillé',
+    phrase: 'Le jeu s’est arrêté tout seul. Ta partie est intacte.',
+    nuit: 'Le jeu s’est arrêté tout seul. Ta partie est intacte, et ta nuit t’attend là où tu l’avais laissée.',
+    relancer: 'Relancer le jeu',
+  },
   reglages: {
     titre: 'Réglages',
     musique: 'Musique',
@@ -208,6 +219,19 @@ export const TEXTES = {
       fini: 'La mesure',
       finiSous: 'Copie ce texte et colle-le dans la conversation : il dit comment le jeu tourne chez toi.',
       copier: 'Copier la mesure',
+    },
+    apropos: {
+      titre: 'À propos',
+      sous: 'Le jeu, tes données, les licences',
+      fait: 'Les dessins, la musique, les sons et les mots de Noctambre ont été faits pour lui.',
+      prive: 'Ni compte, ni publicité, ni achat. Rien de ce que tu fais ici ne quitte ton téléphone.',
+      merci: 'Avec l’aide de',
+      outils: [
+        { nom: 'IM Fell English', de: 'Caractères anciens, repris par Igino Marini', fichier: 'im-fell-ofl.txt' },
+        { nom: 'Bricolage Grotesque', de: 'Caractères de Mathieu Triay', fichier: 'bricolage-ofl.txt' },
+        { nom: 'Earcut', de: 'Découpe des formes, par Mapbox', fichier: 'earcut-isc.txt' },
+      ],
+      absente: 'Ce texte n’est pas encore sur ton téléphone. Reviens le lire avec du réseau.',
     },
     version: (v: string): string => `Noctambre ${v}`,
   },

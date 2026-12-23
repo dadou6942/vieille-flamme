@@ -26,7 +26,7 @@ import { ecranRecueil } from './recueil';
 import { fermerFeuille, ouvrirFeuille, repeindreFeuille } from './feuille';
 import { copierDepuis, ouvrirReglages, type ActionsReglages } from './reglages';
 import { sceneAccord, sceneCoffret, sceneEvolution } from './scenes';
-import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ECLAT, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, REVERBERE, LUCIOLE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
+import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ECLAT, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, REVERBERE, LUCIOLE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
 import { VIGNETTES } from './vignettes';
 
@@ -247,6 +247,23 @@ export class Interface {
         e.style.translate = '';
       },
     });
+  }
+
+  /** Le jeu est tombé. On le dit, et on propose la seule chose utile. */
+  montrerPanne(nuit: boolean): void {
+    const P = TEXTES.panne;
+    const e = el(`
+      <section class="ecran voile">
+        <div class="panneau">
+          <header class="tete"><h2>${P.titre}</h2></header>
+          <p class="note">${nuit ? P.nuit : P.phrase}</p>
+          <div class="actions"><button class="principal" data-relancer>${P.relancer}</button></div>
+        </div>
+      </section>`);
+    e.querySelector('[data-relancer]')!.addEventListener('click', () => location.reload());
+    this.hud.hidden = true;
+    this.effacerIndices();
+    this.montrer(e);
   }
 
   fermer(): void {
@@ -542,11 +559,13 @@ export class Interface {
     return lignes.length ? `<ul class="attentes">${lignes.join('')}</ul>` : '';
   }
 
-  montrerPause(p: Partie): void {
+  /** `retour` : le jeu avait été fermé au milieu de la nuit. */
+  montrerPause(p: Partie, retour = false): void {
     const e = el(`
       <section class="ecran voile">
         <div class="panneau">
-          <header class="tete"><h2>${TEXTES.pause}</h2>${this.boutonSon()}</header>
+          <header class="tete"><h2>${retour ? TEXTES.nuitGardee.titre : TEXTES.pause}</h2>${this.boutonSon()}</header>
+          ${retour ? `<p class="note">${TEXTES.nuitGardee.phrase(p.quartier.nom, p.nbAllumes, p.reverberes.length)}</p>` : ''}
           ${this.porte(p)}
           ${this.eveils(p)}
           ${this.demandesEnCours()}
@@ -836,7 +855,7 @@ export class Interface {
     }
     if (p.nbAllumes !== d.l) {
       d.l = p.nbAllumes;
-      this.lampes.innerHTML = p.reverberes.map((r) => `<span class="${r.allume ? 'vive' : ''}">${LAMPE}</span>`).join('');
+      this.lampes.innerHTML = p.reverberes.map((r) => `<span class="${r.allume ? 'vive' : ''}">${REVERBERE}</span>`).join('');
       this.lampes.setAttribute('aria-label', `${p.nbAllumes} lampes allumées sur ${p.reverberes.length}`);
     }
   }

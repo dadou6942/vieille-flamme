@@ -66,7 +66,17 @@ export function ouvrirReglages(s: Sauvegarde, actions: ActionsReglages): void {
     <p class="note">${R.partie.sous}</p>
     <div class="gestes"><button class="second" data-copier>${R.partie.copier}</button><button class="second" data-coller>${R.partie.coller}</button></div>
     ${actions.mesurer ? `<button class="ligne-reglage" data-mesurer><span><b>${R.mesure.titre}</b><small>${R.mesure.sous}</small></span>${CHEVRON}</button>` : ''}
+    <button class="ligne-reglage" data-apropos><span><b>${R.apropos.titre}</b><small>${R.apropos.sous}</small></span>${CHEVRON}</button>
     <p class="version">${R.version(__VERSION__)}</p>`;
+
+  const A = R.apropos;
+  const apropos = (): string => `
+    <h2>${A.titre}</h2>
+    <p class="note">${A.fait}</p>
+    <p class="note">${A.prive}</p>
+    <h3>${A.merci}</h3>
+    <ul class="merci">${A.outils.map((o) => `<li><button class="ligne-reglage" data-licence="${o.fichier}"><span><b>${o.nom}</b><small>${o.de}</small></span>${CHEVRON}</button></li>`).join('')}</ul>
+    <div class="gestes"><button class="second" data-retour>${R.retour}</button></div>`;
 
   /** Coller un code : on montre d'abord ce qu'il contient, et rien ne se perd. */
   const coller = (): string => `
@@ -79,6 +89,11 @@ export function ouvrirReglages(s: Sauvegarde, actions: ActionsReglages): void {
 
   const f = ouvrirFeuille(R.titre, 'reglages', corps());
   let lue: Sauvegarde | null = null;
+  /** Une autre page de la même feuille : elle se lit depuis son début. */
+  const tourner = (page: string): void => {
+    repeindreFeuille(page);
+    f.querySelector('.panneau')!.scrollTop = 0;
+  };
   f.addEventListener('input', (ev) => {
     const e = ev.target as HTMLInputElement;
     if (e.dataset.volume) {
@@ -110,8 +125,10 @@ export function ouvrirReglages(s: Sauvegarde, actions: ActionsReglages): void {
     }
     // le code se prépare d'avance : Safari refuse de copier si l'on attend entre le toucher et la copie
     if ('copier' in d) void copierDepuis(b, code);
-    if ('coller' in d) repeindreFeuille(coller());
-    if ('retour' in d) repeindreFeuille(corps());
+    if ('coller' in d) tourner(coller());
+    if ('apropos' in d) tourner(apropos());
+    if (d.licence) void montrerLicence(d.licence);
+    if ('retour' in d) tourner(corps());
     if ('remplacer' in d && lue) actions.reprendrePartie(lue);
     if ('avant' in d) {
       const p = partieDAvant();
@@ -119,6 +136,13 @@ export function ouvrirReglages(s: Sauvegarde, actions: ActionsReglages): void {
     }
     if ('mesurer' in d) actions.mesurer?.();
   });
+  // jeu installé, un lien vers un fichier n'aurait pas de retour : la licence s'ouvre ici
+  const montrerLicence = async (fichier: string): Promise<void> => {
+    const texte = await fetch(`./licences/${fichier}`).then((l) => (l.ok ? l.text() : ''), () => '');
+    if (!f.isConnected) return;
+    tourner(`<h2>${A.outils.find((o) => o.fichier === fichier)!.nom}</h2><pre class="licence"></pre><div class="gestes"><button class="second" data-apropos>${R.retour}</button></div>`);
+    f.querySelector('.licence')!.textContent = texte || A.absente;
+  };
   let code = '';
   void ecrireCode(s).then((c) => { code = c; });
 }
