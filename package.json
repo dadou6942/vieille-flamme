@@ -1,6 +1,6 @@
 {
   "name": "noctambre",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "Jeu de survie en 2D : rallumer les lampes d’une ville noyée dans la Nuit, jusqu’à l’aube.",

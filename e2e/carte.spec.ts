@@ -8,6 +8,48 @@ test.use({
   launchOptions: { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] },
 });
 
+type Peintre = { rendu: { cran: number; crans: readonly unknown[]; regler(c: number): void; dessiner(...a: unknown[]): void }; partie: unknown };
+
+test('quand la finesse change en pleine nuit, le personnage garde sa taille et sa place', async ({ page }) => {
+  test.setTimeout(90_000);
+  // un écran fin, comme celui d’un vrai téléphone : c’est là que les crans diffèrent
+  await page.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 3 }));
+  await page.goto('./?essai&graine=7&qualite=0&rendu=gl');
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).click();
+  await page.waitForTimeout(600);
+  const ecarts = await page.evaluate(() => {
+    const { rendu: r, partie: p } = (window as unknown as { lampiste: Peintre }).lampiste;
+    window.requestAnimationFrame = () => 0; // le jeu s'arrête : seule la finesse change
+    const toile = document.querySelector<HTMLCanvasElement>('#scene')!;
+    const petit = document.createElement('canvas');
+    petit.width = petit.height = 60;
+    const c = petit.getContext('2d', { willReadFrequently: true })!;
+    /** Le milieu de l'écran, où se tient le personnage, ramené à la même taille à tout cran. */
+    const voir = (cran: number): Uint8ClampedArray => {
+      r.regler(cran);
+      r.dessiner(p, 1, 0, null);
+      const { width: l, height: h } = toile;
+      c.drawImage(toile, l * 0.25, h * 0.4 - l * 0.25, l * 0.5, l * 0.5, 0, 0, 60, 60);
+      return c.getImageData(0, 0, 60, 60).data;
+    };
+    /** Part des pixels nettement différents. */
+    const ecart = (a: Uint8ClampedArray, b: Uint8ClampedArray): number => {
+      let n = 0;
+      for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 1]! - b[i + 1]!) + Math.abs(a[i + 2]! - b[i + 2]!) > 110) n++;
+      return (100 * n) / (a.length / 4);
+    };
+    // la nuit a commencé au dernier cran : on monte, puis on redescend, d'un cran à son voisin
+    const n = r.crans.length - 1;
+    const suite = [2, 1, 0, 1, 2].filter((k) => k < n);
+    let avant = voir(suite[0]!);
+    const premier = avant;
+    const dits = suite.slice(1).map((k) => { const v = voir(k); const e = ecart(avant, v); avant = v; return e; });
+    return { dits, retour: ecart(premier, avant), taille: toile.width };
+  });
+  expect(Math.max(...ecarts.dits)).toBeLessThan(1);
+  expect(ecarts.retour).toBeLessThan(0.5);
+});
+
 test('elle peint la ville et la nuit sans une erreur, et le jeu survit si elle disparaît', async ({ page }, info) => {
   test.setTimeout(90_000);
   const plaintes: string[] = [];

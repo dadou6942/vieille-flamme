@@ -51,7 +51,8 @@ export class Mesure {
   private premiere = true;
   fini = false;
 
-  constructor(private readonly rendu: Rendu) {
+  /** `vecu` : ce que le jeu a vu en vraie partie. */
+  constructor(private readonly rendu: Rendu, private readonly vecu = '') {
     this.habituel = rendu.cran;
     const p = this.partie;
     Object.assign(p.niveaux, { lanterne: 6, encensoir: 6, cierges: 6 });
@@ -141,6 +142,6 @@ export class Mesure {
   }
 
   get texte(): string {
-    return [`MESURE de Noctambre ${__VERSION__}`, releverEcran(), ...this.lignes, `image : ${this.rendu.moteur}, finesse habituelle : cran ${this.habituel + 1} sur ${this.rendu.crans.length}`].join('\n');
+    return [`MESURE de Noctambre ${__VERSION__}`, releverEcran(), ...this.lignes, ...(this.vecu ? [this.vecu] : []), `image : ${this.rendu.moteur}, finesse habituelle : cran ${this.habituel + 1} sur ${this.rendu.crans.length}`].join('\n');
   }
 }

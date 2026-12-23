@@ -437,6 +437,13 @@ export class MoteurGL {
     const W = Math.ceil(l * res);
     const H = Math.ceil(h * res);
     let v = this.vivants.get(nom);
+    if (v && (v.brut.width !== W || v.brut.height !== H)) {
+      // la finesse a changé : à l'ancienne taille, il sortirait trop petit, décalé, ou pas du tout
+      this.jeter(v.brut);
+      gl.deleteFramebuffer(v.tampon);
+      gl.deleteTexture(v.pret.texture.tex);
+      v = undefined;
+    }
     if (!v) {
       const tampon = gl.createFramebuffer()!;
       const tex = this.nouvelle(W * 2 + 4, H);

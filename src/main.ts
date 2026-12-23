@@ -20,7 +20,7 @@ import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
 import { VueCite } from './rendu/cite';
-import { Allure, finesseRetenue, retenirFinesse } from './rendu/finesse';
+import { Allure, finesseRetenue, Journal, retenirFinesse } from './rendu/finesse';
 import { CARTE } from './rendu/gl/matiere';
 import { MoteurGL } from './rendu/gl/moteur';
 import { carteSure } from './rendu/gl/prudence';
@@ -115,6 +115,7 @@ let allege = false;
 rendu.regler(params.has('qualite') ? Math.round((rendu.crans.length - 1) * (1 - Number(params.get('qualite')) / 2)) : finesseRetenue());
 const nouvelleAllure = (): Allure => new Allure(rendu.crans, rendu.cran, retenirFinesse);
 let allure = nouvelleAllure();
+const journal = new Journal();
 const mouvement = matchMedia('(prefers-reduced-motion: reduce)');
 const calme = (): boolean => save.reglages.calme || mouvement.matches;
 /** Applique les réglages, et ce que le téléphone demande de son côté. */
@@ -144,6 +145,10 @@ const ui = new Interface(document.querySelector('#interface')!, {
       arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, quartier: save.quartier, veilles: save.fin ? 0 : save.veilles,
       pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
     });
+    if (!params.has('qualite') && !allege && allure.recommencer()) {
+      rendu.regler(allure.cran);
+      journal.changer(allure.cran, 0);
+    }
     rendu.recommencer(partie);
     accumulateur = 0;
     gel = 0;
@@ -302,7 +307,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
   },
   mesurer() {
     fermerFeuille(false);
-    mesure = new Mesure(rendu);
+    mesure = new Mesure(rendu, journal.texte);
     rendu.recommencer(mesure.partie);
     etat = 'mesure';
     ui.montrerMesure();
@@ -572,11 +577,14 @@ function observer(): void {
 
 let etatVu: Etat = 'seuil';
 function surveiller(dt: number): void {
+  if (etat === 'jeu') journal.noter(dt);
   if (params.has('qualite') || allege) return;
   if (allure.crans !== rendu.crans) allure = nouvelleAllure(); // la carte graphique a renoncé en route
   if (etat !== etatVu) allure.reprendre();
   etatVu = etat;
-  if ((etat === 'jeu' || etat === 'seuil') && allure.suivre(dt)) rendu.regler(allure.cran);
+  if ((etat !== 'jeu' && etat !== 'seuil') || !allure.suivre(dt)) return;
+  rendu.regler(allure.cran);
+  journal.changer(allure.cran, etat === 'jeu' ? partie.temps : 0);
 }
 
 /** Images passées depuis que tout est à l'arrêt. */
@@ -600,7 +608,7 @@ function image(maintenant: number): void {
   const retaille = ecran.mesurer();
   if (retaille) rendu.redimensionner();
   rendu.hautLibre = JAUGES + ecran.haut;
-  surveiller(dt);
+  surveiller(reel);
 
   if (etat === 'jeu') {
     if (gel > 0) gel -= dt;

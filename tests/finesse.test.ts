@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Allure, CRANS, finesseRetenue, retenirFinesse } from '../src/rendu/finesse';
+import { Allure, CRANS, finesseRetenue, Journal, retenirFinesse } from '../src/rendu/finesse';
 
 /** Un téléphone dont l'image coûte `fixe` + `parPixel` × pixels, avec un écran qui bat à `cadence` images par seconde. */
 function jouer(a: Allure, images: number, cout: (definition: number) => number, cadence = 60): number[] {
@@ -22,7 +22,7 @@ describe('la finesse suit le téléphone', () => {
     expect(retenir).toHaveBeenCalledWith(vus[1]);
   });
 
-  it('réagit en moins de deux secondes', () => {
+  it('réagit en moins de deux secondes à une lenteur franche', () => {
     const a = new Allure(CRANS.carte);
     let t = 0;
     while (!a.suivre(0.026)) t += 0.026;
@@ -42,11 +42,69 @@ describe('la finesse suit le téléphone', () => {
     for (let i = 0; i < 3000; i++) expect(a.suivre(i % 400 === 0 ? 40 : i % 25 === 0 ? 0.06 : 1 / 60)).toBe(false);
   });
 
+  it('laisse passer quelques secondes chargées, mais pas une lenteur qui dure', () => {
+    const passagere = new Allure(CRANS.carte);
+    for (let i = 0; i < 6000; i++) expect(passagere.suivre(i % 600 < 80 ? 0.021 : 1 / 60)).toBe(false);
+    const durable = new Allure(CRANS.carte);
+    expect(jouer(durable, 400, (d) => 0.02 * (d / 2.2) ** 2)).toEqual([0, 1]);
+  });
+
+  it('un téléphone à bout de souffle n’est pas pris pour une longue absence', () => {
+    const a = new Allure(CRANS.carte);
+    jouer(a, 400, (d) => 0.4 * (d / 2.2) ** 2);
+    expect(a.cran).toBeGreaterThan(0);
+  });
+
+  it('ne juge pas le réveil de la carte graphique, au début d’une nuit', () => {
+    const a = new Allure(CRANS.carte);
+    a.recommencer();
+    for (let i = 0; i < 600; i++) expect(a.suivre(i < 90 ? 0.033 : 1 / 60)).toBe(false);
+  });
+
+  it('regagne un cran entre deux nuits quand tout va bien, jamais en pleine nuit', () => {
+    const retenir = vi.fn();
+    const a = new Allure(CRANS.carte, 2, retenir);
+    expect(a.recommencer()).toBe(false); // rien n'est encore prouvé
+    expect(jouer(a, 3000, () => 0.012)).toEqual([2]);
+    expect(a.recommencer()).toBe(true);
+    expect(a.cran).toBe(1);
+    expect(retenir).not.toHaveBeenCalled();
+    jouer(a, 3000, () => 0.012);
+    expect(retenir).toHaveBeenLastCalledWith(1);
+    expect(a.recommencer()).toBe(true);
+    jouer(a, 3000, () => 0.012);
+    expect(a.recommencer()).toBe(false);
+    expect(a.cran).toBe(0);
+  });
+
+  it('s’il rechute, il attend de plus en plus de nuits avant d’y revenir', () => {
+    // un téléphone qui tient le deuxième cran, pas le premier
+    const a = new Allure(CRANS.carte, 1);
+    const essais: number[] = [];
+    for (let nuit = 0; nuit < 20; nuit++) {
+      if (a.recommencer()) essais.push(nuit);
+      jouer(a, 3000, (d) => (d > 2 ? 0.021 : 0.012));
+      expect(a.cran).toBe(1);
+    }
+    expect(essais).toEqual([1, 3, 7, 15]);
+  });
+
   it('s’arrête au dernier cran', () => {
     const a = new Allure(CRANS.canevas);
     jouer(a, 6000, (d) => 0.05 * d);
     expect(a.cran).toBeLessThan(CRANS.canevas.length);
   });
+});
+
+it('le journal raconte ce qui s’est passé en jeu', () => {
+  const j = new Journal();
+  expect(j.texte).toContain('pas encore joué');
+  for (let i = 0; i < 600; i++) j.noter(i % 10 ? 1 / 60 : 1 / 30);
+  j.noter(30); // une autre application est passée devant
+  expect(j.texte).toBe('en jeu depuis le lancement : 11 s, 55 images/s, 10 % lentes ; finesse : inchangée');
+  j.changer(1, 5.4);
+  j.changer(2, 67);
+  expect(j.texte).toContain('finesse : cran 2 à 0:05, cran 3 à 1:07');
 });
 
 describe('la finesse se retient d’une fois sur l’autre', () => {
