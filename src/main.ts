@@ -1,6 +1,6 @@
 import './interface/style.css';
 import { IDS_AMELIORATIONS, lireCarte, peutEvoluer, type IdAmelioration } from './donnees/ameliorations';
-import { IDS_ARMES } from './donnees/armes';
+import { IDS_ARMES, type IdArme } from './donnees/armes';
 import { COFFRET } from './donnees/lampiste';
 import { REVERBERE } from './donnees/quartier';
 import { prixTalent } from './donnees/talents';
@@ -17,10 +17,13 @@ import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
 import { VueCite } from './rendu/cite';
-import { charger, enregistrer } from './sauvegarde';
+import { Mesure } from './mesure';
+import { charger, ecrireCode, enregistrer, remplacer } from './sauvegarde';
+import type { Air } from './son/musique';
 import { Son } from './son/son';
 
-type Etat = 'seuil' | 'jeu' | 'pause' | 'choix' | 'fin';
+/** `mesure` : l'essai de fluidité des réglages. */
+type Etat = 'seuil' | 'jeu' | 'pause' | 'choix' | 'fin' | 'mesure';
 
 const params = new URLSearchParams(location.search);
 const essai = params.has('essai');
@@ -30,7 +33,7 @@ const save = charger();
 const toile = document.querySelector<HTMLCanvasElement>('#scene')!;
 const ecran = new Ecran(toile);
 const rendu = new Rendu(toile);
-const son = new Son(save.son);
+const son = new Son(save.son, save.reglages);
 const commandes = new Commandes(toile);
 
 /** Entre deux nuits, on regarde la ville depuis l'autre rive. */
@@ -64,14 +67,24 @@ let elan = 1;
 let finDans = 0;
 let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [] };
 
+/** Un niveau gagné éclaire la rue un court instant, puis viennent les cartes (s). */
+let attenteChoix = 0;
+let mesure: Mesure | null = null;
+
 const mouvement = matchMedia('(prefers-reduced-motion: reduce)');
-const accorderMouvement = (): void => {
-  rendu.mouvementReduit = mouvement.matches;
-  rendu.particules.densite = mouvement.matches ? 0.4 : 1;
-  cite.mouvementReduit = mouvement.matches;
+/** Applique les réglages, et ce que le téléphone demande de son côté. */
+const accorder = (): void => {
+  const { calme, contours, grandsTextes } = save.reglages;
+  const doux = calme || mouvement.matches;
+  rendu.apaiser(doux);
+  rendu.contours = contours;
+  cite.mouvementReduit = doux;
+  document.documentElement.toggleAttribute('data-calme', doux);
+  document.documentElement.toggleAttribute('data-grand', grandsTextes);
+  son.regler(save.reglages);
 };
-mouvement.addEventListener('change', accorderMouvement);
-accorderMouvement();
+mouvement.addEventListener('change', accorder);
+accorder();
 
 const ui = new Interface(document.querySelector('#interface')!, {
   jouer() {
@@ -85,6 +98,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     gel = 0;
     elan = 1;
     finDans = 0;
+    attenteChoix = 0;
     etat = 'jeu';
     ui.entrerEnJeu();
     ui.indiquer('marcher');
@@ -102,13 +116,18 @@ const ui = new Interface(document.querySelector('#interface')!, {
   abandonner: () => conclure(false, 0.01),
   seuil: revenirAuSeuil,
   choisir(id: IdAmelioration) {
-    const { genre, nom, murmure } = lireCarte(id, partie.niveaux);
+    const { genre, murmure } = lireCarte(id, partie.niveaux);
     partie.choisir(id);
-    ui.fermer();
-    if (genre === 'evolution') ui.nommer(nom, murmure!);
-    else if (murmure) ui.dire(murmure);
-    etat = 'jeu';
-    elan = 0.25;
+    const suite = (): void => {
+      if (partie.phase === 'choix') return ui.montrerChoix(partie); // le coffret avait une flamme de plus
+      ui.fermer();
+      if (genre !== 'evolution' && murmure) ui.dire(murmure);
+      etat = 'jeu';
+      elan = 0.25;
+    };
+    if (genre !== 'evolution') return suite();
+    son.evoluer();
+    ui.montrerEvolution(id as IdArme, suite);
   },
   relancer() {
     if (partie.relancer()) ui.montrerChoix(partie);
@@ -167,6 +186,25 @@ const ui = new Interface(document.querySelector('#interface')!, {
     save.presage = id;
     enregistrer(save);
   },
+  regler() {
+    accorder();
+    enregistrer(save);
+  },
+  reprendrePartie(neuve) {
+    remplacer(save, neuve);
+    son.basculer(save.son);
+    accorder();
+    fermerFeuille(false);
+    revenirAuSeuil();
+  },
+  mesurer() {
+    fermerFeuille(false);
+    mesure = new Mesure(rendu);
+    rendu.recommencer(mesure.partie);
+    etat = 'mesure';
+    ui.montrerMesure();
+  },
+  arreterMesure: finirMesure,
   basculerSon() {
     save.son = !save.son;
     son.reveiller();
@@ -181,6 +219,15 @@ function suspendre(): void {
   etat = 'pause';
   commandes.lacher();
   ui.montrerPause(partie);
+}
+
+function finirMesure(): void {
+  if (!mesure) return;
+  const { texte, fini } = mesure;
+  if (!fini) mesure.arreter();
+  mesure = null;
+  revenirAuSeuil();
+  if (fini) ui.montrerResultat(texte);
 }
 
 function revenirAuSeuil(): void {
@@ -265,7 +312,13 @@ function recevoir(e: Evenement): void {
     case 'niveau':
       etat = 'choix';
       commandes.lacher();
-      ui.montrerChoix(partie);
+      if (e.flammes) {
+        son.ouvrirCoffret(e.flammes);
+        ui.montrerCoffret(e.flammes, () => ui.montrerChoix(partie));
+      } else attenteChoix = 0.38;
+      break;
+    case 'mort':
+      if (e.ennemi === 'ancien' || e.ennemi === 'mime') gel = 0.05;
       break;
     case 'defaite':
       conclure(false);
@@ -301,8 +354,19 @@ function surveiller(dt: number): void {
   }
 }
 
+/** L'air du moment. La boîte se tait quand la Nuit gagne, et entre la dernière lampe et le gardien. */
+function air(): Air {
+  if (etat === 'seuil') return 'seuil';
+  if (etat === 'mesure') return 'rien';
+  if (partie.phase === 'victoire') return 'aube';
+  if (partie.phase === 'defaite' || etat === 'fin') return 'rien';
+  if (partie.veilleur) return 'combat';
+  return partie.nbAllumes === partie.reverberes.length ? 'rien' : 'nuit';
+}
+
 function image(maintenant: number): void {
-  const dt = Math.min(0.1, Math.max(0, (maintenant - dernier) / 1000));
+  const reel = Math.max(0, (maintenant - dernier) / 1000);
+  const dt = Math.min(0.1, reel);
   dernier = maintenant;
   if (ecran.mesurer()) rendu.redimensionner();
   rendu.hautLibre = JAUGES + ecran.haut;
@@ -326,12 +390,15 @@ function image(maintenant: number): void {
     }
     ui.suivre(partie);
     ui.animer(dt);
+  } else if (etat === 'choix' && attenteChoix > 0) {
+    attenteChoix -= dt;
+    if (attenteChoix <= 0) ui.montrerChoix(partie);
   } else if (etat === 'fin' && finDans > 0) {
     finDans -= dt;
     if (finDans <= 0) ui.montrerFin(partie, partie.phase === 'victoire', gains);
   }
 
-  const fige = etat === 'pause' || etat === 'choix';
+  const fige = etat === 'pause' || (etat === 'choix' && attenteChoix <= 0);
   if (etat === 'seuil') {
     rendu.peindre((c, l, h, dpr) => {
       const { eau, haut } = cadre(h);
@@ -341,8 +408,14 @@ function image(maintenant: number): void {
         monuments: IDS_MONUMENTS.filter((id) => monumentAllume(save, id)),
       }, eau, haut);
     });
-  } else rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null);
-  son.suivre(partie.vie / partie.stats.vieMax, etat === 'jeu');
+  } else if (mesure) {
+    mesure.avancer(reel);
+    ui.suivreMesure(mesure.ombres, mesure.reste);
+    if (mesure.fini) finirMesure();
+  } else rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null, dt);
+  son.suivre(partie.vie / partie.stats.vieMax, etat === 'jeu', air(), {
+    lampes: partie.nbAllumes, tenue: partie.reverberes.some((r) => r.enCours), phase: partie.veilleur?.phase ?? 1, loin: etat === 'pause' || etat === 'choix',
+  });
   requestAnimationFrame(image);
 }
 
@@ -363,7 +436,7 @@ document.addEventListener('visibilitychange', () => {
     son.endormir();
   } else {
     dernier = performance.now();
-    if (etat !== 'seuil') son.reveiller();
+    son.reprendre();
   }
 });
 
@@ -372,6 +445,8 @@ if (params.has('qualite')) {
   rendu.redimensionner();
 }
 
+// les navigateurs n'ouvrent le son qu'après un geste : le premier toucher, où qu'il tombe
+document.addEventListener('click', () => son.reveiller(), { once: true });
 cite.surFenetre = () => son.fenetre();
 revenirAuSeuil();
 requestAnimationFrame(image);
@@ -385,6 +460,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 if (essai) {
   Object.assign(window, {
     lampiste: {
+      code: () => ecrireCode(save),
       get partie() { return partie; },
       get etat() { return etat; },
       rendu, save, REVERBERE,

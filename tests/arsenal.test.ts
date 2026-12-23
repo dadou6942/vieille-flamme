@@ -130,6 +130,40 @@ describe('les coffrets', () => {
   });
 });
 
+describe('un coffret à plusieurs flammes', () => {
+  it('donne autant de cartes que de flammes, puis la rue reprend', () => {
+    const p = new Partie(4);
+    Object.assign(p, { peupler: () => undefined });
+    const c = p.coffrets[0]!;
+    Object.assign(p.joueur, { x: c.x, y: c.y });
+    const vrai = p.alea.suivant.bind(p.alea);
+    let premier = true;
+    p.alea.suivant = () => (premier ? ((premier = false), COFFRET.trois / 2) : vrai());
+    p.avancer(PAS, ARRET);
+    expect(p.relever().find((e) => e.type === 'niveau')).toMatchObject({ flammes: 3 });
+    for (let i = 0; i < 3; i++) {
+      expect(p.phase).toBe('choix');
+      expect(p.choix.length).toBeGreaterThan(0);
+      p.choisir(p.choix[0]!);
+    }
+    expect(p.phase).toBe('jeu');
+    expect(p.niveau).toBe(1);
+  });
+});
+
+describe('une arme qui évolue', () => {
+  it('souffle les ombres autour', () => {
+    const p = nuitVide();
+    Object.assign(p.niveaux, { lanterne: 5, huile: 1 });
+    const e = p.faireNaitre('ancien', p.joueur.x + 120, p.joueur.y);
+    Object.assign(p, { phase: 'choix', choix: ['lanterne'] });
+    p.choisir('lanterne');
+    for (let t = 0; t < 0.8; t += PAS) p.avancer(PAS, ARRET);
+    expect(e.vie).toBeLessThan(e.vieMax);
+    expect(Math.hypot(e.x - p.joueur.x, e.y - p.joueur.y)).toBeGreaterThan(120); // elle recule au lieu d’avancer
+  });
+});
+
 describe('les Veuves de suie', () => {
   it('gardent leurs distances, et pleurent des larmes qu’un pas de côté évite', () => {
     const touche = (bouge: boolean): boolean => {

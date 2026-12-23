@@ -6,12 +6,29 @@ import { IDS_TALENTS, TALENTS, talentsVides, type RangsTalents } from './donnees
 import { INDICES, type IdIndice } from './donnees/textes';
 import { armesOuvertes, presagesOuverts } from './moteur/cite';
 
-export const VERSION = 5;
+export const VERSION = 6;
 const CLE = 'dernier-lampiste';
+/** La partie remplacée par un code collé : de quoi revenir en arrière. */
+const CLE_AVANT = 'dernier-lampiste-avant';
+
+/** Ce qui se règle, et reste sur ce téléphone. */
+export interface Reglages {
+  /** Volumes, de 0 à 1. */
+  musique: number;
+  effets: number;
+  grandsTextes: boolean;
+  /** Ni secousse ni éclat, et moins de particules. */
+  calme: boolean;
+  /** Un trait clair autour des ombres, et une ligne de portée plus forte. */
+  contours: boolean;
+}
+
+export const reglagesDeBase = (): Reglages => ({ musique: 0.7, effets: 0.9, grandsTextes: false, calme: false, contours: false });
 
 export interface Sauvegarde {
   version: typeof VERSION;
   son: boolean;
+  reglages: Reglages;
   nuits: number;
   victoires: number;
   /** Plus de réverbères tenus en une nuit. */
@@ -43,7 +60,7 @@ const rienPorte = (): Sauvegarde['portes'] => Object.fromEntries(IDS_EMPLACEMENT
 const absents = (): Sauvegarde['habitants'] => Object.fromEntries(IDS_HABITANTS.map((id) => [id, { etape: 0, progres: 0, vu: false }])) as Sauvegarde['habitants'];
 
 export const sauvegardeVide = (): Sauvegarde => ({
-  version: VERSION, son: true, nuits: 0, victoires: 0, record: 0, meilleurTemps: null, indicesVus: [],
+  version: VERSION, son: true, reglages: reglagesDeBase(), nuits: 0, victoires: 0, record: 0, meilleurTemps: null, indicesVus: [],
   etincelles: 0, talents: talentsVides(), lampes: 0, arme: 'lanterne', profondeurMax: 1, profondeur: 1,
   malle: malleVide(), portes: rienPorte(), habitants: absents(), monuments: [], presage: null,
 });
@@ -80,6 +97,8 @@ const MIGRATIONS: Record<number, (s: Brut) => Brut> = {
     }
     return { ...s, malle, portes };
   },
+  // les réglages sont arrivés : ceux de base conviennent à toutes les parties
+  5: (s) => s,
 };
 
 /** Lit une sauvegarde, même abîmée ou ancienne. Ne lève jamais d'erreur. */
@@ -121,10 +140,18 @@ export function decoder(texte: string | null): Sauvegarde {
     const etape = Math.min(HABITANTS[id].demandes.length, Math.floor(nombre(lu.etape, 0)));
     habitants[id] = { etape, progres: Math.min(HABITANTS[id].demandes[etape]?.but ?? 0, nombre(lu.progres, 0)), vu: lu.vu === true };
   }
+  const r = objet(s.reglages);
+  const base = reglagesDeBase();
+  const reglages: Reglages = {
+    musique: Math.min(1, nombre(r.musique, base.musique)),
+    effets: Math.min(1, nombre(r.effets, base.effets)),
+    grandsTextes: r.grandsTextes === true, calme: r.calme === true, contours: r.contours === true,
+  };
   const profondeurMax = Math.max(1, Math.floor(nombre(s.profondeurMax, 1)));
   const lue: Sauvegarde = {
     version: VERSION,
     son: typeof s.son === 'boolean' ? s.son : vide.son,
+    reglages,
     nuits: nombre(s.nuits, 0),
     victoires: nombre(s.victoires, 0),
     record: nombre(s.record, 0),
@@ -157,5 +184,71 @@ export function enregistrer(s: Sauvegarde): void {
     localStorage.setItem(CLE, JSON.stringify(s));
   } catch {
     // tant pis : la nuit reste jouable sans mémoire
+  }
+}
+
+// ───────── le code de sauvegarde : une partie qui tient dans un texte ─────────
+
+const somme = (t: string): string => {
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return h.toString(36).padStart(7, '0');
+};
+const enTexte = (o: Uint8Array): string => btoa(Array.from(o, (b) => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const enOctets = (t: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const passer = async (o: Uint8Array<ArrayBuffer>, par: GenericTransformStream): Promise<Uint8Array<ArrayBuffer>> =>
+  new Uint8Array(await new Response(new Blob([o]).stream().pipeThrough(par)).arrayBuffer());
+
+/** LAMPE.<z compressé ou j clair>.<contenu>.<somme de contrôle> */
+export async function ecrireCode(s: Sauvegarde): Promise<string> {
+  const { reglages: _, ...partie } = s; // les réglages restent au téléphone
+  const clair = new TextEncoder().encode(JSON.stringify(partie));
+  let genre = 'j';
+  let corps = enTexte(clair);
+  if (typeof CompressionStream === 'function') {
+    try {
+      corps = enTexte(await passer(clair, new CompressionStream('deflate')));
+      genre = 'z';
+    } catch {
+      // trop ancien pour compresser : le code sera plus long, c'est tout
+    }
+  }
+  return `LAMPE.${genre}.${corps}.${somme(corps)}`;
+}
+
+/** Lit un code collé, même entouré de texte ou coupé par des retours à la ligne. Null s'il est abîmé. */
+export async function lireCode(texte: string): Promise<Sauvegarde | null> {
+  const m = /LAMPE\.([zj])\.([\w-]+)\.([a-z0-9]{7})/.exec(texte.slice(0, 40_000).replace(/\s+/g, ''));
+  if (!m || somme(m[2]!) !== m[3]) return null;
+  try {
+    const o = enOctets(m[2]!);
+    const clair = m[1] === 'z' ? await passer(o, new DecompressionStream('deflate')) : o;
+    if (clair.length > 200_000) return null;
+    const t = new TextDecoder().decode(clair);
+    if (typeof (JSON.parse(t) as Brut).nuits !== 'number') return null;
+    return decoder(t);
+  } catch {
+    return null;
+  }
+}
+
+/** Met `neuve` à la place de la partie en cours, qui reste de côté. Les réglages du téléphone ne changent pas. */
+export function remplacer(s: Sauvegarde, neuve: Sauvegarde): void {
+  try {
+    localStorage.setItem(CLE_AVANT, JSON.stringify(s));
+  } catch {
+    // sans place pour la garder, on remplace quand même : la personne l'a demandé
+  }
+  Object.assign(s, neuve, { reglages: s.reglages });
+  enregistrer(s);
+}
+
+/** La partie mise de côté par le dernier remplacement, ou null. */
+export function partieDAvant(): Sauvegarde | null {
+  try {
+    const t = localStorage.getItem(CLE_AVANT);
+    return t ? decoder(t) : null;
+  } catch {
+    return null;
   }
 }

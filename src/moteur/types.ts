@@ -212,7 +212,7 @@ export type Evenement =
   | { type: 'sursaut'; indice: number }
   | { type: 'debutTenue'; indice: number }
   | { type: 'allume'; indice: number }
-  | { type: 'niveau'; niveau: number }
+  | { type: 'niveau'; niveau: number; flammes: number }
   | { type: 'defaite' }
   | { type: 'victoire' };
 

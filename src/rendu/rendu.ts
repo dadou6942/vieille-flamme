@@ -7,6 +7,7 @@ import { borner, melanger } from '../moteur/geometrie';
 import type { Partie } from '../moteur/partie';
 import type { Ennemi, Evenement } from '../moteur/types';
 import { DALLE, Decor } from './decor';
+import { Eclats } from './eclats';
 import { dessinerLampiste, lanterne, type Pose } from './lampiste';
 import { Lumiere, type Fanal } from './lumiere';
 import { AMBRE, AMBRE_CLAIR, ENCRE, FROID, lueur, SANG, type Pinceau } from './outils';
@@ -55,6 +56,7 @@ export class Rendu {
   private readonly sil = new Silhouettes();
   private readonly lumiere = new Lumiere();
   readonly particules = new Particules();
+  private readonly eclats = new Eclats();
   private fanaux = new Map<number, Fanal>();
   private cendres = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), v: 0.4 + Math.random(), p: Math.random() * T }));
 
@@ -69,6 +71,10 @@ export class Rendu {
   private gx = 0;
   private gy = 0;
   private secousse = 0;
+  /** Poussée de la caméra après un coup, et son retour. */
+  private readonly elan = { x: 0, y: 0, vx: 0, vy: 0 };
+  /** Clarté chaude sur tout l'écran, le temps d'un battement. */
+  private eclair = 0;
   /** Le cadran de la Montre, tant que les ombres restent figées. */
   private cadran = { x: 0, y: 0, r: 0, t: 0, duree: 1 };
   /** 0 → 1 : le Veilleur sort des pavés. */
@@ -83,7 +89,10 @@ export class Rendu {
   private extinction = 0;
   /** Le Veilleur vaincu, le temps qu'il s'efface. */
   private spectre: { x: number; y: number; t: number } | null = null;
-  mouvementReduit = false;
+  /** Ni secousse, ni éclat, ni éclair. */
+  private calme = false;
+  /** Contours nets : un trait clair autour des ombres, une ligne de portée plus forte. */
+  contours = false;
   /** Hauteur occupée par les jauges, en pixels : les présages restent dessous. */
   hautLibre = JAUGES;
   /** Décalage vertical du cadre, en part de la hauteur : un peu plus de vue vers le haut. */
@@ -108,6 +117,28 @@ export class Rendu {
     this.vh = this.hauteur / this.echelle;
   }
 
+  apaiser(calme: boolean): void {
+    this.calme = calme;
+    this.eclats.calme = calme;
+    this.particules.densite = calme ? 0.4 : 1;
+  }
+
+  private secouer(force: number): void {
+    if (!this.calme) this.secousse = Math.max(this.secousse, force);
+  }
+
+  /** Un coup pousse la caméra dans son sens, puis elle revient. */
+  private bousculer(dx: number, dy: number, force: number): void {
+    if (this.calme) return;
+    const d = Math.hypot(dx, dy) || 1;
+    this.elan.vx += (dx / d) * force * 26;
+    this.elan.vy += (dy / d) * force * 26;
+  }
+
+  private illuminer(force: number): void {
+    if (!this.calme) this.eclair = Math.max(this.eclair, force);
+  }
+
   /** Laisse une autre vue peindre tout l'écran. */
   peindre(vue: (c: Pinceau, l: number, h: number, dpr: number) => void): void {
     vue(this.ctx, this.largeur, this.hauteur, this.dpr);
@@ -117,6 +148,9 @@ export class Rendu {
   recommencer(p: Partie): void {
     this.fanaux.clear();
     this.particules.vider();
+    this.eclats.vider();
+    this.eclair = 0;
+    Object.assign(this.elan, { x: 0, y: 0, vx: 0, vy: 0 });
     this.cx = p.joueur.x;
     this.cy = p.joueur.y + this.vh * this.cadrage;
     this.aube = 0;
@@ -129,21 +163,32 @@ export class Rendu {
 
   recevoir(e: Evenement, p: Partie): void {
     const P = this.particules;
+    const E = this.eclats;
+    const j = p.joueur;
     switch (e.type) {
       case 'mort': {
         const gros = { rampant: 1, moucheur: 1.6, veuve: 1.8, mime: 2.6, ancien: 3, veilleur: 5 }[e.ennemi];
         P.gerbe('encre', e.x, e.y - 8 * gros, 5 * gros, 60 * gros, 0.65, 11 * gros * e.taille);
         P.gerbe('braise', e.x, e.y - 8, 3 * gros, 80, 0.5, 3.4);
+        E.tacher(e.x, e.y, 13 + 8 * gros);
+        E.naitre('etoile', e.x, e.y - 9 * gros, 11 + 9 * gros, 0.16 + 0.05 * gros);
+        if (gros < 1.7) break;
+        E.naitre('anneau', e.x, e.y - 12, 26 * gros, 0.42, 'ambre');
+        this.bousculer(e.x - j.x, e.y - j.y, gros);
         break;
       }
       case 'impact':
         P.gerbe('braise', e.x, e.y, 3, 70, 0.32, 3.2);
+        E.naitre('etoile', e.x, e.y, 12, 0.12);
         break;
       case 'touche': {
         P.gerbe('braise', p.joueur.x, p.joueur.y - 20, e.souffle ? 26 : 12, e.souffle ? 230 : 150, 0.7, 4.6);
         P.gerbe('froid', p.joueur.x, p.joueur.y - 14, e.souffle ? 12 : 5, 130, 0.45, 5);
         this.coup = 1;
-        if (!this.mouvementReduit) this.secousse = Math.max(this.secousse, e.souffle ? 9 : 5);
+        this.bousculer(j.x - e.x, j.y - e.y, e.souffle ? 11 : 7);
+        E.naitre('etoile', melanger(j.x, e.x, 0.35), melanger(j.y, e.y, 0.35) - 16, e.souffle ? 46 : 30, 0.2, 'froid');
+        E.naitre('anneau', j.x, j.y - 14, e.souffle ? 78 : 48, 0.36, 'froid');
+        this.secouer(e.souffle ? 9 : 5);
         this.balancierV += (Math.random() - 0.5) * 18;
         break;
       }
@@ -155,41 +200,64 @@ export class Rendu {
         break;
       case 'pare':
         P.gerbe('froid', e.x, e.y - 46, 22, 210, 0.5, 5);
-        if (!this.mouvementReduit) this.secousse = Math.max(this.secousse, 3);
+        E.naitre('anneau', e.x, e.y - 30, 60, 0.4, 'froid');
+        this.secouer(3);
         break;
       case 'embrasement':
         P.gerbe('braise', e.x, e.y - 12, 60, e.r * 2.6, 0.9, 6.5);
-        if (!this.mouvementReduit) this.secousse = Math.max(this.secousse, 7);
+        E.naitre('rayons', e.x, e.y, e.r * 1.15, 0.5);
+        E.naitre('etoile', e.x, e.y - 10, 90, 0.26);
+        this.illuminer(0.5);
+        this.secouer(7);
         break;
       case 'cogne':
         P.gerbe('braise', e.x, e.y - 8, 3, 120, 0.3, 3.4);
+        E.naitre('etoile', e.x, e.y - 8, 15, 0.13);
+        break;
+      case 'cloche':
+        this.bousculer(0, -1, e.echo ? 1 : 1.8);
+        break;
+      case 'niveau':
+        if (e.flammes) break; // le coffret a sa propre scène
+        P.gerbe('braise', j.x, j.y - 10, 26, 210, 0.9, 5);
+        E.naitre('colonne', j.x, j.y, 26, 0.75);
+        E.naitre('anneau', j.x, j.y, 120, 0.6);
         break;
       case 'coffret':
         P.gerbe('braise', e.x, e.y - 14, 40, 220, 1, 5);
+        E.naitre('colonne', e.x, e.y, 20, 0.9);
         break;
       case 'evolution':
       case 'renaissance':
         P.gerbe('braise', e.x, e.y - 16, 80, 420, 1.3, 6);
-        if (!this.mouvementReduit) this.secousse = Math.max(this.secousse, 6);
+        E.naitre('rayons', e.x, e.y - 10, 300, 0.8);
+        E.naitre('colonne', e.x, e.y, 44, 1.1);
+        this.illuminer(0.8);
+        this.secouer(6);
         break;
       case 'veilleur':
         P.gerbe('encre', e.x, e.y - 10, 40, 160, 1.4, 26);
         P.gerbe('froid', e.x, e.y - 60, 40, 240, 1.3, 6);
-        if (!this.mouvementReduit) this.secousse = 11;
+        this.secouer(11);
         break;
       case 'phase':
         P.gerbe('froid', e.x, e.y - 80, 50, 320, 1, 6);
-        if (!this.mouvementReduit) this.secousse = Math.max(this.secousse, 7);
+        this.secouer(7);
         break;
       case 'fracas':
         P.gerbe('encre', e.x, e.y, 10, e.r * 1.6, 0.6, 15);
         P.gerbe('froid', e.x, e.y, 10, e.r * 1.8, 0.45, 5);
-        if (!this.mouvementReduit) this.secousse = Math.max(this.secousse, e.r > 100 ? 7 : 3);
+        E.naitre('anneau', e.x, e.y, e.r * 1.25, 0.4, 'froid');
+        this.bousculer(j.x - e.x, j.y - e.y, e.r > 100 ? 4 : 2);
+        this.secouer(e.r > 100 ? 7 : 3);
         break;
       case 'mortVeilleur':
         this.spectre = { x: e.x, y: e.y, t: 0 };
         P.gerbe('braise', e.x, e.y - 80, 120, 380, 2.2, 7);
-        if (!this.mouvementReduit) this.secousse = 12;
+        for (const [r, t] of [[160, 0.7], [360, 1.2], [620, 1.9]] as const) E.naitre('anneau', e.x, e.y - 50, r, t);
+        E.naitre('rayons', e.x, e.y - 80, 420, 1.2);
+        this.illuminer(1);
+        this.secouer(12);
         break;
       case 'fioleTombee':
         P.gerbe('braise', e.x, e.y - 8, 10, 90, 0.5, 4);
@@ -205,7 +273,11 @@ export class Rendu {
       case 'allume': {
         const r = p.reverberes[e.indice]!;
         P.gerbe('braise', r.x, r.y - 70, 60, 330, 1.4, 6);
-        if (!this.mouvementReduit) this.secousse = Math.max(this.secousse, 6);
+        E.naitre('anneau', r.x, r.y, 620, 1.5);
+        E.naitre('rayons', r.x, r.y - 70, 260, 0.9);
+        E.naitre('colonne', r.x, r.y, 34, 1.2);
+        this.illuminer(0.7);
+        this.secouer(6);
         break;
       }
       default:
@@ -217,8 +289,9 @@ export class Rendu {
     return { x: (x - this.gx) * this.echelle, y: (y - this.gy) * this.echelle };
   }
 
-  dessiner(p: Partie, alpha: number, dt: number, pouce: Pouce | null): void {
+  dessiner(p: Partie, alpha: number, dt: number, pouce: Pouce | null, dtReel = dt): void {
     this.horloge += dt;
+    this.eclair = Math.max(0, this.eclair - dtReel * 2.8); // même si la rue se fige, un éclair passe
     const c = this.ctx;
     const j = p.joueur;
     const jx = melanger(j.ox, j.x, alpha);
@@ -230,8 +303,8 @@ export class Rendu {
 
     // ── cadre
     const s = this.echelle * this.dpr;
-    const sx = this.secousse ? (Math.random() - 0.5) * this.secousse : 0;
-    const sy = this.secousse ? (Math.random() - 0.5) * this.secousse : 0;
+    const sx = (this.secousse ? (Math.random() - 0.5) * this.secousse : 0) - this.elan.x;
+    const sy = (this.secousse ? (Math.random() - 0.5) * this.secousse : 0) - this.elan.y;
     this.gx = Math.round((this.cx - this.vl / 2 + sx) * s) / s;
     this.gy = Math.round((this.cy - this.vh / 2 + sy) * s) / s;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -243,6 +316,7 @@ export class Rendu {
 
     // ── scène, en encre et en pierre
     this.dessinerSol(c);
+    this.eclats.dessinerTaches(c);
     this.dessinerOmbresPortees(c, p, alpha, jx, jy);
     this.dessinerBatiments(c);
     this.dessinerDebout(c, p, alpha, jx, jy);
@@ -262,6 +336,7 @@ export class Rendu {
     this.dessinerYeux(c, p, alpha);
     this.dessinerFeux(c, p, alpha, jx, jy);
     this.particules.dessinerFeux(c);
+    this.eclats.dessiner(c);
     c.globalCompositeOperation = 'source-over';
     this.dessinerTenue(c, p);
     this.dessinerPortee(c, p, jx, jy);
@@ -283,6 +358,14 @@ export class Rendu {
       c.fillStyle = g;
       c.fillRect(0, 0, this.largeur, this.hauteur);
     }
+    if (this.eclair > 0.01) {
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = this.eclair * 0.34;
+      c.fillStyle = '#ffb45c';
+      c.fillRect(0, 0, this.largeur, this.hauteur);
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+    }
     if (pouce?.actif) this.dessinerPouce(c, pouce);
   }
 
@@ -300,6 +383,13 @@ export class Rendu {
     this.pose.balancier += this.balancierV * dt;
 
     this.secousse = Math.max(0, this.secousse - dt * 26);
+    const K = this.elan;
+    const pas = Math.min(dt, 0.03);
+    K.vx += (-K.x * 420 - K.vx * 30) * pas;
+    K.vy += (-K.y * 420 - K.vy * 30) * pas;
+    K.x += K.vx * pas;
+    K.y += K.vy * pas;
+    this.eclats.avancer(dt);
     this.cadran.t = Math.max(0, this.cadran.t - dt);
     this.coup = Math.max(0, this.coup - dt * 2.6);
     if (p.phase === 'victoire') this.aube = Math.min(1, this.aube + dt / 5);
@@ -507,15 +597,16 @@ export class Rendu {
     // dans le halo, le liseré est d'ambre et tourné vers la flamme ; au-dehors, c'est la lune
     // figée par la Montre ou la Clé, l'ambre la quitte
     const dedans = e.lum > 0.5 && e.fige <= 0;
-    this.poser(c, this.imageDe(e), x, y + dy, sens, e.taille, 1.2 + e.choc * 1.6, (jx - x) / d, (jy - y) / d, penche, leve, dedans, e.choc);
+    this.poser(c, this.imageDe(e), x, y + dy, sens, e.taille, 1.2 + e.choc * 1.6, (jx - x) / d, (jy - y) / d, penche, leve, dedans, e.choc, this.contours && e.etat !== 'feinte');
   }
 
   /** Pose une silhouette avec un liseré du côté de la lumière. `eclair` : blanchie par un coup. */
-  private poser(c: Pinceau, im: Image, x: number, y: number, sens: number, taille: number, lisere: number, lx: number, ly: number, penche = 0, leve = 1, ambre = true, eclair = 0): void {
+  private poser(c: Pinceau, im: Image, x: number, y: number, sens: number, taille: number, lisere: number, lx: number, ly: number, penche = 0, leve = 1, ambre = true, eclair = 0, net = false): void {
     c.save();
     c.translate(x, y);
     if (penche) c.rotate(penche * sens);
     c.scale(sens * taille, taille * leve);
+    if (net) c.drawImage(this.sil.contour(im), -im.ax, -im.ay, im.l, im.h);
     if (ambre && this.qualite > 1 && (lx || ly)) c.drawImage(im.lisere, -im.ax + lx * sens * lisere, -im.ay + ly * lisere, im.l, im.h);
     c.drawImage(ambre ? im.encre : im.lune, -im.ax, -im.ay, im.l, im.h);
     if (eclair > 0.4) {
@@ -1025,8 +1116,8 @@ export class Rendu {
     c.beginPath();
     c.arc(jx, jy, p.stats.halo, 0, T);
     c.strokeStyle = '#ffeccb';
-    c.globalAlpha = 0.42;
-    c.lineWidth = 1;
+    c.globalAlpha = this.contours ? 0.85 : 0.42;
+    c.lineWidth = this.contours ? 1.8 : 1;
     c.stroke();
     c.globalAlpha = 1;
   }

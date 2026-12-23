@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Partie } from '../src/moteur/partie';
+import { VERSION } from '../src/sauvegarde';
 
 type Prise = Window & { lampiste: { partie: Partie; etat: string } };
 
@@ -116,7 +117,7 @@ test('perdre la vie termine la nuit, et l’on peut repartir', async ({ page }) 
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.toucher(999, 0, 0); });
   await expect(page.getByRole('heading', { name: 'La mèche fume encore' })).toBeVisible();
   const record = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
-  expect(record).toMatchObject({ version: 5, nuits: 1 });
+  expect(record).toMatchObject({ version: VERSION, nuits: 1 });
   await page.getByRole('button', { name: 'Rallumer la mèche' }).tap();
   await expect.poll(async () => (await lire(page)).phase).toBe('jeu');
 });
@@ -311,6 +312,67 @@ test('le son se coupe et le choix est retenu', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Remettre le son' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Remettre le son' })).toBeVisible();
+});
+
+test('les réglages se retiennent, et un code rend la partie', async ({ page }) => {
+  await page.goto('./?essai&graine=11');
+  await page.evaluate(() => localStorage.setItem('dernier-lampiste', JSON.stringify({ version: 6, nuits: 12, lampes: 31, etincelles: 77, indicesVus: [] })));
+  await page.reload();
+  await page.getByRole('button', { name: 'Réglages' }).tap();
+  const grands = page.getByRole('switch', { name: /Grands textes/ });
+  await grands.tap();
+  await expect(grands).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Copier le code' }).tap();
+  // le code se relit sur une partie vide
+  const code = await page.evaluate(async () => {
+    const saisie = document.querySelector('[data-copier]');
+    return saisie ? (window as unknown as Prise & { lampiste: { code(): Promise<string> } }).lampiste.code() : '';
+  });
+  expect(code).toMatch(/^LAMPE\./);
+  await page.evaluate(() => localStorage.setItem('dernier-lampiste', JSON.stringify({ version: 6, nuits: 1, lampes: 2, etincelles: 3, indicesVus: [], reglages: { grandsTextes: true } })));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-grand', '');
+  await page.getByRole('button', { name: 'Réglages' }).tap();
+  await page.getByRole('button', { name: 'Coller un code' }).tap();
+  await page.getByRole('textbox').fill('n’importe quoi');
+  await expect(page.getByText('Ce code est incomplet')).toBeVisible();
+  await page.getByRole('textbox').fill(code);
+  await expect(page.getByText('12 nuits, 31 réverbères')).toBeVisible();
+  await page.getByRole('button', { name: 'Reprendre cette partie' }).tap();
+  await expect(page.getByRole('status', { name: '77 étincelles' })).toBeVisible();
+  // et la partie d'avant reste à portée
+  await page.getByRole('button', { name: 'Réglages' }).tap();
+  await page.getByRole('button', { name: 'Coller un code' }).tap();
+  await expect(page.getByRole('button', { name: /Revenir à la partie d’avant/ })).toContainText('2 réverbères');
+});
+
+test('un coffret s’ouvre sur ses flammes, et une évolution se montre avant de reprendre', async ({ page }) => {
+  await commencer(page);
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    Object.assign(p, { peupler: () => undefined });
+    const vrai = p.alea.suivant.bind(p.alea);
+    let premier = true;
+    p.alea.suivant = () => (premier ? ((premier = false), 0.2) : vrai());
+    p.ennemis.length = 0;
+    p.coffrets.push({ x: p.joueur.x, y: p.joueur.y, pris: false });
+  });
+  await expect(page.getByText('Deux flammes')).toBeVisible();
+  for (const reste of ['Choisis, puis encore une', 'La dernière flamme du coffret']) {
+    await expect(page.getByText(reste)).toBeVisible();
+    await page.locator('.carte').first().tap();
+  }
+  await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    Object.assign(p.niveaux, { lanterne: 5, huile: 1 });
+    p.cireRecue = 5;
+  });
+  await page.locator('.carte.evolution').tap();
+  await expect(page.locator('.scene strong')).toHaveText('Phare des Noyés');
+  await page.waitForTimeout(1500);
+  await page.locator('.scene').tap();
+  await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
 });
 
 test('le jeu s’ouvre et se joue hors ligne', async ({ page, context }) => {

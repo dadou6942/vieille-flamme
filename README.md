@@ -12,10 +12,11 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 |---|---|---|
 | 1. Prototype | Un quartier, 3 ennemis, 6 améliorations, 3 réverbères | Validé |
 | 2. La nuit complète | 5 réverbères, le Veilleur Creux, l’aube, 6 armes et leurs évolutions, les Veuves de suie, et déjà un atelier entre les nuits | Validé |
-| 3. Entre les nuits | Équipement à quatre grades et fusion par trois, la cité qui se rallume, ses trois habitants et leurs demandes, les présages | En attente de retour |
-| 4. Finition | Son, effets, équilibrage, accessibilité, performances | À faire |
-
-La question posée par l’étape 3 : **après quelques nuits, sait-on toujours pourquoi on y retourne ?**
+| 3. Entre les nuits | Équipement à quatre grades et fusion par trois, la cité qui se rallume, ses trois habitants et leurs demandes, les présages | Joué ; l’envie de revenir s’essoufflait, d’où la suite |
+| 4. Finition | Réglages, code de sauvegarde, mesure de fluidité, boîte à musique, effets francs, scènes d’évolution et de coffret | En ligne (0.4) |
+| 5. La nuit s’épaissit | Lampes changeantes, rencontres, nouvelles ombres, nouvelles armes | En cours |
+| 6. Nouveaux quartiers | Les Canaux, la Gare morte, le Champ des cloches, les Hauts Jardins | À venir |
+| 7. L’histoire | Vitrail, étoiles, habitants, carnet, dernière nuit | À venir |
 
 ## Jouer
 
@@ -25,7 +26,7 @@ La question posée par l’étape 3 : **après quelques nuits, sait-on toujours 
 - **Vaincre le Veilleur Creux**, qui vient au cinquième. Ses coups s’annoncent au sol, et la lumière d’une lampe allumée le brûle.
 - **Ramasser la cire** : barre pleine, une amélioration à choisir parmi trois. On porte trois armes et trois objets.
 - **Faire évoluer une arme** : au niveau 5, avec l’objet qui lui répond. La carte dit lequel.
-- **Ouvrir les coffrets** : trois par nuit, signalés par une lueur dorée. Chacun offre un choix.
+- **Ouvrir les coffrets** : trois par nuit, signalés par une lueur dorée. Chacun renferme une, deux ou trois flammes : autant de cartes à prendre.
 - **Marcher sur une fiole d’huile** : tout s’embrase autour. Il y en a une près de chaque réverbère, et les gros ennemis en lâchent.
 
 Entre les nuits, tout se gagne en jouant, même une nuit perdue :
@@ -35,6 +36,8 @@ Entre les nuits, tout se gagne en jouant, même une nuit perdue :
 - **La cité** : les lampes, toutes nuits comptées, font revenir les habitants et rallument les grandes silhouettes de la ville. Blanche la cirière, Anselme le fondeur et Mahaut la veuve du guet ont chacun quatre demandes, et donnent des armes de départ et des objets introuvables autrement.
 - **Les présages** : Mahaut annonce des nuits plus rudes sur un point, et mieux payées. On les choisit, ou non.
 - **Les nuits profondes** : chaque aube en ouvre une de plus, plus dure et plus généreuse.
+
+Dans **Réglages** (à côté du bouton du son) : volumes séparés, grands textes, effets calmes, contours nets, un **code** qui garde ou rend la partie entière, et une **mesure** de trente secondes qui dit comment le jeu tourne sur ce téléphone.
 
 Au clavier : flèches ou ZQSD pour marcher, `1` `2` `3` pour choisir, `Échap` pour la pause, `M` pour le son.
 
@@ -64,8 +67,8 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 | `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues, quartier. `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts` |
 | `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes, `veilleur.ts` pour le boss, `cite.ts` pour ce qui se passe entre les nuits |
 | `src/rendu/` | Canvas 2D : décor et silhouettes dessinés en code, carte de lumière, particules. `cite.ts` pour le panorama de la ville |
-| `src/son/` | Ambiance et effets synthétisés (WebAudio) |
-| `src/interface/` | Jauges, écrans, choix d’amélioration, atelier, malle, cité |
+| `src/son/` | Musique, ambiance et effets synthétisés (WebAudio) |
+| `src/interface/` | Jauges, écrans, choix d’amélioration, atelier, malle, cité, réglages |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
 
 Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la profondeur, l’équipement et le présage : `… cloche 2 3 a1 ailes`.
@@ -129,6 +132,14 @@ Refaite après l’étape 3, qui la montrait vieillie : une seule police ancienn
 - **En jeu, tout part de la médaille du niveau** : la vie et la cire s’y accrochent. Un conseil est une étiquette ; une phrase du récit reste gravée sur la rue.
 - **La taille de l’écran se relit à chaque image** (`src/ecran.ts`). Sur iPhone, Safari annonce une rotation avant d’en connaître le résultat, et peut mesurer la page trop courte de la hauteur de la barre d’état : l’image s’étirait, avec une bande vide en bas. Un test joue ce scénario. Et comme rien ne se dessine hors de la page, la racine fait `100vh` quand le jeu est installé : la page grandit alors à tout l’écran une demi-seconde après l’ouverture ([mesures et explication](https://github.com/LivingSparks10/ios-pwa-status-bar-gap)).
 - **Ce qui a été regardé** : l’organisation des écrans de jeux de téléphone récents (Survivor.io, Archero 2, Bonfire Survivors, Pokémon JCC Pocket, mo.co) et la sobriété de *Hollow Knight: Silksong* et de *Warhammer Survivors*. Des principes seulement : aucun visuel, icône, texte ou nom n’en vient.
+
+### La finition
+
+- **La musique est une boîte à musique**, jouée par le code : une valse en ré mineur écrite pour le jeu (`src/donnees/musique.ts`). À l’accueil, le ressort faiblit, s’arrête, et quelqu’un le remonte. Dans la rue, l’air revient par bribes, et **chaque lampe lui rend une voix**. Il s’emballe quand on tient une lampe, se déforme quand la vie s’en va, et passe en majeur à l’aube.
+- **Un coup se sent.** Éclat là où il porte, onde quand il est fort, tache là où l’ombre est tombée, petite poussée de l’image. « Effets calmes », ou le réglage du téléphone, retire secousses et éclairs.
+- **Faire évoluer une arme est un moment** : la nuit se tait, l’arme et l’objet se rejoignent, puis un souffle nettoie la rue.
+- **Un coffret peut contenir plusieurs flammes**, tirées au sort (près de deux sur trois n’en ont qu’une, une sur dix en a trois). On garde toujours une carte parmi trois.
+- **La sauvegarde tient dans un texte**, avec une somme de contrôle : un code coupé est refusé, et la partie remplacée reste de côté.
 
 ### Le reste
 

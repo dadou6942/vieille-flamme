@@ -1,4 +1,5 @@
 import type { IdAmelioration } from '../donnees/ameliorations';
+import type { IdArme } from '../donnees/armes';
 import type { IdHabitant } from '../donnees/cite';
 import type { IdObjet } from '../donnees/objets';
 import type { IdTalent } from '../donnees/talents';
@@ -62,6 +63,36 @@ export const ICONES: Record<IdAmelioration, string> = {
 };
 
 /** L'atelier. */
+/** Une arme évoluée a sa propre gravure : on ne la confond plus avec ce qu'elle était. */
+export const ICONES_EVOLUES: Record<IdArme, string> = {
+  lanterne: svg(`
+    <path d="M25 58l3-33h8l3 33zM21 58h22M26 25h12v-9H26zM32 16v-6M27 10h10"/><path d="M27.500 36h9M26.500 47h11" stroke-width="1.4"/>
+    <g class="a"><path d="M22 19L5 11M22 21L4 23M22 24L7 35M42 19l17-8M42 21l18 2M42 24l15 11"/><path d="M32 23c-3-2-1-4 0-6 1 2 3 4 0 6z"/></g>`),
+  encensoir: svg(`
+    <circle cx="32" cy="32" r="5"/><path d="M32 27v-6M32 43v-6" stroke-width="1.4"/>
+    <g class="a"><path d="M9 22c12-14 36-14 46 2M55 42C44 56 20 56 9 41"/><circle cx="56" cy="27" r="4"/><circle cx="8" cy="37" r="4"/><circle cx="14" cy="17" r="2.600"/><circle cx="50" cy="47" r="2.600"/><path d="M20 26c6-6 17-7 24-1M44 38c-6 6-17 7-24 1" stroke-width="1.4"/></g>`),
+  cloche: svg(`
+    <path d="M14 8h36M20 8v5M44 8v5M32 8v5"/><path d="M32 13c-11 1-14 9-14 19 0 7-2 11-6 15h40c-4-4-6-8-6-15 0-10-3-18-14-19z"/><path d="M27 47c1 7 9 7 10 0M19 36h26M18 40h28" stroke-width="1.5"/>
+    <g class="a"><path d="M9 24c-3 5-3 11 0 15M55 24c3 5 3 11 0 15M4 20c-4 7-4 16 0 23M60 20c4 7 4 16 0 23"/><path d="M32 30c-3-2-1-5 0-8 1 3 3 6 0 8z"/></g>`),
+  perche: svg(`
+    <path d="M13 60L41 16M10 57l6 5"/><path class="a" d="M42 14C27 5 10 12 4 28c12-9 25-9 35-5z"/>
+    <g class="a"><path d="M52 24a8 8 0 1 0 .1 0M52 18v-4M60 25l3-3M44 25l-2-2M62 33h2M52 43v4M60 40l3 3"/></g>`),
+  cierges: svg(`
+    <path d="M10 58V30C10 16 32 5 32 5s22 11 22 25v28zM6 58h52"/><path d="M29 54V36c0-2 6-2 6 0v18M18 54V42c0-2 5-2 5 0v12M41 54V42c0-2 5-2 5 0v12"/>
+    <g class="a"><path d="M32 32c-4-3-2-7 0-11 2 4 4 8 0 11zM20.500 38c-3-2-1-5 0-8 1 3 3 6 0 8zM43.500 38c-3-2-1-5 0-8 1 3 3 6 0 8z"/><path d="M32 14v-1M22 20l1 1M42 20l-1 1" stroke-width="2.600"/></g>`),
+  phalenes: svg(`
+    <g class="a"><path d="M32 30c-3-8-11-10-15-7 0 6 5 10 15 7zM32 30c3-8 11-10 15-7 0 6-5 10-15 7zM32 31c-6 0-9 4-8 9 5 0 9-3 8-9zM32 31c6 0 9 4 8 9-5 0-9-3-8-9z"/>
+    <path d="M12 14c-1-4-5-5-7-3 0 3 3 5 7 3zM12 14c1-4 5-5 7-3 0 3-3 5-7 3zM52 12c-1-4-5-5-7-3 0 3 3 5 7 3zM52 12c1-4 5-5 7-3 0 3-3 5-7 3zM13 50c-1-4-5-5-7-3 0 3 3 5 7 3zM13 50c1-4 5-5 7-3 0 3-3 5-7 3zM51 52c-1-4-5-5-7-3 0 3 3 5 7 3zM51 52c1-4 5-5 7-3 0 3-3 5-7 3z"/></g>
+    <path d="M32 27v14M32 53v6M32 5v6"/>`),
+};
+
+/** Le coffret de la scène d'ouverture : le couvercle se lève à part. */
+export const COFFRE = `<svg viewBox="0 0 200 170" aria-hidden="true">
+  <g class="dedans"><path d="M34 78h132v14H34z" fill="#ffb347"/></g>
+  <g class="couvercle"><path d="M26 80V58C26 30 60 18 100 18s74 12 74 40v22z" fill="#2a1f33"/><path d="M26 80V58C26 30 60 18 100 18s74 12 74 40v22zM26 66h148M60 24v56M140 24v56" fill="none" stroke="#e8b06a" stroke-width="4" stroke-linejoin="round"/><path d="M40 52c6-14 16-20 28-23" fill="none" stroke="#ffe2ab" stroke-width="3" stroke-linecap="round" opacity=".6"/></g>
+  <path d="M30 80h140l-6 72H36z" fill="#1d1730"/><path d="M30 80h140l-6 72H36zM61 80l3 72M139 80l-3 72M33 112h134" fill="none" stroke="#e8b06a" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M86 74h28v26c0 9-28 9-28 0z" fill="#e8b06a"/><path d="M100 84c-5 4-2 9 0 13 2-4 5-9 0-13z" fill="#1d1730"/></svg>`;
+
 export const ICONES_TALENTS: Record<IdTalent, string> = {
   coeur: svg('<path class="v" d="M32 54C18 43 9 35 9 23c0-12 16-14 23-2 7-12 23-10 23 2 0 12-9 20-23 31z"/><path class="a" d="M32 42c-5-4-2-8 0-13 2 5 5 9 0 13z"/>'),
   poigne: svg('<path d="M16 34V22c0-5 7-5 7 0v-4c0-5 8-5 8 0v-1c0-5 8-5 8 0v4c0-5 8-5 8 0v17c0 9-5 13-6 20H22c-1-7-6-10-6-16z"/><path d="M23 22v11M31 18v15M39 20v13M16 34c7-3 13-2 18 3" stroke-width="1.4"/><path class="a" d="M10 12L5 7M54 12l5-5M32 8V2"/>'),
@@ -168,6 +199,7 @@ export const PAUSE = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="
 const HAUT_PARLEUR = '<path d="M4 9.500h3.500L12.5 5v14l-5-4.500H4z" fill="currentColor"/>';
 export const SON_OUI = trait24(`${HAUT_PARLEUR}<path d="M16 9c1.5 1.8 1.5 4.2 0 6M18.7 6.500c2.8 3.3 2.8 7.7 0 11"/>`);
 export const SON_NON = trait24(`${HAUT_PARLEUR}<path d="M16.5 9.500l5 5M21.5 9.500l-5 5"/>`);
+export const REGLAGES = trait24('<path d="M4 7h9M19 7h1M4 17h1M11 17h9" stroke-width="2.2"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>');
 export const FILET = svg(
   '<path d="M2 8h66M112 8h66" stroke-width="1"/><path d="M72 8l4-3 4 3-4 3zM100 8l4-3 4 3-4 3z" stroke-width="1"/><path class="a" d="M90 15c-6-4-3-8 0-14 3 6 6 10 0 14z" fill="currentColor" stroke="none"/>',
   '0 0 180 16',

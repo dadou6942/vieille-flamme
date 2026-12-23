@@ -25,7 +25,10 @@ function horsLigne(): Plugin {
   };
 }
 
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify(version) },
   // chemins relatifs : le jeu marche à la racine comme sous /vieille-flamme/
   base: './',
   build: { target: 'es2022', assetsInlineLimit: 0 },

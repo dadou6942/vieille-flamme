@@ -2,7 +2,7 @@ import { estProposable, IDS_AMELIORATIONS, niveauxVides, peutEvoluer, type IdAme
 import { CLOCHE, IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from '../donnees/armes';
 import { ANCIEN, ENDURCISSEMENT, ENNEMIS, MIME, MOUCHEUR, PLAFOND_ENNEMIS, VEILLEUR, VEUVE, type TypeEnnemi } from '../donnees/ennemis';
 import type { BilanNuit } from '../donnees/cite';
-import { cirePourNiveau, COFFRET, FIOLE, JOUEUR } from '../donnees/lampiste';
+import { cirePourNiveau, COFFRET, EVOLUTION, FIOLE, JOUEUR } from '../donnees/lampiste';
 import { effetsPortes, POUVOIRS, pouvoirsPortes, type Piece, type Pouvoirs } from '../donnees/objets';
 import { PRESAGES, type FichePresage, type IdPresage } from '../donnees/presages';
 import { QUARTIER, REVERBERE } from '../donnees/quartier';
@@ -74,6 +74,8 @@ export class Partie {
   choix: IdAmelioration[] = [];
   /** D'où vient le choix en cours : un niveau gagné, ou un coffret ouvert. */
   offrande: 'niveau' | 'coffret' = 'niveau';
+  /** Flammes encore à prendre dans le coffret ouvert, après celle-ci. */
+  flammes = 0;
   /** Fois où l'on peut encore changer les trois cartes. */
   relances: number;
   /** Fois où l'on peut encore se relever. */
@@ -286,6 +288,8 @@ export class Partie {
     c.pris = true;
     this.bilan.coffrets++;
     this.evenements.push({ type: 'coffret', x: c.x, y: c.y });
+    const t = this.alea.suivant();
+    this.flammes = t < COFFRET.trois ? 2 : t < COFFRET.deux ? 1 : 0;
     if (!this.proposer('coffret')) this.soigner(40);
   }
 
@@ -436,11 +440,12 @@ export class Partie {
 
   /** Ouvre un choix de trois cartes. Renvoie faux si plus rien n'est à prendre. */
   private proposer(offrande: 'niveau' | 'coffret'): boolean {
+    if (offrande === 'niveau') this.flammes = 0;
     this.choix = this.tirerCartes();
     if (this.choix.length === 0) return false;
     this.offrande = offrande;
     this.phase = 'choix';
-    this.evenements.push({ type: 'niveau', niveau: this.niveau });
+    this.evenements.push({ type: 'niveau', niveau: this.niveau, flammes: offrande === 'coffret' ? this.flammes + 1 : 0 });
     return true;
   }
 
@@ -470,13 +475,22 @@ export class Partie {
   choisir(id: IdAmelioration): void {
     if (this.phase !== 'choix' || !this.choix.includes(id)) return;
     const maxAvant = this.stats.vieMax;
-    if (peutEvoluer(id, this.niveaux)) this.evenements.push({ type: 'evolution', x: this.joueur.x, y: this.joueur.y });
+    if (peutEvoluer(id, this.niveaux)) {
+      const { x, y } = this.joueur;
+      this.ondes.push({ x, y, r: 10, rMax: EVOLUTION.rayon, degats: EVOLUTION.degats, recul: EVOLUTION.recul, touches: new Set(), fige: EVOLUTION.fige, type: 'souffle' });
+      this.evenements.push({ type: 'evolution', x, y });
+    }
     this.niveaux[id]++;
     this.stats = this.calculer();
     this.soigner(this.stats.vieMax - maxAvant);
     this.choix = [];
     this.joueur.repit = Math.max(this.joueur.repit, 0.8);
     this.phase = 'jeu';
+    if (this.offrande !== 'coffret' || this.flammes <= 0) return;
+    // le coffret avait plus d'une flamme : on choisit encore, sans refermer
+    this.flammes--;
+    this.choix = this.tirerCartes();
+    if (this.choix.length) this.phase = 'choix';
   }
 
   /** Ce que la nuit rapporte, gagnée ou perdue. */

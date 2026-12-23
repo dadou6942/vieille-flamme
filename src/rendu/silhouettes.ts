@@ -540,6 +540,20 @@ function yeux(dessin: (c: Pinceau) => void): HTMLCanvasElement {
 }
 
 export class Silhouettes {
+  private readonly contours = new WeakMap<Image, HTMLCanvasElement>();
+
+  /** Un trait clair tout autour, pour qui préfère des formes nettes. Cuit à la première demande. */
+  contour(im: Image): HTMLCanvasElement {
+    let t = this.contours.get(im);
+    if (t) return t;
+    const plein = teinter(im.lisere, '#dfe9ff');
+    const k = calque(im.l, im.h, RES);
+    for (let i = 0; i < 12; i++) k.c.drawImage(plein, Math.cos((i / 12) * T) * 1.7, Math.sin((i / 12) * T) * 1.7, im.l, im.h);
+    t = k.toile;
+    this.contours.set(im, t);
+    return t;
+  }
+
   readonly rampant = serie(8, (p) => cuire(48, 30, 23, 26, (c) => rampant(c, p)));
   readonly moucheur = serie(6, (p) => cuire(44, 62, 22, 57, (c) => moucheur(c, p, false)));
   readonly moucheurInspire = serie(4, (p) => cuire(44, 62, 22, 57, (c) => moucheur(c, p, true)));

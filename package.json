@@ -1,6 +1,6 @@
 {
   "name": "le-dernier-lampiste",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Jeu de survie en 2D : rallumer les réverbères d’une cité noyée dans la Nuit, jusqu’à l’aube.",

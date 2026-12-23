@@ -1,26 +1,29 @@
 import { JOUEUR } from '../donnees/lampiste';
 import type { Evenement } from '../moteur/types';
+import { Musique, type Air, type Humeur } from './musique';
 
-/** Gamme mineure clairsemée (Hz) : quelques notes de boîte à musique dans le vent. */
+/** Gamme mineure clairsemée (Hz), accordée à la boîte à musique. */
 const GAMME = [293.66, 349.23, 392, 440, 523.25, 587.33, 698.46];
 
 /** Toute l'ambiance est synthétisée : aucun fichier audio. */
 export class Son {
   private ctx: AudioContext | null = null;
   private maitre!: GainNode;
+  /** Le volume des bruits du jeu ; la musique a le sien. */
+  private effets!: GainNode;
+  private musique!: Musique;
   private filtre!: BiquadFilterNode;
   private echo!: GainNode;
   private vent!: GainNode;
   private feu!: GainNode;
   private bruit!: AudioBuffer;
-  private prochaineNote = 0;
   private prochainCrepitement = 0;
   private prochainBattement = 0;
   private dernierImpact = 0;
   private derniereCire = 0;
   private suiteCire = 0;
 
-  constructor(private actif: boolean) {}
+  constructor(private actif: boolean, private volumes: { musique: number; effets: number }) {}
 
   get allume(): boolean {
     return this.actif;
@@ -30,6 +33,11 @@ export class Son {
   reveiller(): void {
     if (!this.ctx) this.construire();
     if (this.ctx!.state !== 'running') void this.ctx!.resume();
+  }
+
+  /** De retour dans le jeu : seulement si le son avait déjà commencé. */
+  reprendre(): void {
+    if (this.ctx) this.reveiller();
   }
 
   endormir(): void {
@@ -42,6 +50,13 @@ export class Son {
     this.maitre.gain.setTargetAtTime(actif ? 0.85 : 0, this.ctx.currentTime, 0.05);
   }
 
+  regler(volumes: { musique: number; effets: number }): void {
+    this.volumes = { musique: volumes.musique, effets: volumes.effets };
+    if (!this.ctx) return;
+    this.effets.gain.setTargetAtTime(volumes.effets, this.ctx.currentTime, 0.05);
+    this.musique.regler(volumes.musique);
+  }
+
   private construire(): void {
     const ctx = new AudioContext();
     this.ctx = ctx;
@@ -51,7 +66,9 @@ export class Son {
     this.filtre = ctx.createBiquadFilter();
     this.filtre.type = 'lowpass';
     this.filtre.frequency.value = 9000;
-    this.filtre.connect(this.maitre).connect(comp).connect(ctx.destination);
+    this.effets = ctx.createGain();
+    this.effets.gain.value = this.volumes.effets;
+    this.filtre.connect(this.effets).connect(this.maitre).connect(comp).connect(ctx.destination);
 
     // écho long et sombre : la ville est vide
     this.echo = ctx.createGain();
@@ -108,6 +125,9 @@ export class Son {
       o.start();
     }
     fb.connect(bourdon).connect(this.filtre);
+
+    this.musique = new Musique(ctx, this.maitre, this.bruit);
+    this.musique.regler(this.volumes.musique);
   }
 
   private note(freq: number, type: OscillatorType, volume: number, duree: number, retard = 0, echo = 0.5, glisse = 0): void {
@@ -181,6 +201,26 @@ export class Son {
     this.souffle('lowpass', 300, 3600, 0.26, 0.7);
     this.cloche(349.23, 0.08);
     [523.25, 698.46].forEach((f, i) => this.note(f, 'triangle', 0.07, 1.4, 0.25 + i * 0.12, 0.6));
+  }
+
+  /** L'arme et l'objet se rejoignent, puis tout s'ouvre. */
+  evoluer(): void {
+    if (this.muet) return;
+    this.souffle('bandpass', 260, 2400, 0.22, 0.9, true);
+    [220, 246.94, 293.66, 349.23].forEach((f, i) => this.note(f, 'triangle', 0.05, 0.5, i * 0.21, 0.6));
+    [293.66, 440, 587.33, 739.99, 880].forEach((f, i) => this.note(f, 'triangle', 0.1, 2.6, 0.92 + i * 0.05, 0.7));
+    this.note(146.83, 'sine', 0.2, 2.4, 0.92, 0.3);
+  }
+
+  /** Le coffret tremble, la serrure cède, et chaque flamme donne sa note. */
+  ouvrirCoffret(n: number): void {
+    if (this.muet) return;
+    for (let i = 0; i < 5; i++) this.note(i % 2 ? 130 : 146, 'triangle', 0.07, 0.07, 0.28 + i * 0.09, 0.1, 0.8);
+    this.note(987.77, 'triangle', 0.06, 0.16, 0.76, 0.3);
+    [587.33, 739.99, 880].slice(0, n).forEach((f, i) => {
+      this.note(f, 'triangle', 0.11, 1.6, 0.92 + i * 0.3, 0.7);
+      this.note(f * 2, 'sine', 0.05, 1.2, 0.94 + i * 0.3, 0.7);
+    });
   }
 
   recevoirDon(): void {
@@ -264,9 +304,8 @@ export class Son {
         this.souffle('lowpass', 500, 120, 0.2, 0.25);
         break;
       case 'evolution':
-        this.cloche(293.66, 0.1);
-        this.souffle('lowpass', 240, 4600, 0.34, 1);
-        [293.66, 440, 587.33, 880].forEach((f, i) => this.note(f, 'triangle', 0.09, 2, i * 0.11, 0.7));
+        this.souffle('lowpass', 240, 4600, 0.4, 0.9);
+        this.note(55, 'sine', 0.4, 0.8, 0, 0, 0.6);
         break;
       case 'renaissance':
         this.souffle('lowpass', 200, 5000, 0.5, 1);
@@ -328,7 +367,7 @@ export class Son {
   }
 
   /** `vie` : plus elle est basse, plus le monde s'étouffe et le cœur s'entend. */
-  suivre(vie: number, enJeu: boolean): void {
+  suivre(vie: number, enJeu: boolean, air: Air, humeur: Omit<Humeur, 'mal'>): void {
     if (!this.ctx || !this.actif || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
     const alerte = Math.max(0, 1 - vie / JOUEUR.seuilAlerte);
@@ -340,12 +379,7 @@ export class Son {
       this.prochainCrepitement = t + 0.05 + Math.random() * 0.4;
       this.souffle('highpass', 1500 + Math.random() * 2600, 1300, 0.018 + Math.random() * 0.035, 0.03);
     }
-    if (t > this.prochaineNote) {
-      this.prochaineNote = t + 3.2 + Math.random() * 5;
-      const f = GAMME[Math.floor(Math.random() * GAMME.length)]!;
-      this.note(f, 'sine', 0.045, 2.8, 0, 0.9);
-      if (Math.random() < 0.4) this.note(f * 0.75, 'sine', 0.032, 2.8, 0.42, 0.9);
-    }
+    if (this.volumes.musique > 0) this.musique.suivre(air, { ...humeur, mal: enJeu ? alerte : 0 });
     if (enJeu && alerte > 0 && t > this.prochainBattement) {
       this.prochainBattement = t + 1.1 - 0.45 * alerte;
       this.note(56, 'sine', 0.42, 0.16, 0, 0, 0.7);

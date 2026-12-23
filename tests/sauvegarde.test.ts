@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { armeOuverte } from '../src/moteur/cite';
 import { IDS_OBJETS, OBJETS, OBJETS_CONFIES } from '../src/donnees/objets';
-import { decoder, sauvegardeVide, VERSION, type Sauvegarde } from '../src/sauvegarde';
+import { decoder, ecrireCode, lireCode, reglagesDeBase, sauvegardeVide, VERSION, type Sauvegarde } from '../src/sauvegarde';
 
 /** Ce qui se compare d'une version à l'autre ; la malle offerte se vérifie à part. */
 const sansMalle = ({ malle: _m, portes: _p, ...s }: Sauvegarde) => s;
@@ -73,5 +73,40 @@ describe('la sauvegarde', () => {
 
   it('porte toujours la version courante', () => {
     expect(decoder('{"nuits":2}').version).toBe(VERSION);
+  });
+});
+
+describe('les réglages', () => {
+  it('arrivent avec leurs valeurs de base, et refusent les impossibles', () => {
+    expect(decoder('{"version":5,"nuits":2}').reglages).toEqual(reglagesDeBase());
+    const r = decoder(JSON.stringify({ version: VERSION, reglages: { musique: 0, effets: 7, calme: true, grandsTextes: 'oui' } })).reglages;
+    expect(r).toEqual({ musique: 0, effets: 1, calme: true, grandsTextes: false, contours: false });
+  });
+});
+
+describe('le code de sauvegarde', () => {
+  const pleine: Sauvegarde = {
+    ...sauvegardeVide(), nuits: 12, lampes: 31, victoires: 3, etincelles: 77, monuments: ['pont'], talents: { ...sauvegardeVide().talents, coeur: 3 },
+    malle: { ...sauvegardeVide().malle, montre: [2, 1, 0, 0] }, reglages: { ...reglagesDeBase(), musique: 0.2, calme: true },
+  };
+
+  it('rend la partie entière, sans emporter les réglages du téléphone', async () => {
+    const code = await ecrireCode(pleine);
+    expect(code).toMatch(/^LAMPE\.[zj]\.[\w-]+\.[a-z0-9]{7}$/);
+    expect(code.length).toBeLessThan(900);
+    expect(await lireCode(code)).toEqual({ ...pleine, reglages: reglagesDeBase() });
+  });
+
+  it('se relit entouré de texte et coupé par des retours à la ligne', async () => {
+    const code = await ecrireCode(pleine);
+    const coupe = `Ma partie :\n${code.replace(/(.{40})/g, '$1\n')}\n`;
+    expect((await lireCode(coupe))?.lampes).toBe(31);
+  });
+
+  it('refuse un code abîmé, coupé ou inventé', async () => {
+    const code = await ecrireCode(pleine);
+    const milieu = Math.floor(code.length / 2);
+    const change = code.slice(0, milieu) + (code[milieu] === 'A' ? 'B' : 'A') + code.slice(milieu + 1);
+    for (const t of ['', 'bonjour', change, code.slice(0, -9), 'LAMPE.j.e30.0000000']) expect(await lireCode(t)).toBeNull();
   });
 });

@@ -12,7 +12,9 @@ import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
 import { ecranCite, ecranMalle, vignette, type ActionsCite } from './cite';
 import { fermerFeuille, ouvrirFeuille } from './feuille';
-import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_TALENTS, LAMPE, OMBRE, ONGLETS, PAUSE, SON_NON, SON_OUI } from './icones';
+import { copierDepuis, ouvrirReglages, type ActionsReglages } from './reglages';
+import { sceneCoffret, sceneEvolution } from './scenes';
+import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_EVOLUES, ICONES_TALENTS, LAMPE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
 
 /** Les armes que des lampes rallumées ouvrent, dans l'ordre. */
@@ -43,7 +45,9 @@ export interface Gains {
   retours: IdHabitant[];
 }
 
-export interface Actions extends ActionsCite {
+export interface Actions extends ActionsCite, Pick<ActionsReglages, 'regler' | 'reprendrePartie'> {
+  mesurer(): void;
+  arreterMesure(): void;
   regarder(vue: Vue): void;
   jouer(): void;
   pause(): void;
@@ -57,6 +61,17 @@ export interface Actions extends ActionsCite {
   descendre(profondeur: number): void;
   apprendre(id: IdTalent): boolean;
   basculerSon(): boolean;
+}
+
+/** Fait monter le gain sous les yeux, une étincelle après l'autre. */
+function compter(e: HTMLElement, n: number): void {
+  const debut = performance.now() + 450;
+  const pas = (): void => {
+    const t = Math.min(1, Math.max(0, (performance.now() - debut) / 900));
+    e.textContent = `+${Math.round(n * (1 - (1 - t) ** 2))}`;
+    if (t < 1 && e.isConnected) requestAnimationFrame(pas);
+  };
+  pas();
 }
 
 export class Interface {
@@ -75,6 +90,8 @@ export class Interface {
   private finIndice = 0;
   private finLieu = 0;
   private file: { texte: string; conseil: boolean }[] = [];
+  /** Cartes déjà prises dans le coffret ouvert. */
+  private flammesPrises = 0;
   /** Horloge propre : elle s'arrête pendant les pauses et les choix. */
   private horloge = 0;
 
@@ -110,6 +127,10 @@ export class Interface {
     this.hud.querySelector('[data-pause]')!.addEventListener('click', () => actions.pause());
     racine.addEventListener('click', (e) => {
       if ((e.target as Element).closest('[data-son]')) this.changerSon();
+      if ((e.target as Element).closest('[data-reglages]')) {
+        const { regler, reprendrePartie, mesurer } = this.actions;
+        ouvrirReglages(this.save, { regler, reprendrePartie, mesurer: this.hud.hidden ? mesurer : undefined });
+      }
       this.signaler(); // un achat, une fonte ou un merci peut éteindre un signal
     });
   }
@@ -122,7 +143,7 @@ export class Interface {
 
   private boutonSon(): string {
     const s = this.save.son;
-    return `<button class="rond" data-son aria-label="${s ? TEXTES.son.actif : TEXTES.son.coupe}">${s ? SON_OUI : SON_NON}</button>`;
+    return `<span class="ronds"><button class="rond" data-son aria-label="${s ? TEXTES.son.actif : TEXTES.son.coupe}">${s ? SON_OUI : SON_NON}</button><button class="rond" data-reglages aria-label="${TEXTES.reglages.titre}">${REGLAGES}</button></span>`;
   }
 
   private peindreSon(b: HTMLElement, actif: boolean): void {
@@ -345,7 +366,7 @@ export class Interface {
       const pris = ids.filter((id) => p.niveaux[id] > 0);
       const cases = pris.map((id) => {
         const evoluee = estArme(id) && p.niveaux[id] >= NIVEAU_EVOLUE;
-        return `<li class="${estArme(id) ? 'arme' : PASSIFS[id].famille} ${evoluee ? 'evoluee' : ''}" title="${nomPorte(id, p.niveaux[id])}">${ICONES[id]}<b>${evoluee ? ETINCELLE : p.niveaux[id]}</b></li>`;
+        return `<li class="${estArme(id) ? 'arme' : PASSIFS[id].famille} ${evoluee ? 'evoluee' : ''}" title="${nomPorte(id, p.niveaux[id])}">${evoluee ? ICONES_EVOLUES[id as IdArme] : ICONES[id]}<b>${evoluee ? ETINCELLE : p.niveaux[id]}</b></li>`;
       });
       while (cases.length < places) cases.push(`<li class="vide" aria-label="${TEXTES.porteRien}"></li>`);
       return `<div><small>${nom}</small><ul>${cases.join('')}</ul></div>`;
@@ -389,7 +410,7 @@ export class Interface {
         : `<span class="rangs" role="img" aria-label="${TEXTES.rang(a.niveau, max)}">${Array.from({ length: max }, (_, i) => `<i class="${i + 1 < a.niveau ? 'pris' : i + 1 === a.niveau ? 'gagne' : ''}"></i>`).join('')}</span>`;
       return `
         <button class="carte ${a.genre}" data-id="${id}">
-          <span class="tuile">${ICONES[id]}</span>
+          <span class="tuile">${a.genre === 'evolution' ? ICONES_EVOLUES[id as IdArme] : ICONES[id]}</span>
           <span class="texte">
             <span class="ligne"><small class="famille">${TEXTES.genres[a.genre]}</small>${a.nouvelle ? `<small class="nouveau">${TEXTES.nouveau}</small>` : ''}${rang}</span>
             <strong>${a.nom}</strong>
@@ -399,9 +420,10 @@ export class Interface {
         </button>`;
     });
     const coffret = p.offrande === 'coffret';
+    if (!coffret) this.flammesPrises = 0;
     const e = el(`
       <section class="ecran choix">
-        <header><h2>${coffret ? TEXTES.coffret : `${TEXTES.niveau} <span class="chiffre">${p.niveau}</span>`}</h2><p>${coffret ? TEXTES.coffretSous : TEXTES.niveauSous}</p></header>
+        <header><h2>${coffret ? TEXTES.coffret : `${TEXTES.niveau} <span class="chiffre">${p.niveau}</span>`}</h2><p>${!coffret ? TEXTES.niveauSous : p.flammes > 0 || this.flammesPrises > 0 ? TEXTES.flammesReste(p.flammes) : TEXTES.coffretSous}</p></header>
         <div class="cartes">${cartes.join('')}</div>
         ${p.relances > 0 ? `<button class="second relancer" data-relancer>${CHANGER}${TEXTES.relancer}<b>${p.relances}</b></button>` : ''}
         ${this.porte(p)}
@@ -411,10 +433,48 @@ export class Interface {
     e.addEventListener('click', (ev) => {
       const carte = (ev.target as Element).closest<HTMLElement>('.carte');
       if (performance.now() - ouvert < 320) return;
-      if (carte) this.actions.choisir(carte.dataset.id as IdAmelioration);
+      if (carte) {
+        this.flammesPrises++;
+        this.actions.choisir(carte.dataset.id as IdAmelioration);
+      }
       else if ((ev.target as Element).closest('[data-relancer]')) this.actions.relancer();
     });
     this.montrer(e);
+  }
+
+  /** Un coffret s'ouvre : `n` flammes, donc `n` cartes à prendre. */
+  montrerCoffret(n: number, suite: () => void): void {
+    this.flammesPrises = 0;
+    this.montrer(sceneCoffret(n, this.save.reglages.calme, suite));
+  }
+
+  montrerEvolution(id: IdArme, suite: () => void): void {
+    this.montrer(sceneEvolution(id, this.save.reglages.calme, suite));
+  }
+
+  // ───────── la mesure ─────────
+
+  montrerMesure(): void {
+    this.hud.hidden = true;
+    this.effacerIndices();
+    const e = el(`<section class="ecran mesurage"><div class="pied"><p><b></b><span></span></p><button class="second" data-arreter>${TEXTES.reglages.mesure.arreter}</button></div></section>`);
+    e.querySelector('[data-arreter]')!.addEventListener('click', () => this.actions.arreterMesure());
+    this.montrer(e);
+  }
+
+  suivreMesure(ombres: number, reste: number): void {
+    const [b, s] = this.ecran?.querySelectorAll('.mesurage b, .mesurage span') ?? [];
+    if (!b || !s) return;
+    if (b.textContent !== `${reste}`) b.textContent = `${reste}`;
+    const dit = TEXTES.reglages.mesure.encours(ombres);
+    if (s.textContent !== dit) s.textContent = dit;
+  }
+
+  montrerResultat(texte: string): void {
+    const M = TEXTES.reglages.mesure;
+    const f = ouvrirFeuille(M.fini, 'reglages resultat', `<h2>${M.fini}</h2><p class="note">${M.finiSous}</p><pre></pre><div class="gestes"><button class="principal" data-copier>${M.copier}</button></div>`);
+    f.querySelector('pre')!.textContent = texte;
+    f.querySelector<HTMLElement>('[data-copier]')!.addEventListener('click', (ev) => void copierDepuis(ev.currentTarget as HTMLElement, texte));
   }
 
   montrerFin(p: Partie, victoire: boolean, gains: Gains): void {
@@ -467,6 +527,7 @@ export class Interface {
     this.hud.hidden = true;
     this.effacerIndices();
     this.montrer(e);
+    if (!document.documentElement.hasAttribute('data-calme')) compter(e.querySelector('.gain strong')!, gains.etincelles);
   }
 
   // ───────── en jeu ─────────

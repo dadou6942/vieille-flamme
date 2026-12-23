@@ -27,7 +27,18 @@ export const FIOLE = {
 } as const;
 
 /** Un coffret de lampiste, caché dans un recoin : une amélioration offerte. */
-export const COFFRET = { nombre: 3, ramassage: 26, /** Distance à laquelle sa lueur se devine au bord de l'écran. */ lueur: 620 } as const;
+export const COFFRET = {
+  nombre: 3,
+  ramassage: 26,
+  /** Distance à laquelle sa lueur se devine au bord de l'écran. */
+  lueur: 620,
+  /** Chances qu'il renferme deux flammes au moins, puis trois : autant de cartes à prendre. */
+  deux: 0.36,
+  trois: 0.1,
+} as const;
+
+/** Une arme qui évolue souffle tout ce qui l'entoure. */
+export const EVOLUTION = { rayon: 330, degats: 90, recul: 340, fige: 1.1 } as const;
 
 /** Cire nécessaire pour passer du niveau n au niveau n+1. */
 export const cirePourNiveau = (niveau: number): number => {
