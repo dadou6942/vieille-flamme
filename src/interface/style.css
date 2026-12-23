@@ -346,6 +346,8 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .destination strong { display: block; font-size: calc(17px * var(--t)); line-height: 1.15; }
 .destination small { display: block; margin-top: 2px; font-size: calc(14px * var(--t)); line-height: 1.2; color: var(--ambre-clair); }
 .destination > svg { width: 20px; height: 20px; color: var(--brume); }
+.destination.choisie { animation: designer 0.9s; }
+@keyframes designer { 25% { background: #4a3a44; box-shadow: inset 0 0 0 2.5px var(--ambre), 0 0 24px rgba(255, 160, 60, 0.5); } }
 .destination.neuf::after { content: ''; position: absolute; top: -3px; right: 14px; width: 12px; height: 12px; border-radius: 50%; background: var(--ambre); box-shadow: 0 0 10px rgba(255, 150, 50, 0.8); }
 .gravure { display: block; overflow: hidden; width: 62px; height: 46px; border-radius: 15px; }
 .gravure svg { display: block; width: 100%; height: 100%; }
@@ -658,6 +660,21 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .tenu small { font-weight: 700; font-size: calc(15px * var(--t)); color: var(--brume); }
 .tenu.neuf strong, .tenu.neuf small { color: var(--ambre-clair); }
 
+/* ───────── la fin ───────── */
+
+/* le jour se lève d'abord, puis viennent les mots, puis les comptes */
+.finale { text-align: center; justify-content: space-between; background: linear-gradient(rgba(16, 22, 54, 0.5), rgba(16, 22, 54, 0) 30%, rgba(16, 20, 48, 0) 56%, rgba(16, 20, 48, 0.86) 80%); }
+.finale > .dernier { padding-top: 3vh; animation: voiler 2.6s 3s both; }
+.finale h2 { font-size: clamp(40px, 11.6vw, 56px); line-height: 1.02; color: #fff3da; text-wrap: balance; text-shadow: 0 2px 18px rgba(24, 28, 66, 0.75), 0 0 4px rgba(24, 28, 66, 0.5); }
+.finale .heure { margin-top: 10px; font: italic 400 calc(23px * var(--t))/1.2 var(--recit); text-shadow: 0 1px 10px rgba(24, 28, 66, 0.9), 0 0 3px rgba(24, 28, 66, 0.7); animation: voiler 2s 6.2s both; }
+.finale > .chemin { display: grid; gap: 12px; animation: voiler 1.6s 9s both, permettre 0s 9s both; }
+.finale .bilan { margin: 0; }
+.finale .bilan dd { color: var(--ambre-clair); }
+.finale .gain { font-weight: 700; }
+.finale .note { font: italic 400 calc(18.5px * var(--t))/1.25 var(--recit); text-wrap: balance; }
+.finale.vite > .dernier, .finale.vite .heure, .finale.vite > .chemin { animation-duration: 0.5s, 0s; animation-delay: 0s; }
+@keyframes permettre { from { visibility: hidden; } to { visibility: visible; } }
+
 /* ───────── choix ───────── */
 
 .choix { justify-content: flex-start; background: linear-gradient(rgba(7, 11, 26, 0.35), rgba(9, 14, 34, 0.9) 45%); }
@@ -864,6 +881,11 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
   .fin h2 { font-size: calc(32px * var(--t)); }
   .victoire h2 { font-size: calc(42px * var(--t)); }
   .fin .filet { display: none; }
+  .finale > .dernier { padding-top: 0; }
+  .finale h2 { font-size: min(calc(36px * var(--t)), 11vw); }
+  .finale .heure { margin-top: 4px; }
+  .finale > .chemin { gap: 9px; }
+  .finale .note { display: none; }
   .fin .phrase { font-size: calc(17.5px * var(--t)); line-height: 1.2; margin-top: 4px; }
   .bilan { margin-top: 10px; gap: 6px; }
   .bilan > div { padding: 8px 4px 7px; border-radius: 15px; }
@@ -903,3 +925,5 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 }
 
 :root[data-calme] :is(.jauge > *, .medaille, .ecran > *, .carte, .objet, .tuile, .feuille .panneau, .feuille .fond, .scene *) { animation: none !important; }
+:root[data-calme] .ecran.finale > .dernier { animation: voiler 2.6s 3s both !important; }
+:root[data-calme] .ecran.finale > .chemin { animation: voiler 1.6s 9s both, permettre 0s 9s both !important; }

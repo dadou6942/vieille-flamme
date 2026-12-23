@@ -20,8 +20,8 @@ export function lanterne(p: Pose): { x: number; y: number } {
   return { x, y };
 }
 
-/** Le Lampiste, dessiné à chaque image : manteau, chapeau, perche et lanterne. */
-export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string): void {
+/** Le Lampiste, dessiné à chaque image : manteau, chapeau, perche et lanterne. `libre` : il a posé sa lampe. */
+export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string, libre = false): void {
   const m = Math.sin(p.marche) * p.allure;
   const saut = Math.abs(Math.cos(p.marche)) * 1.6 * p.allure;
   const penche = 0.07 * p.allure - 0.04 * p.concentration;
@@ -97,7 +97,7 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string): void
   c.moveTo(6, -8);
   c.lineTo(melanger(11, 6, p.concentration), melanger(-44, -46, p.concentration));
   c.stroke();
-  if (p.concentration < 0.6) {
+  if (p.concentration < 0.6 && !libre) {
     c.lineWidth = 1.2;
     c.beginPath();
     c.moveTo(11, -43);
@@ -145,6 +145,7 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string): void
   c.stroke();
   c.restore();
 
+  if (libre) return;
   // lanterne (hors rotation, elle pend toujours d'aplomb)
   const lp = lanterne(p);
   c.save();

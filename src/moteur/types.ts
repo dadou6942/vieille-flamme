@@ -305,6 +305,10 @@ export type Evenement =
   /** Il est resté après l'aube : la Nuit revient, et souffle les lampes une à une. */
   | { type: 'blanche' }
   | { type: 'eteint'; indice: number }
+  /** La dernière nuit : un Mime allumé, le Veilleur rentré chez lui, la lampe posée. */
+  | { type: 'mimeAllume'; x: number; y: number }
+  | { type: 'adieu' }
+  | { type: 'pose'; x: number; y: number }
   | { type: 'victoire' };
 
 export type Phase = 'jeu' | 'choix' | 'defaite' | 'victoire';

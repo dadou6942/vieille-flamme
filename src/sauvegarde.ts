@@ -5,13 +5,13 @@ import type { TypeEnnemi } from './donnees/ennemis';
 import { NOMBRE_ETOILES } from './donnees/etoiles';
 import { GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, type Emplacement, type Grade, type IdObjet, type Piece } from './donnees/objets';
 import type { IdPresage } from './donnees/presages';
-import { IDS_QUARTIERS, type IdQuartier } from './donnees/quartier';
+import { IDS_QUARTIERS, type IdLieu, type IdQuartier } from './donnees/quartier';
 import { IDS_TALENTS, TALENTS, talentsVides, type RangsTalents } from './donnees/talents';
 import { INDICES, type IdIndice } from './donnees/textes';
 import { appuis, VERRES } from './donnees/vitrail';
-import { armesOuvertes, presagesOuverts, quartierOuvert } from './moteur/cite';
+import { armesOuvertes, presagesOuverts, lieuOuvert } from './moteur/cite';
 
-export const VERSION = 8;
+export const VERSION = 9;
 const CLE = 'dernier-lampiste';
 /** La partie remplacée par un code collé : de quoi revenir en arrière. */
 const CLE_AVANT = 'dernier-lampiste-avant';
@@ -59,7 +59,7 @@ export interface Sauvegarde {
   monuments: IdMonument[];
   presage: IdPresage | null;
   /** Où l'on compte descendre, et ce qu'on a vécu dans chaque quartier. */
-  quartier: IdQuartier;
+  quartier: IdLieu;
   rues: Record<IdQuartier, { nuits: number; aubes: number }>;
   /** Verres posés à Sainte-Veille, par leur place. */
   vitrail: number[];
@@ -72,6 +72,10 @@ export interface Sauvegarde {
   armesAube: IdArme[];
   /** Le plus longtemps qu'on ait tenu après l'aube (s). */
   blanche: number;
+  /** Fois où l'on a posé la lampe : 0 tant que l'histoire n'est pas finie. */
+  fin: number;
+  /** Nuits passées sur la Grand-Place sans voir le jour : la suivante sera un peu plus claire. */
+  veilles: number;
 }
 
 const malleVide = (): Sauvegarde['malle'] => Object.fromEntries(IDS_OBJETS.map((id) => [id, [0, 0, 0, 0]])) as Sauvegarde['malle'];
@@ -84,7 +88,7 @@ export const sauvegardeVide = (): Sauvegarde => ({
   version: VERSION, son: true, reglages: reglagesDeBase(), nuits: 0, victoires: 0, record: 0, meilleurTemps: null, indicesVus: [],
   etincelles: 0, talents: talentsVides(), lampes: 0, arme: 'lanterne', profondeurMax: 1, profondeur: 1,
   malle: malleVide(), portes: rienPorte(), habitants: absents(), monuments: [], presage: null, quartier: 'cendres', rues: ruesVides(),
-  vitrail: [], etoiles: [], etoilesVues: 0, carnet: {}, armesAube: [], blanche: 0,
+  vitrail: [], etoiles: [], etoilesVues: 0, carnet: {}, armesAube: [], blanche: 0, fin: 0, veilles: 0,
 });
 
 type Brut = Record<string, unknown>;
@@ -125,6 +129,8 @@ const MIGRATIONS: Record<number, (s: Brut) => Brut> = {
   6: (s) => ({ ...s, quartier: 'cendres', rues: { cendres: { nuits: nombre(s.nuits, 0), aubes: nombre(s.victoires, 0) } } }),
   // le vitrail, les étoiles, le carnet et la nuit blanche : tout reste à faire
   7: (s) => s,
+  // la dernière nuit s'est ouverte : personne n'a encore posé sa lampe
+  8: (s) => s,
 };
 
 /** Lit une sauvegarde, même abîmée ou ancienne. Ne lève jamais d'erreur. */
@@ -210,11 +216,13 @@ export function decoder(texte: string | null): Sauvegarde {
     etoilesVues: Math.min(etoiles.length, Math.floor(nombre(s.etoilesVues, 0))),
     armesAube: IDS_ARMES.filter((id) => Array.isArray(s.armesAube) && s.armesAube.includes(id)),
     blanche: nombre(s.blanche, 0),
+    fin: Math.floor(nombre(s.fin, 0)),
+    veilles: Math.floor(nombre(s.veilles, 0)),
   };
   // ce qu'on a choisi doit encore être ouvert
   lue.arme = armesOuvertes(lue).find((id) => id === s.arme) ?? vide.arme;
   lue.presage = presagesOuverts(lue).find((id) => id === s.presage) ?? null;
-  lue.quartier = IDS_QUARTIERS.find((id) => id === s.quartier && quartierOuvert(lue, id)) ?? vide.quartier;
+  lue.quartier = ([...IDS_QUARTIERS, 'place'] as const).find((id) => id === s.quartier && lieuOuvert(lue, id)) ?? vide.quartier;
   return lue;
 }
 

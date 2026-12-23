@@ -2,14 +2,17 @@ import { NIVEAU_EVOLUE, PERCHE } from '../donnees/armes';
 import { ENNEMIS, MIME, MOUCHEUR, VEUVE, type TypeEnnemi } from '../donnees/ennemis';
 import { MARCHAND, PROCESSION } from '../donnees/rencontres';
 import { COFFRET, JOUEUR } from '../donnees/lampiste';
+import { DERNIERE } from '../donnees/derniere';
 import { QUARTIERS, REVERBERE, type Quartier } from '../donnees/quartier';
 import { APPARITION } from '../donnees/vagues';
 import { borner, melanger } from '../moteur/geometrie';
+import type { Derniere } from '../moteur/derniere';
 import type { Partie } from '../moteur/partie';
 import type { Ennemi, Evenement } from '../moteur/types';
 import { DALLE, Decor } from './decor';
 import { Eclats } from './eclats';
 import { dessinerBrasiers, dessinerCortege, dessinerEtoiles, dessinerFils, dessinerFlammesDeQueue, dessinerSouffle, type Regard } from './effets';
+import { dessinerCompagnon, dessinerPoteau, feuxDe } from './derniere';
 import { dessinerLampiste, lanterne, type Pose } from './lampiste';
 import { dessinerDangers } from './dangers';
 import { Canaux } from './canaux';
@@ -20,6 +23,7 @@ import type { Lieu } from './lieu';
 import { Lumiere, type Fanal } from './lumiere';
 import { AMBRE, AMBRE_CLAIR, ENCRE, FROID, GLOIRE, GLOIRE_FROIDE, SANG, type Pinceau } from './outils';
 import { Particules } from './particules';
+import { Place } from './place';
 import { Silhouettes, type Image } from './silhouettes';
 
 const T = Math.PI * 2;
@@ -110,6 +114,8 @@ export class Rendu {
   private spectre: { type: TypeEnnemi; x: number; y: number; t: number } | null = null;
   /** Ni secousse, ni éclat, ni éclair. */
   private calme = false;
+  /** La dernière nuit, le Veilleur parti : les ombres attendent sans trembler. */
+  private apaisee = false;
   /** Contours nets : un trait clair autour des ombres, une ligne de portée plus forte. */
   contours = false;
   /** Hauteur occupée par les jauges, en pixels : les présages restent dessous. */
@@ -169,7 +175,7 @@ export class Rendu {
       this.quartier = p.quartier;
       this.decor = new Decor(p.quartier);
       const q = p.quartier;
-      this.lieu = q.eaux ? new Canaux(q, this.decor.eau) : q.voies ? new Gare(q) : q.gardien === 'bourdon' ? new Champs() : q.pelouses ? new Jardins(q) : null;
+      this.lieu = q.eaux ? new Canaux(q, this.decor.eau) : q.voies ? new Gare(q) : q.gardien === 'bourdon' ? new Champs() : q.pelouses ? new Jardins(q) : q.id === 'place' ? new Place() : null;
     }
     this.fanaux.clear();
     this.particules.vider();
@@ -367,6 +373,17 @@ export class Rendu {
         this.secouer(6);
         break;
       }
+      case 'mimeAllume':
+        P.gerbe('braise', e.x, e.y - 70, 34, 240, 1.1, 5);
+        E.naitre('anneau', e.x, e.y, 190, 0.8);
+        break;
+      case 'pose':
+        P.gerbe('braise', e.x, e.y - 66, 90, 360, 2, 6);
+        for (const [r, t] of [[220, 1.1], [480, 1.9], [900, 3]] as const) E.naitre('anneau', e.x, e.y, r, t);
+        E.naitre('colonne', e.x, e.y, 46, 1.8);
+        E.naitre('rayons', e.x, e.y - 66, 360, 1.4);
+        this.illuminer(0.8);
+        break;
       default:
     }
   }
@@ -385,6 +402,7 @@ export class Rendu {
     const jy = melanger(j.oy, j.y, alpha);
     this.animer(p, dt, jx, jy);
 
+    this.apaisee = p.apaisee;
     const v = p.gardien ?? p.mere;
     this.entree = v?.geste === 'entree' ? 0.06 + 0.94 * borner(v.t / (v.duree * 0.75), 0, 1) ** 0.6 : (v?.leve ?? 1);
     const R: Regard = { c, p, alpha, t: this.horloge, jx, jy, visible: (x, y, r) => this.visible(x - r, y - r, r * 2, r * 2) };
@@ -484,8 +502,9 @@ export class Rendu {
     this.eclats.avancer(dt);
     this.cadran.t = Math.max(0, this.cadran.t - dt);
     this.coup = Math.max(0, this.coup - dt * 2.6);
-    if (p.phase === 'victoire') this.aube = Math.min(1, this.aube + dt / 5);
-    else if (this.aube > 0) this.aube = Math.max(0, this.aube - dt / 2.4); // il est resté : le jour se referme
+    const jour = p.phase === 'victoire' ? 1 : (p.derniere?.jour ?? 0);
+    if (this.aube < jour) this.aube = Math.min(jour, this.aube + dt / 5);
+    else if (this.aube > jour) this.aube = Math.max(jour, this.aube - dt / 2.4); // il est resté : le jour se referme
     if (p.phase === 'defaite') this.extinction = Math.min(1, this.extinction + dt / 1.3);
 
     const suivi = Math.min(1, dt * 5);
@@ -605,6 +624,34 @@ export class Rendu {
     c.fill();
   }
 
+  /** Ceux qui sont sortis avec leur lampe, les Mimes allumés, et le poteau qui attend. */
+  private dresserDerniere({ c, alpha }: Regard, d: Derniere, ajouter: (y: number, f: () => void) => void): void {
+    for (const k of d.compagnons) {
+      const x = melanger(k.ox, k.x, alpha);
+      const y = melanger(k.oy, k.y, alpha);
+      if (!this.visible(x - 26, y - 56, 52, 62)) continue;
+      ajouter(y, () => {
+        c.save();
+        c.translate(x, y);
+        c.globalAlpha = Math.min(1, k.t * 1.6);
+        c.fillStyle = 'rgba(4,5,12,0.55)';
+        c.beginPath();
+        c.ellipse(0, 1, 11, 4.2, 0, 0, T);
+        c.fill();
+        dessinerCompagnon(c, k.id, k.t * 10.5 + k.y * 0.02, k.allure, k.sens);
+        c.restore();
+      });
+    }
+    for (const l of d.lueurs) if (this.visible(l.x - 20, l.y - 100, 40, 110)) ajouter(l.y, () => this.poser(c, this.sil.reverbere, l.x, l.y, 1, 1, 1, 0, 0));
+    const P = DERNIERE.poteau;
+    if (this.visible(P.x - 20, P.y - 84, 40, 92)) ajouter(P.y, () => {
+      c.save();
+      c.translate(P.x, P.y);
+      dessinerPoteau(c, d.posee);
+      c.restore();
+    });
+  }
+
   private dessinerDebout(R: Regard): void {
     const { c, p, alpha, jx, jy } = R;
     type Piece = { y: number; f: () => void };
@@ -679,10 +726,11 @@ export class Rendu {
         c.save();
         c.translate(jx, jy);
         if (p.joueur.repit > 0 && p.phase === 'jeu') c.globalAlpha = 0.75 + 0.25 * Math.sin(this.horloge * 32);
-        dessinerLampiste(c, this.pose, '#ffb964');
+        dessinerLampiste(c, this.pose, '#ffb964', p.derniere?.posee);
         c.restore();
       },
     });
+    if (p.derniere) this.dresserDerniere(R, p.derniere, (y, f) => pieces.push({ y, f }));
     pieces.sort((a, b) => a.y - b.y);
     for (const q of pieces) q.f();
     c.globalAlpha = 1;
@@ -723,7 +771,7 @@ export class Rendu {
 
   private dessinerOmbre(c: Pinceau, e: Ennemi, x: number, y: number, jx: number, jy: number): void {
     const sens = e.etat === 'feinte' ? 1 : e.dirX < -0.05 ? -1 : 1;
-    if (e.fige > 0) x += Math.sin(this.horloge * 60 + e.phase) * 0.8;
+    if (e.fige > 0 && !this.apaisee) x += Math.sin(this.horloge * 60 + e.phase) * 0.8;
     let dy = 0;
     let penche = 0;
     if (e.type === 'moucheur') {
@@ -810,7 +858,14 @@ export class Rendu {
     const vacille = 1 + (Math.sin(this.horloge * 9.1) * 0.5 + Math.sin(this.horloge * 23.7) * 0.3 + Math.sin(this.horloge * 4.3) * 0.4) * 0.012;
     const l = lanterne(this.pose);
     // la source reste au sol, sous la lanterne : le halo dessiné est la portée exacte de l'arme
-    if (mort > 0.01) L.halo(jx + l.x * 0.4, jy, p.stats.halo * vacille * mort * 1.05, p.murs, 0.3 + 0.7 * mort);
+    const D = p.derniere;
+    if (D?.posee) L.halo(DERNIERE.poteau.x, DERNIERE.poteau.y, p.stats.halo * vacille * 1.4, p.murs);
+    else if (mort > 0.01) L.halo(jx + l.x * 0.4, jy, p.stats.halo * vacille * mort * 1.05, p.murs, 0.3 + 0.7 * mort);
+    if (D) {
+      for (const k of D.compagnons) L.point(melanger(k.ox, k.x, alpha), melanger(k.oy, k.y, alpha) - 4, D.lumiere * 1.28, 0.95 * Math.min(1, k.t));
+      for (const k of D.lueurs) L.point(k.x, k.y - 6, DERNIERE.mime.lumiere * 1.2, 0.9 * Math.min(1, k.t * 2));
+      if (D.etape === 'adieu' && !D.posee) L.point(DERNIERE.poteau.x, DERNIERE.poteau.y - 20, 110, 0.35 + 0.5 * D.pose, D.pose === 0);
+    }
 
     // la lueur froide se noie dans l'ambre : la règle est la même pour un réverbère et pour un Mime
     const horsHalo = (x: number, y: number): number => borner((Math.hypot(x - jx, y - jy) - p.stats.halo * 0.75) / 70, 0, 1);
@@ -906,6 +961,12 @@ export class Rendu {
         poser(r.x, r.y - 71, 24, 0.75 * (1 - r.progres), true);
         if (r.progres > 0) poser(r.x, r.y - 71, 14 + 36 * r.progres, Math.min(1, r.progres * 1.3), false);
       }
+    }
+    const D = p.derniere;
+    if (D) {
+      for (const k of D.compagnons) for (const [fx, fy] of feuxDe(k.id)) poser(k.x + fx * k.sens, k.y + fy, 17 + Math.sin(this.horloge * 12 + k.x + fx) * 1.2, 0.85 * Math.min(1, k.t), false);
+      for (const k of D.lueurs) poser(k.x, k.y - 71, 40 + 4 * Math.sin(this.horloge * 9 + k.phase), Math.min(1, k.t * 2), false);
+      if (D.posee) for (const r of [64, 18]) poser(DERNIERE.poteau.x, DERNIERE.poteau.y - 68, r, 1, false);
     }
     for (const e of p.ennemis) {
       if (e.etat === 'feinte') poser(e.x, e.y - 71, 24, 0.75 * paupiereMime(p.temps, e.phase), true);
@@ -1060,6 +1121,7 @@ export class Rendu {
       c.globalAlpha = 1;
     }
 
+    if (p.derniere?.posee) return; // sa lampe n'est plus à sa main
     // le halo réchauffe la pierre, sans la blanchir
     c.globalAlpha = 0.16 * (1 - this.extinction);
     c.drawImage(GLOIRE, jx - p.stats.halo, jy - p.stats.halo, p.stats.halo * 2, p.stats.halo * 2);
@@ -1267,39 +1329,46 @@ export class Rendu {
       const d = Math.hypot(r.x - p.joueur.x, r.y - p.joueur.y);
       if (d > 260) continue;
       const R = REVERBERE.rayonTenue;
-      const presence = borner((260 - d) / 120, 0, 1);
-      c.save();
-      c.translate(r.x, r.y);
-      if (r.enCours) {
-        // dedans, on est protégé : le cercle s'emplit
-        c.globalAlpha = 0.13 + 0.04 * Math.sin(this.horloge * 4);
-        c.fillStyle = AMBRE_CLAIR;
-        c.beginPath();
-        c.arc(0, 0, R, 0, T);
-        c.fill();
-      }
-      c.globalAlpha = presence * 0.9;
-      c.strokeStyle = FROID;
-      c.lineWidth = 1.6;
+      this.cadranTenue(c, r.x, r.y, R, borner((260 - d) / 120, 0, 1), r.progres, r.enCours, FROID);
+    }
+    const D = p.derniere;
+    if (D?.etape !== 'adieu' || D.posee) return;
+    const P = DERNIERE.poteau;
+    this.cadranTenue(c, P.x, P.y, P.rayon, 1, D.pose, Math.hypot(P.x - p.joueur.x, P.y - p.joueur.y) < P.rayon, AMBRE_CLAIR);
+  }
+
+  private cadranTenue(c: Pinceau, x: number, y: number, R: number, presence: number, progres: number, dedans: boolean, couleur: string): void {
+    c.save();
+    c.translate(x, y);
+    if (dedans) {
+      // dedans, on est protégé : le cercle s'emplit
+      c.globalAlpha = 0.13 + 0.04 * Math.sin(this.horloge * 4);
+      c.fillStyle = AMBRE_CLAIR;
       c.beginPath();
       c.arc(0, 0, R, 0, T);
-      for (let i = 0; i < 48; i++) {
-        const a = (i / 48) * T;
-        const k = i % 4 === 0 ? 7 : 3.5;
-        c.moveTo(Math.cos(a) * R, Math.sin(a) * R);
-        c.lineTo(Math.cos(a) * (R + k), Math.sin(a) * (R + k));
-      }
-      c.stroke();
-      if (r.progres > 0) {
-        c.globalAlpha = 1;
-        c.strokeStyle = AMBRE;
-        c.lineWidth = 6;
-        c.beginPath();
-        c.arc(0, 0, R + 1, -Math.PI / 2, -Math.PI / 2 + r.progres * T);
-        c.stroke();
-      }
-      c.restore();
+      c.fill();
     }
+    c.globalAlpha = presence * 0.9;
+    c.strokeStyle = couleur;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.arc(0, 0, R, 0, T);
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * T;
+      const k = i % 4 === 0 ? 7 : 3.5;
+      c.moveTo(Math.cos(a) * R, Math.sin(a) * R);
+      c.lineTo(Math.cos(a) * (R + k), Math.sin(a) * (R + k));
+    }
+    c.stroke();
+    if (progres > 0) {
+      c.globalAlpha = 1;
+      c.strokeStyle = AMBRE;
+      c.lineWidth = 6;
+      c.beginPath();
+      c.arc(0, 0, R + 1, -Math.PI / 2, -Math.PI / 2 + progres * T);
+      c.stroke();
+    }
+    c.restore();
   }
 
   /** Les fils des Jumelles, les cierges de la procession, l'étal du marchand. */
@@ -1413,6 +1482,7 @@ export class Rendu {
     if (marchand && Math.hypot(marchand.x - jx, marchand.y - jy) < MARCHAND.lueur) guide(marchand.x, marchand.y, 0.75, true);
     const porte = procession?.coffret ? procession.file[PROCESSION.rang]! : null;
     if (porte?.la && !procession!.efface && Math.hypot(porte.x - jx, porte.y - jy) < MARCHAND.lueur) guide(porte.x, porte.y, 0.75, true);
+    if (p.apaisee) guide(DERNIERE.poteau.x, DERNIERE.poteau.y, 1, true);
     const grand = p.gardien ?? p.mere;
     if (grand && !grand.e.mort) guide(grand.e.x, grand.e.y, 1);
     for (const e of p.ennemis) if (e.type === 'sonneur' && e.etat !== 'emerge' && Math.hypot(e.x - jx, e.y - jy) < 640) guide(e.x, e.y - 30, 0.9, false, true);

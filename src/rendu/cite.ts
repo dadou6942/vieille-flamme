@@ -15,6 +15,10 @@ export interface EtatCite {
   aubes: number;
   /** Étoiles remises dans le ciel. */
   etoiles: readonly number[];
+  /** Clarté du ciel, de 0 à 1 : la nuit, puis le jour de la fin. */
+  jour?: number;
+  /** Il a posé sa lampe. */
+  libre?: boolean;
 }
 
 /* La ville est dessinée dans son propre repère : 440 unités de large, l'eau à y = 0, le ciel vers le haut. */
@@ -48,6 +52,8 @@ export class VueCite {
   /** Les fenêtres allumées et leurs halos, recuits seulement quand leur nombre change. */
   private vitres: Calque | null = null;
   private halos: Calque | null = null;
+  /** La ville sous le soleil : une teinte chaude à sa forme, cuite le jour où il se lève. */
+  private dore: Calque | null = null;
   private cuites = -1;
   private horloge = 0;
   /** Part de la ville éclairée, qui rejoint doucement sa vraie valeur : on voit les fenêtres s'allumer. */
@@ -101,11 +107,31 @@ export class VueCite {
     const f = this.fond!;
     c.drawImage(f.toile, -f.l / 2, -HAUT, f.l, f.h);
     this.prolonger(c, l / s / 2);
+    if (e.jour) this.dorer(c, e.jour);
     this.eclairer(c, e);
     this.peindreEau(c, l / s, (h - oy) / s, e);
-    this.peindreQuai(c, l / s, (h - oy) / s);
+    this.peindreQuai(c, l / s, (h - oy) / s, e.jour ?? 0, e.libre ?? false);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.peindreCendres(c, l, h);
+  }
+
+  /** Le soleil passe sur les toits. */
+  private dorer(c: Pinceau, jour: number): void {
+    const f = this.fond!;
+    if (!this.dore) {
+      const d = (this.dore = calque(f.l, f.h, 1));
+      d.c.drawImage(f.toile, 0, 0, f.l, f.h);
+      d.c.globalCompositeOperation = 'source-in';
+      const g = d.c.createLinearGradient(0, HAUT - FLECHES, 0, HAUT);
+      g.addColorStop(0, '#ffc98a');
+      g.addColorStop(0.7, '#e08f7c');
+      g.addColorStop(1, '#a1688c');
+      d.c.fillStyle = g;
+      d.c.fillRect(0, 0, f.l, f.h);
+    }
+    c.globalAlpha = 0.34 * jour;
+    c.drawImage(this.dore.toile, -f.l / 2, -HAUT, f.l, f.h);
+    c.globalAlpha = 1;
   }
 
   /** Écran large : les faubourgs du bord se répètent, en miroir, jusqu'au bout de la rive. */
@@ -135,6 +161,7 @@ export class VueCite {
     this.fenetres = [];
     this.cheminees = [];
     this.cuites = -1;
+    this.dore = null;
     this.vitres = calque(LARGE + 40, HAUT, resolution);
     this.halos = calque(LARGE + 40, HAUT, resolution / 2);
     const f = (this.fond = calque(LARGE + MARGE * 2, HAUT + 6, resolution));
@@ -838,8 +865,9 @@ export class VueCite {
   // ───────────────────────── ciel, eau, quai ─────────────────────────
 
   /** Les étoiles regagnées, froides et fixes. Une constellation entière montre son dessin. */
-  private peindreEtoiles(c: Pinceau, ox: number, oy: number, s: number, etoiles: readonly number[]): void {
+  private peindreEtoiles(c: Pinceau, ox: number, oy: number, s: number, etoiles: readonly number[], force: number): void {
     if (!etoiles.length) return;
+    c.globalAlpha = force;
     const E = 0.62;
     CONSTELLATIONS.forEach(({ places, traits }, k) => {
       const [x0, y0] = AU_CIEL[k]!;
@@ -860,12 +888,12 @@ export class VueCite {
         const [x, y] = en(i);
         const bat = this.mouvementReduit ? 1 : 0.82 + 0.18 * Math.sin(this.horloge * 1.7 + (k * 6 + i) * 2.4);
         const r = 5.4 * s * bat;
-        c.globalAlpha = 0.22 * bat;
+        c.globalAlpha = 0.22 * bat * force;
         c.fillStyle = '#b9ccff';
         c.beginPath();
         c.arc(x, y, r * 1.5, 0, T);
         c.fill();
-        c.globalAlpha = 1;
+        c.globalAlpha = force;
         c.fillStyle = '#eef3ff';
         c.beginPath();
         for (let q = 0; q < 8; q++) {
@@ -878,6 +906,34 @@ export class VueCite {
     });
   }
 
+  /** Il se rallume par le bord, comme une braise sur laquelle on souffle. */
+  private leverSoleil(c: Pinceau, x: number, y: number, r: number, jour: number): void {
+    const k = borner(jour * 1.15, 0, 1);
+    const h = c.createRadialGradient(x, y, r * 0.8, x, y, r * 4.6);
+    h.addColorStop(0, 'rgba(255,226,160,0.75)');
+    h.addColorStop(0.3, 'rgba(255,190,116,0.26)');
+    h.addColorStop(1, 'rgba(255,170,100,0)');
+    c.globalAlpha = k * k;
+    c.fillStyle = h;
+    c.beginPath();
+    c.arc(x, y, r * 4.6, 0, T);
+    c.fill();
+    c.globalAlpha = 1;
+    c.save();
+    c.beginPath();
+    c.arc(x, y, r, 0, T);
+    c.clip();
+    const d = (1 - k) * r * 1.5;
+    const g = c.createRadialGradient(x + d, y + d, 0, x + d, y + d, r * 1.12);
+    g.addColorStop(0, '#fff3cf');
+    g.addColorStop(0.72, '#ffd98f');
+    g.addColorStop(0.93, '#ffb45f');
+    g.addColorStop(1, k < 1 ? 'rgba(255,170,90,0)' : '#ffb45f');
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+    c.restore();
+  }
+
   private peindreCiel(c: Pinceau, l: number, h: number, ox: number, oy: number, s: number, e: EtatCite): void {
     const g = c.createLinearGradient(0, 0, 0, oy);
     g.addColorStop(0, '#080c1d');
@@ -885,11 +941,23 @@ export class VueCite {
     g.addColorStop(1, '#5069b4');
     c.fillStyle = g;
     c.fillRect(0, 0, l, h);
+    const jour = e.jour ?? 0;
+    if (jour > 0) {
+      const m = c.createLinearGradient(0, 0, 0, oy);
+      m.addColorStop(0, '#34508f');
+      m.addColorStop(0.42, '#8a7fae');
+      m.addColorStop(0.78, '#f0a878');
+      m.addColorStop(1, '#ffd59a');
+      c.globalAlpha = jour;
+      c.fillStyle = m;
+      c.fillRect(0, 0, l, h);
+      c.globalAlpha = 1;
+    }
     // le soleil mort : un disque d'encre, et ce qui lui reste de couronne
     const x = ox + 34 * s;
     const y = oy - 372 * s;
     const r = 78 * s;
-    const chaud = borner(e.aubes / 6, 0, 1);
+    const chaud = Math.max(borner(e.aubes / 6, 0, 1), jour);
     const cg = c.createRadialGradient(x, y, r * 0.96, x, y, r * 1.9);
     cg.addColorStop(0, `rgba(${Math.round(melanger(176, 255, chaud))},${Math.round(melanger(200, 206, chaud))},${Math.round(melanger(255, 150, chaud))},0.62)`);
     cg.addColorStop(0.1, `rgba(${Math.round(melanger(130, 255, chaud))},${Math.round(melanger(158, 160, chaud))},${Math.round(melanger(238, 80, chaud))},0.25)`);
@@ -912,7 +980,10 @@ export class VueCite {
       c.lineTo(x - w * 0.97 + (w * w * 0.5) / r, y + i);
     }
     c.stroke();
-    this.peindreEtoiles(c, ox, oy, s, e.etoiles);
+    if (jour > 0) this.leverSoleil(c, x, y, r, jour);
+    c.globalAlpha = 1;
+    if (jour < 1) this.peindreEtoiles(c, ox, oy, s, e.etoiles, 1 - jour);
+    c.globalAlpha = 1;
     // nuages gravés
     c.strokeStyle = 'rgba(150,176,240,0.17)';
     c.lineWidth = 1.1 * s;
@@ -935,6 +1006,17 @@ export class VueCite {
     g.addColorStop(1, '#070b1a');
     c.fillStyle = g;
     c.fillRect(-l / 2, 4, l, h);
+    const jour = e.jour ?? 0;
+    if (jour > 0) {
+      const m = c.createLinearGradient(0, 4, 0, h);
+      m.addColorStop(0, '#f2b083');
+      m.addColorStop(0.3, '#9a7ba6');
+      m.addColorStop(1, '#2c3f78');
+      c.globalAlpha = jour * 0.9;
+      c.fillStyle = m;
+      c.fillRect(-l / 2, 4, l, h);
+      c.globalAlpha = 1;
+    }
     // les reflets : la ville, à l'envers et brisée
     const n = this.nombre(Math.floor(this.montre));
     c.globalCompositeOperation = 'lighter';
@@ -948,6 +1030,11 @@ export class VueCite {
       }
     };
     for (let i = 0; i < n; i += 5) reflet(this.fenetres[i]!.x, 5, 46 + (i % 4) * 12, 0.3);
+    if (jour > 0) {
+      c.fillStyle = '#ffdca0';
+      reflet(34, 74, 128, 0.75 * jour);
+      c.fillStyle = '#ff9f46';
+    }
     BECS.forEach((x, i) => {
       if (e.lampes >= 1 + i * 2) reflet(x, 8, 80, 0.55);
     });
@@ -970,10 +1057,10 @@ export class VueCite {
   }
 
   /** Au premier plan, l'autre rive : le Lampiste regarde sa ville. */
-  private peindreQuai(c: Pinceau, l: number, h: number): void {
+  private peindreQuai(c: Pinceau, l: number, h: number, jour: number, libre: boolean): void {
     const y = 104;
     if (h < y - 60) return;
-    c.fillStyle = '#0c1226';
+    c.fillStyle = `rgb(${Math.round(12 + 34 * jour)},${Math.round(18 + 24 * jour)},${Math.round(38 + 34 * jour)})`;
     c.beginPath();
     c.moveTo(-l / 2, y + 4);
     c.quadraticCurveTo(-60, y - 9, l / 2, y + 7);
@@ -992,10 +1079,12 @@ export class VueCite {
     c.save();
     c.translate(x, y + 2);
     c.scale(1.5, 1.5);
-    dessinerLampiste(c, pose, '#ffc070');
+    dessinerLampiste(c, pose, '#ffc070', libre);
     c.globalCompositeOperation = 'lighter';
-    this.feu(c, lp.x - 3, lp.y, 34 + Math.sin(this.horloge * 9) * 1.2, 0.95);
-    this.feu(c, lp.x - 10, 2, 52, 0.3);
+    if (!libre) {
+      this.feu(c, lp.x - 3, lp.y, 34 + Math.sin(this.horloge * 9) * 1.2, 0.95);
+      this.feu(c, lp.x - 10, 2, 52, 0.3);
+    }
     c.restore();
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';

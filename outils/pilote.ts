@@ -1,6 +1,7 @@
 import { ARMES, IDS_ARMES } from '../src/donnees/armes';
 import { estFelee, estOffre, type IdCarte } from '../src/donnees/ameliorations';
 import { FELEES } from '../src/donnees/felees';
+import { DERNIERE } from '../src/donnees/derniere';
 import { TRAIN } from '../src/donnees/fleaux';
 import { QUARTIERS, REVERBERE, type Quartier } from '../src/donnees/quartier';
 import { Champ } from '../src/moteur/champ';
@@ -27,6 +28,8 @@ export interface Vue extends Point {
   veilleur: Point | null;
   /** Les fils des Jumelles qui balaient la rue. */
   fils: { x1: number; y1: number; x2: number; y2: number; vx: number; vy: number }[];
+  /** La dernière nuit, quand tout est calme : le poteau vide. */
+  poteau: Point | null;
 }
 
 /** Un train qui approche se lit au sol, comme un coup annoncé. */
@@ -40,6 +43,7 @@ export const voir = (p: Partie): Vue => ({
   coffrets: p.coffrets, larmes: p.larmes, dangers: [...p.dangers, ...voiesChaudes(p)], veilleur: (p.gardien ?? p.mere)?.e ?? null,
   fils: p.ennemis.filter((e) => e.lien && e.id < e.lien.id && (e.etat === 'balaie' || e.etat === 'tend'))
     .map((e) => ({ x1: e.x, y1: e.y, x2: e.lien!.x, y2: e.lien!.y, vx: e.viseX, vy: e.viseY })),
+  poteau: p.apaisee ? DERNIERE.poteau : null,
 });
 
 /**
@@ -87,6 +91,7 @@ export class Pilote {
   }
 
   decider(v: Vue): Entree {
+    if (v.poteau) return Math.hypot(v.poteau.x - v.x, v.poteau.y - v.y) < 30 ? ARRET : this.vers(v.poteau, v, 0, 0, 1);
     if (this.style === 'promeneur' || this.style === 'curieux') {
       const but = this.detours[this.detour % this.detours.length]!;
       if (Math.hypot(but.x - v.x, but.y - v.y) < 60) this.detour += 3;

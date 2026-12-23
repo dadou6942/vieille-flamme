@@ -492,6 +492,20 @@ export class Son {
         this.cloche(220, 0.17);
         this.souffle('lowpass', 300, 5000, 0.22, 0.9);
         break;
+      case 'mimeAllume':
+        this.note(587.33, 'triangle', 0.08, 1.6, 0, 0.7);
+        this.note(880, 'sine', 0.05, 1.8, 0.09, 0.7);
+        break;
+      case 'adieu':
+        this.cloche(220, 0.12);
+        this.note(293.66, 'triangle', 0.08, 3, 0.6, 0.8);
+        break;
+      case 'pose':
+        this.cloche(146.83, 0.2);
+        this.souffle('lowpass', 260, 6000, 0.2, 1.6);
+        // l'accord de l'aube sonne en même temps ; celui-ci le prolonge
+        [739.99, 880, 1174.66].forEach((f, i) => this.note(f, 'triangle', 0.06, 4, 2 + i * 0.5, 0.8));
+        break;
       case 'niveau':
         [0, 2, 4].forEach((k, i) => this.note(GAMME[k]!, 'triangle', 0.1, 1.4, i * 0.09, 0.6));
         break;

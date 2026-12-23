@@ -2,7 +2,7 @@ import type { Sauvegarde } from '../sauvegarde';
 import type { IdArme } from './armes';
 import type { TypeEnnemi } from './ennemis';
 import type { Grade, IdObjet } from './objets';
-import type { IdQuartier } from './quartier';
+import type { IdLieu } from './quartier';
 
 /** Ce que retient une nuit : c'est là-dessus que se comptent les demandes des habitants. */
 export interface BilanNuit {
@@ -20,7 +20,7 @@ export interface BilanNuit {
   profondeur: number;
   presage: boolean;
   /** Où l'on était. */
-  quartier: IdQuartier;
+  quartier: IdLieu;
   /** Durée de la nuit (s). */
   temps: number;
   /** Armes différentes en main, accords réveillés, cartes fêlées prises. */

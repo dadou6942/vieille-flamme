@@ -7,7 +7,7 @@
 import { IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from '../src/donnees/armes';
 import type { BilanNuit } from '../src/donnees/cite';
 import type { IdObjet, Grade, Piece } from '../src/donnees/objets';
-import type { IdQuartier } from '../src/donnees/quartier';
+import type { IdLieu } from '../src/donnees/quartier';
 import type { IdPresage } from '../src/donnees/presages';
 import { etoile, NOMBRE_ETOILES } from '../src/donnees/etoiles';
 import { IDS_TALENTS, TALENTS, type RangsTalents } from '../src/donnees/talents';
@@ -31,7 +31,7 @@ const presage = (process.argv[9] ?? null) as IdPresage | null;
 /** Nuits déjà vécues (variable NUITS) : 0 pour la toute première, sans rien de nouveau. */
 const nuits = Number(process.env.NUITS ?? 0);
 /** Le quartier où l'on descend (variable QUARTIER). */
-const quartier = (process.env.QUARTIER ?? 'cendres') as IdQuartier;
+const quartier = (process.env.QUARTIER ?? 'cendres') as IdLieu;
 /** Verres posés au vitrail (variable VITRAIL, de 0 à 25), et nuit blanche après l'aube (variable BLANCHE). */
 const vitrail = Array.from({ length: Number(process.env.VITRAIL ?? 0) }, (_, i) => i);
 const rester = process.env.BLANCHE !== undefined;

@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium, devices } from '@playwright/test';
 import { estFelee } from '../src/donnees/ameliorations';
 import { TRAIN } from '../src/donnees/fleaux';
-import { QUARTIERS, type IdQuartier } from '../src/donnees/quartier';
+import { QUARTIERS, type IdLieu } from '../src/donnees/quartier';
 import { choisirCarte, Pilote, type Style, type Vue } from './pilote';
 
 const style = (process.argv[2] ?? 'moyen') as Style;
@@ -32,7 +32,7 @@ const cdp = await ctx.newCDPSession(page);
 const { width, height } = page.viewportSize()!;
 const base = { x: width / 2, y: height * 0.76 };
 let pose = false;
-const quartier = QUARTIERS[((sauvegarde ? JSON.parse(sauvegarde) : {}) as { quartier?: IdQuartier }).quartier ?? 'cendres'];
+const quartier = QUARTIERS[((sauvegarde ? JSON.parse(sauvegarde) : {}) as { quartier?: IdLieu }).quartier ?? 'cendres'];
 const pilote = new Pilote(style, 0, quartier);
 let n = 1;
 const prises = new Set<string>();
@@ -57,6 +57,7 @@ const lire = (): Promise<Instantane> => page.evaluate(() => {
     coffrets: p.coffrets.map(({ x, y, pris }) => ({ x, y, pris })),
     larmes: p.larmes.map(({ x, y, vx, vy }) => ({ x, y, vx, vy })),
     dangers: p.dangers.map((d) => ({ ...d })),
+    poteau: p.apaisee ? { x: 1300, y: 1270 } : null,
     rames: (p.train?.rames ?? []).filter((r) => p.train!.alerte(r) > 0.35).map((r) => r.voie.c),
     fils: p.ennemis.filter((e) => e.lien && e.id < e.lien.id && (e.etat === 'balaie' || e.etat === 'tend')).map((e) => ({ x1: e.x, y1: e.y, x2: e.lien!.x, y2: e.lien!.y, vx: e.viseX, vy: e.viseY })),
     marchand: p.offrande === 'marchand', procession: !!p.rencontres.procession, la: [...new Set(p.ennemis.filter((e) => Math.hypot(e.x - p.joueur.x, e.y - p.joueur.y) < 170).map((e) => e.type))],

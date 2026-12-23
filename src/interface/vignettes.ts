@@ -1,4 +1,4 @@
-import type { IdQuartier } from '../donnees/quartier';
+import type { IdLieu } from '../donnees/quartier';
 
 /* Chaque quartier en une petite gravure : le ciel, une silhouette, et une seule lumière chaude. */
 
@@ -12,7 +12,7 @@ const gravure = (ciel: string, lueur: [number, number], corps: string): string =
     <circle cx="${lueur[0]}" cy="${lueur[1]}" r="2.6" fill="#ffe2ac"/>
   </svg>`;
 
-export const VIGNETTES: Record<IdQuartier, string> = {
+export const VIGNETTES: Record<IdLieu, string> = {
   // des toits de guingois, un réverbère
   cendres: gravure('#4a5f9e', [70, 27], `
     <path d="M0 72V38l11-15 12 14v-9l9-16 10 17v9l8-8 9 11v31z"/>
@@ -50,4 +50,13 @@ export const VIGNETTES: Record<IdQuartier, string> = {
     <path d="M0 60V48c4-4 8 1 12-2s9 1 12-1v15z"/>
     <path d="M22 62h20v-5H22zM26 57l2-20c-3-3-3-8 1-9-2-8 9-8 7 0 4 1 4 6 1 9l2 20z" fill="#aab6d8" stroke-width="1.600"/>
     <path d="M0 60h96v12H0z" fill="#20284a" stroke="none"/><path d="M6 66h20M36 68h26M70 65h18" stroke="#8c99c8" stroke-width="1.300" opacity=".7"/>`),
+  // une place, un poteau vide, et des lampes qui viennent de partout
+  place: gravure('#5a62a6', [48, 58], `
+    <path d="M0 52V22l8-9 9 9v-7l8-7 8 8v36zM96 52V20l-9-10-8 10v-6l-8-6-8 8v36z"/>
+    <path d="M38 52V24l10-17 10 17v28z" fill="#4a5594" stroke="none"/>
+    <path d="M48 7V2M45.5 4h5" stroke-width="1.6"/>
+    <path d="M0 50h96v22H0z" fill="#232c5c" stroke="none"/>
+    <path d="M48 62V31M43 62h10M43.5 30h9" fill="none" stroke-width="2.6"/>
+    <path d="M20 66v-9c0-4 5-4 5 0v9zM33 70v-9c0-4 5-4 5 0v9zM60 70v-9c0-4 5-4 5 0v9zM73 66v-9c0-4 5-4 5 0v9z"/>
+    <g fill="#ffd48a" stroke="none"><circle cx="28" cy="59" r="2.2"/><circle cx="41" cy="63" r="2.2"/><circle cx="57" cy="63" r="2.2"/><circle cx="70" cy="59" r="2.2"/></g>`),
 };

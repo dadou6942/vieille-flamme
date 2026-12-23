@@ -13,7 +13,7 @@ import { Interface, type Gains, type Restee, type Vue } from './interface/interf
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { JAUGES, Rendu } from './rendu/rendu';
-import { armeOuverte, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, porter, quartierOuvert, quartiersOuverts, remettre, saluer, trouvailles } from './moteur/cite';
+import { armeOuverte, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, porter, lieuOuvert, quartiersOuverts, remettre, saluer, trouvailles } from './moteur/cite';
 import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
@@ -25,7 +25,7 @@ import type { Air } from './son/musique';
 import { Son } from './son/son';
 
 /** `mesure` : l'essai de fluidité des réglages. */
-type Etat = 'seuil' | 'jeu' | 'pause' | 'choix' | 'fin' | 'mesure';
+type Etat = 'seuil' | 'jeu' | 'pause' | 'choix' | 'fin' | 'finale' | 'mesure';
 
 const params = new URLSearchParams(location.search);
 const essai = params.has('essai');
@@ -42,7 +42,7 @@ const commandes = new Commandes(toile);
 const cite = new VueCite();
 /** Où tombe l'eau à l'écran, et la place laissée au-dessus des flèches (pixels). */
 const CADRES: Record<Vue, { eau: number; haut: number }> = {
-  premier: { eau: 0.67, haut: 196 }, seuil: { eau: 0.5, haut: 112 }, cite: { eau: 0.325, haut: 66 },
+  premier: { eau: 0.67, haut: 196 }, seuil: { eau: 0.5, haut: 112 }, cite: { eau: 0.325, haut: 66 }, finale: { eau: 0.62, haut: 216 },
 };
 let vue: Vue = 'premier';
 
@@ -51,6 +51,13 @@ function cadre(h: number): { eau: number; haut: number } {
   const c = CADRES[vue];
   const haut = c.haut + ecran.haut;
   const eau = c.eau + ecran.haut / 2 / h;
+  if (vue === 'finale') {
+    // la ville tient entre les mots et les comptes, et l'on voit encore celui qui la regarde
+    const mots = document.querySelector<HTMLElement>('.dernier');
+    const comptes = document.querySelector<HTMLElement>('.chemin');
+    if (h <= 500) return { eau: 0.62, haut: 40 };
+    if (mots && comptes) return { eau: (comptes.offsetTop - (h > 700 ? 98 : 64)) / h, haut: mots.offsetTop + mots.offsetHeight + 26 };
+  }
   const panneau = vue === 'seuil' ? document.querySelector<HTMLElement>('.seuil .pied')?.offsetTop : undefined;
   if (!panneau) return { eau, haut };
   if (panneau < 200) return { eau: 0.62, haut: 40 }; // téléphone couché : la ville passe derrière le panneau
@@ -69,6 +76,9 @@ let elan = 1;
 let finDans = 0;
 let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [], quartiers: [], etoiles: [], pages: [] };
 let restee: Restee | null = null;
+/** Clarté du ciel au-dessus de la cité, de 0 à 1. Une fois la lampe posée, il en reste toujours un peu. */
+let jour = 0;
+const AUBE_GARDEE = 0.4;
 
 /** Un niveau gagné éclaire la rue un court instant, puis viennent les cartes (s). */
 let attenteChoix = 0;
@@ -93,7 +103,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
   jouer() {
     son.reveiller();
     partie = new Partie(nouvelleGraine(), {
-      arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, quartier: save.quartier,
+      arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, quartier: save.quartier, veilles: save.fin ? 0 : save.veilles,
       pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
     });
     rendu.recommencer(partie);
@@ -107,8 +117,8 @@ const ui = new Interface(document.querySelector('#interface')!, {
     ui.indiquer('marcher');
     ui.indiquer('lueur');
     if (save.nuits > 0) {
-      ui.nommer(partie.quartier.nom, partie.quartier.phrase);
-      ui.indiquer('ailleurs');
+      ui.nommer(partie.quartier.nom, partie.derniere && save.veilles && !save.fin ? TEXTES.derniere.huile : partie.quartier.phrase);
+      if (!partie.derniere) ui.indiquer('ailleurs');
     }
   },
   pause: suspendre,
@@ -175,7 +185,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     enregistrer(save);
   },
   allerA(id) {
-    if (!quartierOuvert(save, id)) return;
+    if (!lieuOuvert(save, id)) return;
     save.quartier = id;
     enregistrer(save);
   },
@@ -291,7 +301,7 @@ function revenirAuSeuil(): void {
   ui.montrerSeuil();
 }
 
-function conclure(victoire: boolean, attente = victoire ? 5.6 : 1.9): void {
+function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 : 5.6) : 1.9): void {
   etat = 'fin';
   finDans = attente;
   commandes.lacher();
@@ -305,19 +315,21 @@ function conclure(victoire: boolean, attente = victoire ? 5.6 : 1.9): void {
   const avances = compterNuit(save, nuit); // d'abord ceux qui étaient déjà là
   const objets = trouvailles(new Alea(nouvelleGraine()), nuit, save, partie.presage.objets);
   save.lampes += partie.nbAllumes;
-  const rue = save.rues[partie.quartier.id];
+  const { id: ou } = partie.quartier;
+  const rue = ou === 'place' ? { nuits: 0, aubes: 0 } : save.rues[ou];
   rue.nuits++;
+  if (partie.derniere) save[victoire ? 'fin' : 'veilles']++;
   if (victoire) {
     rue.aubes++;
     save.victoires++;
-    save.meilleurTemps = Math.min(save.meilleurTemps ?? Infinity, partie.temps);
+    if (!partie.derniere) save.meilleurTemps = Math.min(save.meilleurTemps ?? Infinity, partie.temps);
     if (!save.armesAube.includes(partie.armeDeDepart)) save.armesAube.push(partie.armeDeDepart);
   }
   const pages = remplirCarnet(save, partie.bilan.tues);
   gains = {
     etincelles: partie.etincelles,
     armes: IDS_ARMES.filter((id) => armeOuverte(id, save) && !ouvertes.includes(id)),
-    profondeur: victoire && partie.profondeur === save.profondeurMax,
+    profondeur: victoire && !partie.derniere && partie.profondeur === save.profondeurMax,
     objets, avances,
     quartiers: quartiersOuverts(save).filter((id) => !rouverts.includes(id)),
     retours: IDS_HABITANTS.filter((id) => estRevenu(save, id) && !presents.includes(id)),
@@ -327,6 +339,11 @@ function conclure(victoire: boolean, attente = victoire ? 5.6 : 1.9): void {
   for (const o of objets) ajouter(save, o);
   if (gains.profondeur) save.profondeurMax++;
   gains.etoiles = releverEtoiles(save, nuit);
+  if (partie.derniere && victoire) {
+    save.quartier = 'cendres'; // demain, on ira où l'on voudra
+    jour = 0;
+    ui.nommer('', TEXTES.derniere.pose);
+  }
   enregistrer(save);
 }
 
@@ -377,12 +394,20 @@ function recevoir(e: Evenement): void {
       break;
     }
     case 'gardien':
-      ui.nommer('', GRANDS[e.ennemi]!.entree); // son nom est déjà sur sa jauge
+      ui.nommer('', (partie.derniere && TEXTES.derniere.echos[e.ennemi]) || GRANDS[e.ennemi]!.entree); // son nom est déjà sur sa jauge
       ui.indiquer(e.ennemi === 'mere' ? 'mere' : 'brulure');
       break;
     case 'mortGardien':
       if (e.ennemi === 'mere') ui.dire(TEXTES.mereVaincue);
       gel = 0.12;
+      break;
+    case 'mimeAllume':
+      if (partie.derniere?.lueurs.length === 1) ui.dire(TEXTES.derniere.mime);
+      break;
+    case 'adieu':
+      ui.nommer('', TEXTES.derniere.adieu);
+      ui.dire(TEXTES.derniere.chacun);
+      ui.dire(TEXTES.derniere.poteau);
       break;
     case 'glas':
       ui.indiquer('sonneur', true);
@@ -484,6 +509,7 @@ function surveiller(dt: number): void {
 /** L'air du moment. La boîte se tait quand la Nuit gagne, et entre la dernière lampe et le gardien. */
 function air(): Air {
   if (etat === 'seuil') return 'seuil';
+  if (etat === 'finale' || partie.apaisee) return 'aube';
   if (etat === 'mesure') return 'rien';
   if (partie.phase === 'victoire') return 'aube';
   if (partie.phase === 'defaite' || etat === 'fin') return 'rien';
@@ -522,20 +548,26 @@ function image(maintenant: number): void {
     if (attenteChoix <= 0) ui.montrerChoix(partie);
   } else if (etat === 'fin' && finDans > 0) {
     finDans -= dt;
+    if (partie.derniere) ui.animer(dt);
     if (finDans <= 0) {
-      if (partie.blanche !== null && restee) ui.montrerFinBlanche(restee);
+      if (partie.derniere?.posee) {
+        etat = 'finale';
+        ui.montrerFinale(gains.etincelles);
+      } else if (partie.blanche !== null && restee) ui.montrerFinBlanche(restee);
       else ui.montrerFin(partie, partie.phase === 'victoire', gains);
     }
   }
 
   const fige = etat === 'pause' || (etat === 'choix' && attenteChoix <= 0);
-  if (etat === 'seuil') {
+  if (etat === 'seuil' || etat === 'finale') {
+    jour = etat === 'finale' ? Math.min(1, jour + dt / 9) : save.fin ? Math.max(AUBE_GARDEE, jour - dt / 2) : 0;
     rendu.peindre((c, l, h, dpr) => {
       const { eau, haut } = cadre(h);
       cite.dessiner(c, l, h, dpr, dt, {
         lampes: save.lampes, aubes: save.victoires, etoiles: save.etoiles,
         habitants: IDS_HABITANTS.filter((id) => estRevenu(save, id)),
         monuments: IDS_MONUMENTS.filter((id) => monumentAllume(save, id)),
+        jour, libre: etat === 'finale',
       }, eau, haut);
     });
   } else if (mesure) {

@@ -5,7 +5,7 @@ import type { TypeEnnemi } from '../donnees/ennemis';
 import { CONSTELLATIONS, NOMBRE_ETOILES, PRIX_ETOILE, etoile } from '../donnees/etoiles';
 import { GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, PAR_FONTE, PRIX_COMPLEMENT, TROUVAILLES, type Grade, type IdObjet, type Piece } from '../donnees/objets';
 import { IDS_PRESAGES, PRESAGES, type IdPresage } from '../donnees/presages';
-import { IDS_QUARTIERS, QUARTIERS, type IdQuartier } from '../donnees/quartier';
+import { IDS_QUARTIERS, QUARTIERS, type IdLieu, type IdQuartier } from '../donnees/quartier';
 import { IDS_TALENTS } from '../donnees/talents';
 import { appuis, prixVerre, VERRES, VITRAIL_OUVERT } from '../donnees/vitrail';
 import type { Sauvegarde } from '../sauvegarde';
@@ -93,6 +93,13 @@ export function quartierOuvert(s: Pick<Sauvegarde, 'lampes' | 'rues'>, id: IdQua
   const avant = IDS_QUARTIERS[IDS_QUARTIERS.indexOf(id) - 1];
   return !avant || s.lampes >= QUARTIERS[id].ouverture || s.rues[avant].aubes > 0;
 }
+/** La dernière nuit : toute la cité est rallumée, et chaque quartier a vu l'aube. */
+export const derniereOuverte = (s: Pick<Sauvegarde, 'lampes' | 'rues'>): boolean => lampesManquantes(s) === 0 && sansAube(s).length === 0;
+/** Réverbères qui manquent encore pour que toute la cité soit rallumée. */
+export const lampesManquantes = (s: Pick<Sauvegarde, 'lampes'>): number => Math.max(0, Math.max(...IDS_MONUMENTS.map((id) => MONUMENTS[id].lampes)) - s.lampes);
+/** Les quartiers qui attendent encore leur première aube. */
+export const sansAube = (s: Pick<Sauvegarde, 'rues'>): IdQuartier[] => IDS_QUARTIERS.filter((id) => s.rues[id].aubes === 0);
+export const lieuOuvert = (s: Pick<Sauvegarde, 'lampes' | 'rues'>, id: IdLieu): boolean => (id === 'place' ? derniereOuverte(s) : quartierOuvert(s, id));
 export const quartiersOuverts = (s: Pick<Sauvegarde, 'lampes' | 'rues'>): IdQuartier[] => IDS_QUARTIERS.filter((id) => quartierOuvert(s, id));
 /** Ouvert, mais on n'y est jamais allé. */
 export const quartierNeuf = (s: Sauvegarde, id: IdQuartier): boolean => id !== 'cendres' && quartierOuvert(s, id) && s.rues[id].nuits === 0;

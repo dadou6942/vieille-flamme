@@ -11,10 +11,10 @@ import { IDS_TALENTS, prixTalent, TALENTS, type IdTalent } from '../donnees/tale
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type IdHabitant } from '../donnees/cite';
 import { EMPLACEMENTS_OBJETS, GRADES, IDS_EMPLACEMENTS, OBJETS, type Piece } from '../donnees/objets';
 import { PRESAGES } from '../donnees/presages';
-import { IDS_QUARTIERS, QUARTIERS, type IdQuartier } from '../donnees/quartier';
+import { IDS_QUARTIERS, QUARTIERS, type IdLieu, type IdQuartier } from '../donnees/quartier';
 import { GRANDS, INDICES, TEXTES, type IdIndice } from '../donnees/textes';
 import { VERRES } from '../donnees/vitrail';
-import { armeOuverte, avanceeDe, citeAppelle, demandeDe, demandePrete, estRevenu, malleAppelle, monumentsPrets, peutPoser, prochainMonument, quartierNeuf, quartierOuvert, quiConfie, vitrailOuvert } from '../moteur/cite';
+import { armeOuverte, avanceeDe, citeAppelle, demandeDe, demandePrete, derniereOuverte, estRevenu, lampesManquantes, lieuOuvert, malleAppelle, monumentsPrets, peutPoser, prochainMonument, quartierNeuf, quartierOuvert, quartiersOuverts, quiConfie, sansAube, vitrailOuvert } from '../moteur/cite';
 import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
 import { ouvrirVitrail } from './pages';
@@ -36,8 +36,11 @@ export const suivi = (id: IdHabitant, progres: number, but: number, texte: strin
     ${but > 1 ? `<span class="compte">${progres} / ${but}</span><span class="mesure" role="meter" aria-valuenow="${progres}" aria-valuemax="${but}" aria-label="${texte}"><i style="--p:${progres / but}"></i></span>` : ''}
   </li>`;
 
+/** Les quartiers qui attendent encore leur première aube, en une phrase. */
+const manqueAubes = (s: Sauvegarde): string => TEXTES.derniere.aubes(sansAube(s).map((id) => minuscule(QUARTIERS[id].nom)));
+
 /** Ce qu'on regarde entre deux nuits : cela décide du cadrage de la ville. */
-export type Vue = 'premier' | 'seuil' | 'cite';
+export type Vue = 'premier' | 'seuil' | 'cite' | 'finale';
 
 /** Les quatre lieux entre deux nuits, toujours sous le pouce. */
 const LIEUX = ['seuil', 'atelier', 'malle', 'cite'] as const;
@@ -84,7 +87,7 @@ export interface Actions extends ActionsCite, Pick<ActionsReglages, 'regler' | '
   /** Ce qu'on prépare au seuil. */
   prendreArme(id: IdArme): void;
   descendre(profondeur: number): void;
-  allerA(id: IdQuartier): void;
+  allerA(id: IdLieu): void;
   apprendre(id: IdTalent): boolean;
   basculerSon(): boolean;
 }
@@ -258,6 +261,12 @@ export class Interface {
       if ('malle' in b.dataset) this.montrerMalle();
       if ('cite' in b.dataset) this.montrerCite();
       if ('ou' in b.dataset) this.montrerQuartiers(e);
+      if ('place' in b.dataset) {
+        this.actions.allerA('place');
+        b.outerHTML = insecable(this.objectif());
+        this.rafraichirPreparatifs(e);
+        e.querySelector('.destination')!.classList.add('choisie');
+      }
     });
     this.hud.hidden = true;
     this.effacerIndices();
@@ -306,7 +315,20 @@ export class Interface {
     const profondeur = (): string => (s.profondeurMax > 1
       ? `<div class="profondeur"><button class="rond" data-pas="-1" aria-label="${O.moins}" ${s.profondeur <= 1 ? 'disabled' : ''}>−</button><span role="status">${TEXTES.profondeur(s.profondeur)}</span><button class="rond" data-pas="1" aria-label="${O.plus}" ${s.profondeur >= s.profondeurMax ? 'disabled' : ''}>+</button></div><p class="note">${O.profondeur}</p>`
       : '');
-    const corps = (): string => `<h2>${O.titre}</h2><ul>${IDS_QUARTIERS.map(ligne).join('')}</ul>${profondeur()}`;
+    const D = TEXTES.derniere;
+    const place = (): string => {
+      const ouverte = derniereOuverte(s);
+      const manque = lampesManquantes(s);
+      const reste = manque > 0 ? D.lampes(manque) : manqueAubes(s);
+      return `
+        <li><button class="lieu-dit grande ${ouverte ? '' : 'close'}" data-quartier="place" aria-pressed="${s.quartier === 'place'}" ${ouverte ? '' : 'aria-disabled="true"'}>
+          <span class="gravure">${VIGNETTES.place}</span>
+          <span><strong>${QUARTIERS.place.nom}</strong><small>${ouverte ? D.nuit : D.promesse}</small>${ouverte ? (s.fin ? `<b>${D.faite(s.fin)}</b>` : `<b class="nouveau">${O.neuf}</b>`) : `<b>${reste}</b>`}</span>
+          ${ouverte ? `<i class="choix-fait">${COCHE}</i>` : `<i class="cadenas">${CADENAS}</i>`}
+        </button></li>`;
+    };
+    // on n'en parle que quand la ville a commencé à s'ouvrir
+    const corps = (): string => `<h2>${O.titre}</h2><ul>${IDS_QUARTIERS.map(ligne).join('')}${quartiersOuverts(s).length > 2 ? place() : ''}</ul>${profondeur()}`;
     const f = ouvrirFeuille(O.titre, 'quartiers', corps());
     f.addEventListener('click', (ev) => {
       const b = (ev.target as Element).closest<HTMLElement>('[data-quartier], [data-pas]');
@@ -317,8 +339,8 @@ export class Interface {
         repeindreFeuille(corps());
         f.querySelector<HTMLElement>(`[data-pas="${pas}"]`)?.focus({ preventScroll: true });
       } else {
-        const id = b.dataset.quartier as IdQuartier;
-        if (!quartierOuvert(s, id)) return;
+        const id = b.dataset.quartier as IdLieu;
+        if (!lieuOuvert(s, id)) return;
         this.actions.allerA(id);
         fermerFeuille();
       }
@@ -348,7 +370,8 @@ export class Interface {
     const pret = IDS_HABITANTS.find((id) => demandePrete(s, id));
     if (pret) return ligne('neuf', C.attend(HABITANTS[pret].nom));
     const suivant = prochainMonument(s);
-    if (!suivant) return ligne('', C.tout);
+    if (derniereOuverte(s) && !s.fin && s.quartier !== 'place') return `<button class="objectif neuf appel" data-place><span class="tuile">${LAMPE}</span><span class="dit">${TEXTES.derniere.appel}</span>${CHEVRON}</button>`;
+    if (!suivant) return ligne('', s.fin ? TEXTES.derniere.apres : sansAube(s).length ? manqueAubes(s) : C.tout);
     const m = MONUMENTS[suivant];
     const avant = IDS_MONUMENTS[IDS_MONUMENTS.indexOf(suivant) - 1];
     const depuis = avant ? MONUMENTS[avant].lampes : 0;
@@ -372,8 +395,8 @@ export class Interface {
       return `<button data-malle aria-label="${EMPLACEMENTS_OBJETS[k]} : ${p ? `${OBJETS[p.id].nom}, ${GRADES[p.grade]}` : TEXTES.porteRien}">${p ? vignette(p) : '<span class="objet vide"></span>'}<small>${EMPLACEMENTS_OBJETS[k]}</small></button>`;
     };
     const q = QUARTIERS[s.quartier];
-    const nuit = [TEXTES.profondeur(s.profondeur), ...(s.presage ? [PRESAGES[s.presage].nom] : [])].join(' · ');
-    const neuf = IDS_QUARTIERS.some((id) => quartierNeuf(s, id));
+    const nuit = s.quartier === 'place' ? TEXTES.derniere.nuit : [TEXTES.profondeur(s.profondeur), ...(s.presage ? [PRESAGES[s.presage].nom] : [])].join(' · ');
+    const neuf = IDS_QUARTIERS.some((id) => quartierNeuf(s, id)) || (derniereOuverte(s) && !s.fin && s.quartier !== 'place');
     return `
       <div class="bagage">
         <button class="depart" data-armes aria-label="${TEXTES.changerArme(ARMES[s.arme].nom)}"><span class="objet g2">${ICONES[s.arme]}<i>${CHANGER}</i></span><small>${ARMES[s.arme].nom}</small></button>
@@ -576,7 +599,7 @@ export class Interface {
     const t = victoire ? TEXTES.victoire : TEXTES.defaite;
     const texte = victoire
       ? `${GRANDS[p.quartier.gardien]!.fin}<br>${TEXTES.victoire.phrase}`
-      : TEXTES.defaite.phrases[Math.floor(Math.random() * TEXTES.defaite.phrases.length)]!;
+      : p.derniere ? TEXTES.derniere.defaite : TEXTES.defaite.phrases[Math.floor(Math.random() * TEXTES.defaite.phrases.length)]!;
     const b = TEXTES.bilan;
     const s = this.save;
     const C = TEXTES.cite;
@@ -636,6 +659,34 @@ export class Interface {
       ...(etoiles.length > 1 ? [ciel.neuves(etoiles.length)] : etoiles.map((i) => ciel.neuve(etoile(i).nom))),
       ...(pages.length > 1 ? [carnet.neuves(pages.length)] : pages.map((k) => carnet.neuve(CARNET.find((p) => p.type === k)!.nom))),
     ];
+  }
+
+  /** Après la dernière lampe : le titre, l'heure, puis le chemin parcouru. */
+  montrerFinale(etincelles: number): void {
+    const D = TEXTES.derniere;
+    const s = this.save;
+    const compte = (n: number, nom: string): string => `<div><dt>${nom}</dt><dd>${n.toLocaleString('fr-FR')}</dd></div>`;
+    const ombres = Object.values(s.carnet).reduce((a, n) => a + (n ?? 0), 0);
+    const e = el(`
+      <section class="ecran finale">
+        <div class="dernier">
+          <h2>${D.titre}</h2>
+          <p class="heure">${D.heure}</p>
+        </div>
+        <div class="chemin">
+          <dl class="bilan" aria-label="${D.chemin}">${compte(s.nuits, D.nuits(s.nuits))}${compte(s.victoires, D.aubesVues(s.victoires))}${compte(s.lampes, D.reverberes)}${compte(ombres, D.ombres)}</dl>
+          <p class="gain">${ETINCELLE}<strong>+${etincelles}</strong> ${TEXTES.bilan.etincelles(etincelles)}</p>
+          <p class="note">${D.reste}</p>
+          <button class="principal" data-seuil>${D.rentrer}</button>
+        </div>
+      </section>`);
+    e.querySelector('[data-seuil]')!.addEventListener('click', () => this.actions.seuil());
+    // un toucher avance le reste
+    e.addEventListener('click', () => e.classList.add('vite'), { once: true });
+    this.hud.hidden = true;
+    this.effacerIndices();
+    this.actions.regarder('finale');
+    this.montrer(e);
   }
 
   montrerFinBlanche(r: Restee): void {

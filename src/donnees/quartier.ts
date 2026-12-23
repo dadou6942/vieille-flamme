@@ -4,6 +4,7 @@ import { CENDRES } from './quartiers/cendres';
 import { CLOCHES } from './quartiers/cloches';
 import { GARE } from './quartiers/gare';
 import { JARDINS } from './quartiers/jardins';
+import { PLACE } from './quartiers/place';
 
 export type TypeBatiment = 'maison' | 'halle' | 'eglise' | 'gare' | 'wagon' | 'beffroi' | 'muret' | 'serre' | 'haie';
 
@@ -59,10 +60,12 @@ export interface FicheReverbere extends Point {
 
 export const IDS_QUARTIERS = ['cendres', 'canaux', 'gare', 'cloches', 'jardins'] as const;
 export type IdQuartier = (typeof IDS_QUARTIERS)[number];
+/** Partout où l'on peut descendre : les quartiers, et la Grand-Place pour la dernière nuit. */
+export type IdLieu = IdQuartier | 'place';
 
 /** Un lieu de la ville : ses murs, et tout ce que la Nuit peut y poser. */
 export interface Quartier {
-  id: IdQuartier;
+  id: IdLieu;
   nom: string;
   /** Ce qu'on en lit avant de partir : une phrase, puis ce qui y guette. */
   phrase: string;
@@ -101,7 +104,7 @@ export interface Quartier {
   rails?: Bande[];
 }
 
-export const QUARTIERS: Record<IdQuartier, Quartier> = { cendres: CENDRES, canaux: CANAUX, gare: GARE, cloches: CLOCHES, jardins: JARDINS };
+export const QUARTIERS: Record<IdLieu, Quartier> = { cendres: CENDRES, canaux: CANAUX, gare: GARE, cloches: CLOCHES, jardins: JARDINS, place: PLACE };
 
 /** Les cinq lampes d'une nuit : ni l'une sur l'autre, ni trop près du départ, et jamais une ronde interminable. */
 export const TIRAGE = {

@@ -5,6 +5,7 @@ import {
   ANCIEN, ENDURCISSEMENT, ENNEMIS, MERE, MIME, MOUCHEUR, PLAFOND_ENNEMIS, PORTEUR, SONNEUR, VEILLEUR, VEUVE, VISITEURS, type TypeEnnemi,
 } from '../donnees/ennemis';
 import { BLANCHE, etincellesBlanches } from '../donnees/blanche';
+import { DERNIERE } from '../donnees/derniere';
 import type { BilanNuit } from '../donnees/cite';
 import { FELEES, IDS_FELEES, TIRAGE_FELEES, type IdFelee } from '../donnees/felees';
 import { cirePourNiveau, COFFRET, EVOLUTION, FIOLE, JOUEUR } from '../donnees/lampiste';
@@ -12,7 +13,7 @@ import type { Effets } from '../donnees/passifs';
 import { effetsPortes, POUVOIRS, pouvoirsPortes, type Piece, type Pouvoirs } from '../donnees/objets';
 import { PRESAGES, type FichePresage, type IdPresage } from '../donnees/presages';
 import { MAREE } from '../donnees/fleaux';
-import { QUARTIERS, REVERBERE, TIRAGE, type Bande, type IdQuartier, type Quartier } from '../donnees/quartier';
+import { QUARTIERS, REVERBERE, TIRAGE, type Bande, type IdLieu, type Quartier } from '../donnees/quartier';
 import { OFFRES, RENCONTRES, type IdOffre } from '../donnees/rencontres';
 import { etincellesGagnees, durete, PROFONDEUR, talentsVides, type RangsTalents } from '../donnees/talents';
 import { APPARITION, ASSAUTS, RYTHME, STAGNATION, VAGUES } from '../donnees/vagues';
@@ -25,6 +26,7 @@ import { Grille } from './grille';
 import { Bourdons, Maree, Statues, Train } from './fleaux';
 import { Mere } from './mere';
 import { Chef, GrandBourdon, Passeur, Tailleuse } from './meneurs';
+import { Derniere } from './derniere';
 import { Rencontres } from './rencontres';
 import { calculerStatistiques, type Statistiques } from './statistiques';
 import { tirerLampes, tirerMimes } from './tirage';
@@ -50,9 +52,11 @@ export interface Preparatifs {
   presage?: IdPresage | null;
   /** Les verres posés à Sainte-Veille. */
   vitrail?: readonly number[];
-  quartier?: IdQuartier;
+  quartier?: IdLieu;
   /** Nuits déjà vécues. La toute première reste la plus simple ; ensuite, la Nuit a plus d'un tour. */
   nuits?: number;
+  /** Nuits déjà passées sur la Grand-Place sans voir le jour. */
+  veilles?: number;
 }
 
 /** Une nuit : tout l'état et toutes les règles, sans aucun affichage. */
@@ -173,13 +177,21 @@ export class Partie {
   private prochaineExtinction = 0;
   private retours: TypeEnnemi[] = [];
   private nbRetours = 0;
+  /** Ce que la dernière nuit a de propre, ou null les autres nuits. */
+  readonly derniere: Derniere | null = null;
   /** Où et depuis quand il s'attarde. */
   private halte = { x: 0, y: 0, t: 0 };
 
-  constructor(graine: number, { arme = 'lanterne', talents = talentsVides(), profondeur = 1, pieces = [], presage = null, vitrail = [], quartier = 'cendres', nuits = 0 }: Preparatifs = {}) {
+  constructor(graine: number, { arme = 'lanterne', talents = talentsVides(), profondeur = 1, pieces = [], presage = null, vitrail = [], quartier = 'cendres', nuits = 0, veilles = 0 }: Preparatifs = {}) {
     this.alea = new Alea(graine);
     const q = (this.quartier = QUARTIERS[quartier]);
     this.nuits = nuits;
+    const derniere = quartier === 'place';
+    if (derniere) {
+      this.derniere = new Derniere(this, veilles);
+      profondeur = DERNIERE.profondeur;
+      presage = null;
+    }
     this.murs = q.batiments;
     this.eaux = q.eaux ?? [];
     this.obstacles = this.eaux.length ? [...q.batiments, ...this.eaux] : q.batiments;
@@ -210,18 +222,18 @@ export class Partie {
     if (this.dons.has('depart')) this.cireRecue = cirePourNiveau(1) - 1;
     this.souffles = this.talents.souffle;
     // la première nuit est toujours la même ; ensuite, les lampes changent de place
-    const lampes = nuits > 0 ? tirerLampes(q, this.alea) : q.reverberes.slice(0, TIRAGE.lampes);
+    const lampes = nuits > 0 && !derniere ? tirerLampes(q, this.alea) : q.reverberes.slice(0, TIRAGE.lampes);
     this.reverberes = lampes.map((r) => ({ ...r, allume: false, progres: 0, enCours: false, reserve: 0, allumeDepuis: 0 }));
     this.fioles = lampes.map((r) => ({ ...r.fiole, age: 0 }));
     if (this.dons.has('fiole')) this.fioles.push({ ...this.placeLibre(q.depart.x + 66, q.depart.y - 20, 14), age: 0 });
-    for (const m of nuits > 0 ? tirerMimes(q, lampes, this.alea) : q.mimes) this.faireNaitre('mime', m.x, m.y);
+    for (const m of nuits > 0 && !derniere ? tirerMimes(q, lampes, this.alea) : q.mimes) this.faireNaitre('mime', m.x, m.y);
     this.coffrets = this.alea.tirer(q.coffrets, COFFRET.nombre + this.pouvoirs.coffret + (this.dons.has('coffret') ? 1 : 0)).map((c) => ({ ...c, pris: false }));
-    if (nuits > 0) {
+    if (nuits > 0 && !derniere) {
       const connus = (['sonneur', 'jumelle', 'porteur'] as const).slice(0, nuits);
       this.visiteurs = this.alea.tirer(connus, connus.length);
     }
     const t = nuits > 0 ? this.alea.suivant() : 1;
-    this.rencontres = new Rencontres(this, nuits === 0 ? null : t < RENCONTRES.deux ? 'deux' : t < (1 + RENCONTRES.deux) / 2 ? 'procession' : 'marchand');
+    this.rencontres = new Rencontres(this, nuits === 0 || derniere ? null : t < RENCONTRES.deux ? 'deux' : t < (1 + RENCONTRES.deux) / 2 ? 'procession' : 'marchand');
   }
 
   /** Le joueur est-il sous la protection d'un réverbère ? */
@@ -273,13 +285,17 @@ export class Partie {
     for (let i = 0; i < this.ennemis.length; i++) this.grille.ajouter(i, this.ennemis[i]!.x, this.ennemis[i]!.y);
 
     this.tenirReverberes(dt);
+    this.derniere?.avancer(dt);
+    if (this.phase !== 'jeu') return; // la lampe est posée
     this.maree?.avancer(dt);
     this.bourdons?.avancer(dt);
     this.statues?.avancer(dt);
     this.bougerEnnemis(dt);
     this.train?.avancer(dt);
-    this.tirer(dt);
-    this.arsenal.avancer(dt);
+    if (!this.apaisee) {
+      this.tirer(dt);
+      this.arsenal.avancer(dt);
+    }
     this.etendreOndes(dt);
     this.bougerLarmes(dt);
     this.frapperDangers(dt);
@@ -289,7 +305,7 @@ export class Partie {
     if (this.phase === 'jeu') this.rencontres.avancer(dt);
     this.attendreGrands(dt);
     if (this.blanche !== null) this.veillerEncore(dt);
-    this.peupler(dt);
+    if (!this.apaisee) this.peupler(dt);
     this.ennemis = this.ennemis.filter((e) => !e.mort);
 
     if (this.vie <= 0 && this.souffles > 0) this.renaitre();
@@ -301,8 +317,12 @@ export class Partie {
     }
     if (this.mere?.e.mort) this.mere = null;
     if (this.gardien?.e.mort) {
+      const { type } = this.gardien.e;
       this.gardien = null;
-      if (this.blanche === null) return this.vaincre();
+      if (this.derniere) {
+        this.derniere.gardienTombe(type);
+        if (this.apaisee) this.apaiser();
+      } else if (this.blanche === null) return this.vaincre();
     }
     this.monterNiveau();
   }
@@ -824,6 +844,7 @@ export class Partie {
     this.statues?.renvoyer(r.x, r.y, s.rayon);
     this.evenements.push({ type: 'allume', indice: i });
     if (this.blanche !== null) return; // après l'aube, plus personne n'attend sous la cinquième
+    if (this.derniere) return this.derniere.allumee(i);
     if (this.nuits > 1 && this.nbAllumes === MERE.lampe) this.attenteMere = MERE.attente;
     if (this.reverberes.every((q) => q.allume) && !this.gardien && this.attenteGardien === null) {
       this.attenteGardien = VEILLEUR.attente;
@@ -986,6 +1007,32 @@ export class Partie {
     this.evenements.push({ type: 'victoire' });
   }
 
+  // ───────────────────────── la dernière nuit ─────────────────────────
+
+  /** Le Veilleur est rentré : plus rien ne frappe, ni d'un côté ni de l'autre. */
+  get apaisee(): boolean {
+    return this.derniere?.etape === 'adieu';
+  }
+
+  private apaiser(): void {
+    this.larmes = [];
+    this.dangers = [];
+    this.arsenal.vider();
+  }
+
+  /** Une ombre s'en va, sans qu'on l'ait touchée. */
+  dissiper(e: Ennemi): void {
+    e.mort = true;
+    this.compter(e.type);
+    this.evenements.push({ type: 'mort', x: e.x, y: e.y, ennemi: e.type, taille: e.taille });
+  }
+
+  /** Il pose sa lampe. Le jour fera le reste. */
+  poserLaLampe(): void {
+    this.evenements.push({ type: 'pose', x: DERNIERE.poteau.x, y: DERNIERE.poteau.y });
+    this.vaincre();
+  }
+
   // ───────────────────────── la nuit blanche ─────────────────────────
 
   /** Les minutes passées à rester, qui pèsent de plus en plus. */
@@ -1001,7 +1048,7 @@ export class Partie {
 
   /** L'aube est là, mais il reste dehors : la Nuit revient, et ne s'arrêtera plus. */
   rester(): boolean {
-    if (this.phase !== 'victoire' || this.blanche !== null) return false;
+    if (this.phase !== 'victoire' || this.blanche !== null || this.derniere) return false;
     this.phase = 'jeu';
     this.blanche = 0;
     this.gardien = null;
@@ -1359,7 +1406,7 @@ export class Partie {
     const veuves = melanger(a.veuves, b.veuves, f) * (this.presage.veuves ?? 1);
     debit *= (1 + PROFONDEUR.debit * this.durete) * (this.presage.debit ?? 1);
     if (this.gardien) debit *= VEILLEUR.debit;
-    debit *= 1 + BLANCHE.debit * this.minutesBlanches;
+    debit *= (1 + BLANCHE.debit * this.minutesBlanches) * (this.derniere?.debit ?? 1);
     if (this.mere) debit *= MERE.debit;
     if (this.reverberes.some((r) => r.enCours)) {
       const assaut = ASSAUTS[Math.min(this.nbAllumes, ASSAUTS.length - 1)]!;

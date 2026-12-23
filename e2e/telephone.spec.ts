@@ -478,6 +478,7 @@ test('le ciel, le carnet et le vitrail s’ouvrent dans la cité, et un verre se
   const poser = page.getByRole('button', { name: /^Poser ce verre/ });
   await expect(poser).toBeVisible();
   // le bouton se touche sans défiler
+  await poser.evaluate((b) => Promise.all(b.closest('.feuille')!.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
   const boite = (await poser.boundingBox())!;
   expect(boite.y + boite.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   await poser.tap();
@@ -516,4 +517,38 @@ test('après l’aube, on peut rester dehors, et le temps tenu se retient', asyn
   // l'aube n'est comptée qu'une fois
   expect(save).toMatchObject({ nuits: 7, victoires: 1 });
   expect(Math.floor(save.blanche)).toBe(65);
+});
+
+test('la dernière nuit : on y est appelé, on pose sa lampe, et le jour se lève', async ({ page }) => {
+  test.setTimeout(60_000);
+  const rue = { nuits: 4, aubes: 1 };
+  await revenirAvec(page, { version: VERSION, lampes: 120, nuits: 30, victoires: 5, monuments: ['pont', 'horloge', 'theatre', 'moulin', 'phare', 'observatoire', 'eglise'], habitants: Object.fromEntries(['ciriere', 'fondeur', 'veuve', 'actrice', 'astronome'].map((k) => [k, { etape: 4, progres: 0, vu: true }])), rues: { cendres: rue, canaux: rue, gare: rue, cloches: rue, jardins: rue } });
+  await page.getByRole('button', { name: /^Cette nuit, personne ne dort/ }).tap();
+  await expect(page.locator('.destination')).toContainText('La Grand-Place');
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  // toutes les lampes, puis le Veilleur
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    p.reverberes.forEach((r, i) => { r.allume = true; r.progres = 1; p.derniere!.allumee(i); });
+    p.derniere!.gardienTombe('veilleur');
+    Object.assign(p.joueur, { x: 1300, y: 1420, ox: 1300, oy: 1420 });
+  });
+  await expect(page.getByText('La porte n’est pas fermée à clé')).toBeVisible();
+  // le reste se fait au pouce : monter vers le poteau, et s'y tenir
+  const { width, height } = page.viewportSize()!;
+  const cdp = await page.context().newCDPSession(page);
+  const doigt = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: width / 2, y }] });
+  await doigt('touchStart', height * 0.75);
+  await doigt('touchMove', height * 0.75 - 50);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Prise).lampiste.partie.joueur.y), { intervals: [50] }).toBeLessThan(1320);
+  await doigt('touchEnd');
+  await expect.poll(async () => (await lire(page)).phase, { timeout: 8000 }).toBe('victoire');
+  await expect(page.getByText('Tu poses la tienne.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'La ville n’a plus besoin de toi' })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Rentrer' }).tap({ timeout: 15_000 });
+  await expect(page.locator('.objectif')).toContainText('La ville veille toute seule');
+  await expect(page.locator('.destination')).toContainText('Les Cendres');
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
+  expect(save).toMatchObject({ fin: 1, veilles: 0, victoires: 6, nuits: 31 });
+  expect(save.rues.place).toBeUndefined();
 });

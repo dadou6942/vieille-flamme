@@ -76,7 +76,7 @@ export const CONSTELLATIONS: readonly Constellation[] = [
       ailleurs('À toute volée', 'Vois l’aube au Champ des cloches', 'cloches'),
       ailleurs('Sous les tilleuls', 'Vois l’aube aux Hauts Jardins', 'jardins'),
       dansLaNuit('La rue s’en charge', 'Laisse la rue dissiper 40 ombres dans une nuit : trains, cloches, mains ou statues', (n) => n.rue >= 40),
-      alAube('Pied sûr', 'Vois l’aube hors des Cendres sans que la rue te blesse', (n) => n.quartier !== 'cendres' && n.coupsDeRue === 0),
+      alAube('Pied sûr', 'Vois l’aube hors des Cendres sans que la rue te blesse', (n) => n.quartier !== 'cendres' && n.quartier !== 'place' && n.coupsDeRue === 0),
     ],
   },
   {
