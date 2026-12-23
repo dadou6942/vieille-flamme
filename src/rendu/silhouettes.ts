@@ -42,52 +42,6 @@ function rampant(c: Pinceau, p: number): void {
   trait(c, 2.4, -7, -5, -10 - o * 3, -8, -12 - o * 4, 0);
 }
 
-/** Fiole d'huile : un flacon ventru, bouché de cire, où dort une petite flamme. */
-function fiole(): HTMLCanvasElement {
-  const { toile, c } = calque(28, 36, 3);
-  c.translate(14, 32);
-  c.beginPath();
-  c.moveTo(-3.4, -22);
-  c.lineTo(-3.4, -17);
-  c.bezierCurveTo(-13, -13, -12, 0, -6, 0);
-  c.lineTo(6, 0);
-  c.bezierCurveTo(12, 0, 13, -13, 3.4, -17);
-  c.lineTo(3.4, -22);
-  c.closePath();
-  c.fillStyle = '#5a2a10';
-  c.fill();
-  c.save();
-  c.clip();
-  c.fillStyle = '#ff9d38';
-  c.fillRect(-13, -11, 26, 12);
-  c.fillStyle = '#ffd27e';
-  c.beginPath();
-  c.ellipse(0, -11, 11, 2.2, 0, 0, T);
-  c.fill();
-  c.fillStyle = '#fff3d2';
-  c.beginPath();
-  c.moveTo(0, -12);
-  c.quadraticCurveTo(5, -5, 0, -2);
-  c.quadraticCurveTo(-5, -5, 0, -12);
-  c.fill();
-  c.restore();
-  c.strokeStyle = ENCRE;
-  c.lineWidth = 2;
-  c.stroke();
-  c.strokeStyle = 'rgba(255,255,255,0.75)';
-  c.lineWidth = 1.3;
-  c.beginPath();
-  c.moveTo(-7.4, -11);
-  c.quadraticCurveTo(-8.6, -6, -6.6, -3);
-  c.stroke();
-  c.fillStyle = '#e9d3a6';
-  c.fillRect(-4.6, -26, 9.2, 5);
-  c.strokeStyle = ENCRE;
-  c.lineWidth = 1.4;
-  c.strokeRect(-4.6, -26, 9.2, 5);
-  return toile;
-}
-
 /** Moucheur : un éteignoir pour tête, une robe de fumée. */
 function moucheur(c: Pinceau, p: number, inspire: boolean): void {
   const o = Math.sin(p * T);
@@ -391,42 +345,6 @@ function veilleur(c: Pinceau, p: number, bras: number, ouvert: number): void {
   for (let i = 0; i < 5; i++) trait(c, 1.6, -7 * ouvert, -92 + i * 15, 0, -88 + i * 15, 7 * ouvert, -92 + i * 15);
 }
 
-/** Coffret de lampiste : bois noir, ferrures claires, une fente de lumière. */
-function coffret(): HTMLCanvasElement {
-  const { toile, c } = calque(40, 34, 3);
-  c.translate(20, 30);
-  c.fillStyle = '#3a2415';
-  c.strokeStyle = ENCRE;
-  c.lineWidth = 2;
-  c.beginPath();
-  c.rect(-15, -13, 30, 13);
-  c.fill();
-  c.stroke();
-  c.beginPath();
-  c.moveTo(-16, -14);
-  c.quadraticCurveTo(-15, -25, 0, -25);
-  c.quadraticCurveTo(15, -25, 16, -14);
-  c.closePath();
-  c.fillStyle = '#4d301b';
-  c.fill();
-  c.stroke();
-  c.fillStyle = '#ffd88f';
-  c.fillRect(-14, -14.4, 28, 2.4);
-  c.strokeStyle = '#d9b479';
-  c.lineWidth = 2;
-  for (const x of [-9, 9]) {
-    c.beginPath();
-    c.moveTo(x, -1);
-    c.lineTo(x, -22);
-    c.stroke();
-  }
-  c.fillStyle = '#f3d79c';
-  c.fillRect(-3, -15, 6, 7);
-  c.fillStyle = ENCRE;
-  c.fillRect(-0.8, -12.5, 1.6, 3);
-  return toile;
-}
-
 /** Cierge planté entre deux pavés. */
 function cierge(): HTMLCanvasElement {
   const { toile, c } = calque(20, 26, 3);
@@ -507,8 +425,6 @@ export class Silhouettes {
   readonly mime = serie(8, (p) => cuire(76, 92, 38, 88, (c) => mime(c, p, 1)));
   readonly mimeEveil = [0.25, 0.55, 0.85].map((e) => cuire(76, 92, 38, 88, (c) => mime(c, 0.1, e)));
   readonly reverbere = cuire(30, 100, 15, 97, reverbere);
-  readonly fiole = fiole();
-  readonly coffret = coffret();
   readonly cierge = cierge();
   readonly encensoir = encensoir();
   readonly veuve = serie(6, (p) => cuire(48, 66, 24, 61, (c) => veuve(c, p, false)));

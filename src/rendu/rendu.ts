@@ -9,11 +9,15 @@ import { borner, melanger } from '../moteur/geometrie';
 import type { Derniere } from '../moteur/derniere';
 import type { Partie } from '../moteur/partie';
 import type { Ennemi, Evenement } from '../moteur/types';
+import { Air } from './air';
 import { DALLE, Decor, QUAI } from './decor';
 import { Eclats } from './eclats';
 import { dessinerBrasiers, dessinerCortege, dessinerEtoiles, dessinerFils, dessinerFlammesDeQueue, dessinerSouffle, type Regard } from './effets';
 import { dessinerCompagnon, dessinerPoteau, feuxDe } from './derniere';
-import { dessinerLampiste, lanterne, type Pose } from './lampiste';
+import { Guides, type But } from './guides';
+import { dessinerLampiste, lanterne, noeud, type Pose } from './lampiste';
+import { poserMorceau } from './planche';
+import { Restes } from './restes';
 import { dessinerDangers } from './dangers';
 import { Canaux } from './canaux';
 import { Champs } from './cloches';
@@ -40,21 +44,6 @@ export function paupiereMime(temps: number, phase: number): number {
     if (u > 0 && u < 0.24) return Math.abs(u / 0.12 - 1);
   }
   return 1;
-}
-
-function clochette(c: Pinceau): void {
-  c.beginPath();
-  c.moveTo(0, -8);
-  c.bezierCurveTo(-5, -7, -4.6, -1, -6, 3);
-  c.lineTo(-8, 5.4);
-  c.lineTo(8, 5.4);
-  c.lineTo(6, 3);
-  c.bezierCurveTo(4.6, -1, 5, -7, 0, -8);
-  c.closePath();
-  c.fill();
-  c.beginPath();
-  c.arc(0, 11, 2, 0, T);
-  c.fill();
 }
 
 /** Le cadre où l'on peint le héros à part, pour qu'il prenne la lumière : ses pieds sont en (46, 74). */
@@ -105,8 +94,10 @@ export class Rendu {
   private perduDepuis = 0;
   readonly particules = new Particules();
   private readonly eclats = new Eclats();
+  private readonly restes = new Restes();
+  private readonly guides = new Guides();
+  private air = new Air(this.quartier.id);
   private fanaux = new Map<number, Fanal>();
-  private cendres = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), v: 0.4 + Math.random(), p: Math.random() * T }));
 
   private largeur = 0;
   private hauteur = 0;
@@ -116,8 +107,8 @@ export class Rendu {
   vh = 800;
   private cx = this.quartier.depart.x;
   private cy = this.quartier.depart.y;
-  private gx = 0;
-  private gy = 0;
+  gx = 0;
+  gy = 0;
   private secousse = 0;
   /** Poussée de la caméra après un coup, et son retour. */
   private readonly elan = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -128,15 +119,17 @@ export class Rendu {
   /** 0 → 1 : le Veilleur sort des pavés. */
   private entree = 1;
   private horloge = 0;
-  private pose: Pose = { sens: 1, marche: 0, allure: 0, concentration: 0, balancier: 0, repit: 0 };
+  private pose: Pose = { sens: 1, volte: 1, marche: 0, allure: 0, concentration: 0, balancier: 0, repit: 0, souffle: 0 };
   private balancierV = 0;
+  /** Son écharpe, point par point, dans la rue : elle a son propre élan. */
+  private echarpe: { x: number; y: number; ax: number; ay: number }[] = [];
+  /** 0 → 1 : une ombre le cache, on le redessine par-dessus. */
+  private cache = 0;
   /** Rougeur au bord de l'écran après un coup. */
   private coup = 0;
   /** 0 → 1 : le quartier se rallume après la victoire. */
   private aube = 0;
   private extinction = 0;
-  /** Un grand vaincu, le temps qu'il s'efface. */
-  private spectre: { type: TypeEnnemi; x: number; y: number; t: number } | null = null;
   /** Ni secousse, ni éclat, ni éclair. */
   private calme = false;
   /** La dernière nuit, le Veilleur parti : les ombres attendent sans trembler. */
@@ -220,6 +213,7 @@ export class Rendu {
     this.calme = calme;
     this.eclats.calme = calme;
     this.particules.densite = calme ? 0.4 : 1;
+    this.air.calme = calme;
   }
 
   private get lumiere(): CarteLumiere {
@@ -264,6 +258,8 @@ export class Rendu {
     if (this.gl) this.gl.oublier(this.decor.toiles());
     this.decor = new Decor(q);
     this.gl?.attendre(this.decor.toiles());
+    this.air = new Air(q.id);
+    this.air.calme = this.calme;
     this.lieu = q.eaux ? new Canaux(q, this.decor.eau) : q.voies ? new Gare(q) : q.gardien === 'bourdon' ? new Champs() : q.pelouses ? new Jardins(q) : q.id === 'place' ? new Place() : null;
   }
 
@@ -278,13 +274,16 @@ export class Rendu {
     this.gl?.calmer();
     this.particules.vider();
     this.eclats.vider();
+    this.restes.vider();
+    this.air.vider();
+    this.echarpe = [];
+    this.cache = 0;
     this.eclair = 0;
     Object.assign(this.elan, { x: 0, y: 0, vx: 0, vy: 0 });
     this.cx = p.joueur.x;
     this.cy = p.joueur.y + this.vh * this.cadrage;
     this.aube = 0;
     this.extinction = 0;
-    this.spectre = null;
     this.coup = 0;
     this.secousse = 0;
     this.cadran.t = 0;
@@ -297,8 +296,9 @@ export class Rendu {
     switch (e.type) {
       case 'mort': {
         const gros = POIDS[e.ennemi];
-        P.gerbe('encre', e.x, e.y - 8 * gros, 5 * gros, 60 * gros, 0.65, 11 * gros * e.taille);
-        P.gerbe('braise', e.x, e.y - 8, 3 * gros, 80, 0.5, 3.4);
+        this.restes.naitre(this.imageDe({ type: e.ennemi, etat: 'marche', phase: Math.random(), t: 0 } as Ennemi), e.x, e.y, e.x > j.x ? -1 : 1, e.taille, e.x - j.x, e.y - j.y, 20 / gros + 6, 0.5 + 0.12 * gros);
+        P.gerbe('encre', e.x, e.y - 6, 2 * gros, 60 * gros, 0.5, 9 * gros * e.taille);
+        P.gerbe('braise', e.x, e.y - 8, 4 * gros, 90, 0.7, 3.4);
         E.tacher(e.x, e.y, 13 + 8 * gros);
         E.naitre('etoile', e.x, e.y - 9 * gros, 11 + 9 * gros, 0.16 + 0.05 * gros);
         if (gros < 1.7) break;
@@ -400,7 +400,7 @@ export class Rendu {
         if (e.genre === 'cloche') for (const [r, d] of [[1, 0.7], [0.72, 0.95], [0.45, 1.2]] as const) E.naitre('anneau', e.x, e.y, e.r * r, d, 'froid');
         break;
       case 'mortGardien':
-        this.spectre = { type: e.ennemi, x: e.x, y: e.y, t: 0 };
+        this.restes.naitre(this.sil.grand(e.ennemi, false)[0]!, e.x, e.y, 1, 1, 0, -1, 14, 3);
         P.gerbe('braise', e.x, e.y - 80, 120, 380, 2.2, 7);
         for (const [r, t] of [[160, 0.7], [360, 1.2], [620, 1.9]] as const) E.naitre('anneau', e.x, e.y - 50, r, t);
         E.naitre('rayons', e.x, e.y - 80, 420, 1.2);
@@ -536,6 +536,7 @@ export class Rendu {
     // ── scène, en encre et en pierre
     this.dessinerSol(c);
     this.lieu?.sol(R);
+    this.air.sol(c);
     this.eclats.dessinerTaches(c);
     this.dessinerOmbresDesMaisons(c);
     this.dessinerOmbresPortees(c, p, alpha, jx, jy);
@@ -543,8 +544,7 @@ export class Rendu {
     this.dessinerDebout(R);
     if (this.lieu instanceof Gare) for (const f of this.lieu.fumer(p, dt)) this.particules.naitre('encre', f.x, f.y, Math.random() * 60 - 30, -90, 1.1, 17);
     this.particules.dessinerEncre(c);
-    this.dessinerCendres(c);
-    this.dessinerSpectre(c, dt);
+    this.air.devant(c, this);
 
     // ── lumière
     this.eclairer(p, alpha, jx, jy);
@@ -561,6 +561,7 @@ export class Rendu {
     this.dessinerLueurs(c, p);
     this.lieu?.lueurs(R);
     this.dessinerYeux(c, p, alpha);
+    this.restes.braises(c);
     this.dessinerFeux(R);
     this.dessinerRencontres(c, p);
     this.particules.dessinerFeux(c);
@@ -572,10 +573,10 @@ export class Rendu {
       gl.finir(climat, dt);
       cadrer(c);
     }
+    this.montrerHeros(c, p, jx, jy, dtReel);
     this.dessinerTenue(c, p);
     this.dessinerPortee(c, p, jx, jy);
     this.dessinerVie(c, p, jx, jy);
-    c.globalCompositeOperation = 'lighter';
     this.dessinerPresages(c, p, jx, jy);
     c.globalCompositeOperation = 'source-over';
 
@@ -603,6 +604,23 @@ export class Rendu {
     gl?.pinceau.vider();
   }
 
+  /** Une ombre passe devant lui : on le montre quand même. On ne doit jamais le chercher des yeux. */
+  private montrerHeros(c: Pinceau, p: Partie, jx: number, jy: number, dt: number): void {
+    const cache = p.phase !== 'defaite' && p.ennemis.some((e) => {
+      const g = GABARIT[e.type];
+      return e.y > jy && e.etat !== 'emerge' && !e.maitre?.altitude && Math.abs(e.x - jx) < g.l * 0.55 * e.taille + 8 && e.y - jy < g.h * 0.85 * e.taille;
+    });
+    this.cache += ((cache ? 1 : 0) - this.cache) * Math.min(1, dt * 11);
+    const v = this.vivants.get('heros');
+    if (this.cache < 0.05 || (!v && this.cache < 0.5)) return;
+    c.save();
+    c.translate(jx, jy);
+    c.globalAlpha = v ? this.cache * 0.92 : 1;
+    if (v) c.drawImage(v as unknown as CanvasImageSource, -PORTRAIT.x, -PORTRAIT.y, PORTRAIT.l, PORTRAIT.h);
+    else dessinerLampiste(c, this.pose, p.derniere?.posee);
+    c.restore();
+  }
+
   /** Ceux qu'on redessine à chaque image : peints à part d'abord, pour que leur bord accroche la lumière. */
   private releverVivants(gl: MoteurGL, p: Partie): void {
     const { l, h, x, y } = PORTRAIT;
@@ -610,7 +628,7 @@ export class Rendu {
     this.vivants.clear();
     this.vivants.set('heros', gl.vivant('heros', l, h, res, (c) => {
       c.translate(x, y);
-      dessinerLampiste(c, this.pose, '#ffb964', p.derniere?.posee);
+      dessinerLampiste(c, this.pose, p.derniere?.posee);
     }));
     for (const k of p.derniere?.compagnons ?? []) this.vivants.set(k.id, gl.vivant(k.id, l, h, res, (c) => {
       c.translate(x, y);
@@ -624,8 +642,20 @@ export class Rendu {
     const j = p.joueur;
     const allure = Math.min(1, Math.hypot(j.vx, j.vy) / 90);
     this.pose.allure += (allure - this.pose.allure) * Math.min(1, dt * 12);
+    const pied = Math.floor(this.pose.marche / Math.PI);
     this.pose.marche += dt * 11 * this.pose.allure;
+    this.pose.souffle! += dt;
     if (Math.abs(j.vx) > 14) this.pose.sens = Math.sign(j.vx);
+    this.pose.volte! += (this.pose.sens - this.pose.volte!) * Math.min(1, dt * 18);
+    if (Math.floor(this.pose.marche / Math.PI) !== pied && this.pose.allure > 0.5) {
+      // le pied se pose : un peu de poussière, ou un rond dans l'eau
+      if (this.air.mouille) this.air.rond(jx - this.pose.sens * 2, jy + 1);
+      else this.particules.naitre('poussiere', jx - this.pose.sens * 5, jy, -j.vx * 0.12, -14, 0.5, 6);
+    }
+    this.flotter(dt, jx, jy);
+    this.restes.avancer(dt);
+    for (const r of this.restes.liste) if (r.duree > 2 && Math.random() < dt * 40) this.particules.naitre('braise', r.x + (Math.random() - 0.5) * 60, r.y - Math.random() * 130, (Math.random() - 0.5) * 40, -60, 1.6, 5);
+    this.air.avancer(dt, this, p, jx, jy);
     this.pose.concentration += ((j.immobile ? 0.7 : 0) - this.pose.concentration) * Math.min(1, dt * 9);
     this.pose.repit = j.repit;
     this.balancierV += (-this.pose.balancier * 46 - this.balancierV * 3 + Math.sin(this.pose.marche) * 16 * this.pose.allure) * dt;
@@ -676,6 +706,46 @@ export class Rendu {
       }
       if (r.allume && Math.random() < dt * 3) P.naitre('braise', r.x + (Math.random() - 0.5) * 8, r.y - 76, (Math.random() - 0.5) * 14, -20, 1.3, 2.6);
     }
+  }
+
+  /** L'écharpe suit : chaque point garde son élan, et reste à sa distance du précédent. */
+  private flotter(dt: number, jx: number, jy: number): void {
+    const E = this.echarpe;
+    const n = noeud(this.pose);
+    const x = jx + n.x;
+    const y = jy + n.y;
+    if (!E.length || Math.hypot(E[0]!.x - x, E[0]!.y - y) > 60) {
+      E.length = 0;
+      for (let i = 0; i < 7; i++) E.push({ x: x - this.pose.sens * i * 3, y: y + i * 1.5, ax: x - this.pose.sens * i * 3, ay: y + i * 1.5 });
+    }
+    if (dt > 0) {
+      const pas = Math.min(dt, 0.033);
+      E[0]!.x = x;
+      E[0]!.y = y;
+      for (let i = 1; i < E.length; i++) {
+        const q = E[i]!;
+        const vx = (q.x - q.ax) * 0.9;
+        const vy = (q.y - q.ay) * 0.9;
+        q.ax = q.x;
+        q.ay = q.y;
+        q.x += vx + (-this.pose.sens * 260 + Math.sin(this.horloge * 1.3) * 60) * pas * pas;
+        q.y += vy + (170 + Math.sin(this.horloge * 6.4 - i * 0.9) * 330) * pas * pas;
+      }
+      for (let k = 0; k < 4; k++) for (let i = 1; i < E.length; i++) {
+        const a = E[i - 1]!;
+        const b = E[i]!;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const f = (d - 3.6) / d;
+        const part = i === 1 ? 0 : 0.5;
+        a.x += dx * f * part;
+        a.y += dy * f * part;
+        b.x -= dx * f * (1 - part);
+        b.y -= dy * f * (1 - part);
+      }
+    }
+    this.pose.echarpe = E.map((q) => ({ x: q.x - E[0]!.x + n.x, y: Math.min(-3, q.y - E[0]!.y + n.y) }));
   }
 
   // ───────────────────────── scène ─────────────────────────
@@ -775,7 +845,7 @@ export class Rendu {
   /** Les silhouettes, couchées sur le pavé par la lanterne et par les réverbères. */
   private coucherOmbres(c: PinceauGL, p: Partie, alpha: number, jx: number, jy: number): void {
     const feux: { x: number; y: number; r: number; f: number }[] = [];
-    if (this.extinction < 1 && !p.derniere?.posee) feux.push({ x: jx + lanterne(this.pose).x * 0.4, y: jy, r: p.stats.halo * 1.02, f: 1 - this.extinction });
+    if (this.extinction < 1 && !p.derniere?.posee) feux.push({ x: jx + lanterne(this.pose).x * 0.27, y: jy, r: p.stats.halo * 1.02, f: 1 - this.extinction });
     for (const r of p.reverberes) if (r.allume) feux.push({ x: r.x, y: r.y, r: REVERBERE.refuge.rayon * 1.3, f: 0.75 });
     if (p.derniere?.posee) feux.push({ x: DERNIERE.poteau.x, y: DERNIERE.poteau.y, r: p.stats.halo * 1.4, f: 1 });
     const coucher = (im: HTMLCanvasElement, ax: number, ay: number, l: number, h: number, x: number, y: number, taille: number, haut: number): void => {
@@ -911,8 +981,16 @@ export class Rendu {
       if (!this.visible(x - g.l, y - g.h, g.l * 2, g.h + 12)) continue;
       pieces.push({ y, f: () => this.dessinerOmbre(c, e, x, y - (e.maitre?.altitude ?? 0), jx, jy) });
     }
+    for (const r of this.restes.liste) if (this.visible(r.x - r.im.ax, r.y - r.im.ay, r.im.l, r.im.h + 12)) pieces.push({ y: r.y, f: () => this.restes.dessiner(c, r) });
+    this.air.debout(R.visible, (y, f) => pieces.push({ y, f: () => f(c) }));
     for (const q of p.coffrets) {
-      if (!q.pris && this.visible(q.x - 20, q.y - 30, 40, 40)) pieces.push({ y: q.y, f: () => c.drawImage(this.sil.coffret, q.x - 20, q.y - 30, 40, 34) });
+      if (!q.pris && this.visible(q.x - 24, q.y - 44, 48, 54)) pieces.push({ y: q.y, f: () => {
+        c.fillStyle = 'rgba(8,6,20,0.5)';
+        c.beginPath();
+        c.ellipse(q.x, q.y, 21, 6, 0, 0, T);
+        c.fill();
+        poserMorceau(c, 'coffret', q.x - 25, q.y - 43, 50);
+      } });
     }
     const { procession, marchand } = p.rencontres;
     if (procession) procession.file.forEach((m, i) => {
@@ -926,7 +1004,7 @@ export class Rendu {
         c.globalAlpha = 1 - procession.efface;
         this.poser(c, im, x, y + Math.sin(this.horloge * 3 + i) * 0.8, procession.sensX, 1, 1, 0, -1, 0, 1, false);
         c.globalAlpha = 1;
-        if (porte && procession.coffret) c.drawImage(this.sil.coffret, x - 18, y - 48, 36, 31);
+        if (porte && procession.coffret) poserMorceau(c, 'coffret', x - 22, y - 58, 44);
       } });
     });
     if (marchand && this.visible(marchand.x - 40, marchand.y - 84, 80, 94)) {
@@ -961,7 +1039,7 @@ export class Rendu {
         if (p.joueur.repit > 0 && p.phase === 'jeu') c.globalAlpha = 0.75 + 0.25 * Math.sin(this.horloge * 32);
         const v = this.vivants.get('heros');
         if (v) c.drawImage(v as unknown as CanvasImageSource, -PORTRAIT.x, -PORTRAIT.y, PORTRAIT.l, PORTRAIT.h);
-        else dessinerLampiste(c, this.pose, '#ffb964', p.derniere?.posee);
+        else dessinerLampiste(c, this.pose, p.derniere?.posee);
         c.restore();
       },
     });
@@ -1018,24 +1096,41 @@ export class Rendu {
     const d = Math.hypot(jx - x, jy - y) || 1;
     if (e.type === 'veuve') dy = Math.sin(this.horloge * 1.8 + e.phase) * 2 - 2;
     const entree = e.maitre ? this.entree : 1;
-    const leve = e.etat === 'emerge' ? 0.15 + 0.85 * Math.min(1, e.t / APPARITION.emergence) : entree;
+    let leve = entree;
+    let large = 1;
+    if (e.etat === 'emerge') {
+      // elle jaillit de sa flaque, dépasse un peu, puis retombe à sa taille
+      const u = Math.min(1, e.t / APPARITION.emergence) - 1;
+      leve = 0.12 + 0.88 * (1 + 2.5 * u * u * u + 1.5 * u * u);
+      large = 0.8 + 0.2 * (u + 1);
+    } else if (e.etat !== 'feinte' && e.fige <= 0) {
+      // elle se dandine, et un coup la tasse et la fait reculer
+      const mou = e.maitre ? 0.25 : 1;
+      if (e.type !== 'veuve' && e.type !== 'moucheur') penche += Math.sin(this.horloge * 5.2 + e.phase * 9) * 0.035 * mou;
+      const k = e.choc * mou;
+      large += 0.15 * k;
+      leve *= 1 - 0.13 * k;
+      penche += (x < jx ? -1 : 1) * sens * 0.12 * k;
+      x -= ((jx - x) / d) * 3.4 * k;
+      dy -= ((jy - y) / d) * 2.4 * k;
+    }
     // dans le halo, le liseré est d'ambre et tourné vers la flamme ; au-dehors, c'est la lune
     // figée par la Montre ou la Clé, l'ambre la quitte
     const dedans = e.lum > 0.5 && e.fige <= 0;
-    this.poser(c, this.imageDe(e), x, y + dy, sens, e.taille, 1.2 + e.choc * 1.6, (jx - x) / d, (jy - y) / d, penche, leve, dedans, e.choc, this.contours && e.etat !== 'feinte');
+    this.poser(c, this.imageDe(e), x, y + dy, sens, e.taille, 1.2 + e.choc * 1.6, (jx - x) / d, (jy - y) / d, penche, leve, dedans, e.choc, this.contours && e.etat !== 'feinte', large);
   }
 
   /** Pose une silhouette avec un liseré du côté de la lumière. `eclair` : blanchie par un coup. */
-  private poser(c: Pinceau, im: Image, x: number, y: number, sens: number, taille: number, lisere: number, lx: number, ly: number, penche = 0, leve = 1, ambre = true, eclair = 0, net = false): void {
+  private poser(c: Pinceau, im: Image, x: number, y: number, sens: number, taille: number, lisere: number, lx: number, ly: number, penche = 0, leve = 1, ambre = true, eclair = 0, net = false, large = 1): void {
     c.save();
     c.translate(x, y);
     if (penche) c.rotate(penche * sens);
-    c.scale(sens * taille, taille * leve);
+    c.scale(sens * taille * large, taille * leve);
     if (net) c.drawImage(this.sil.contour(im), -im.ax, -im.ay, im.l, im.h);
     if (ambre && !this.gl && this.qualite > 1 && (lx || ly)) c.drawImage(im.lisere, -im.ax + lx * sens * lisere, -im.ay + ly * lisere, im.l, im.h);
     c.drawImage(ambre ? im.encre : im.lune, -im.ax, -im.ay, im.l, im.h);
     if (eclair > 0.4) {
-      c.globalAlpha = (eclair - 0.4) * 1.3;
+      c.globalAlpha = (eclair - 0.4) * (this.gl ? 0.75 : 1.3);
       c.drawImage(im.lisere, -im.ax, -im.ay, im.l, im.h);
       c.globalAlpha = 1;
     }
@@ -1064,19 +1159,6 @@ export class Rendu {
     c.globalAlpha = 1;
   }
 
-  /** Cendres en suspens. */
-  private dessinerCendres(c: Pinceau): void {
-    c.fillStyle = 'rgba(214,222,244,0.75)';
-    const l = this.vl + 40;
-    const h = this.vh + 40;
-    for (const q of this.cendres) {
-      const x = (((q.x * l + Math.sin(this.horloge * 0.5 * q.v + q.p) * 22 - this.gx * 1.12) % l) + l) % l;
-      const y = (((q.y * h + this.horloge * 13 * q.v - this.gy * 1.12) % h) + h) % h;
-      const t = 0.7 + q.v * 0.7;
-      c.fillRect(this.gx - 20 + x, this.gy - 20 + y, t, t);
-    }
-  }
-
   // ───────────────────────── lumière ─────────────────────────
 
   private eclairer(p: Partie, alpha: number, jx: number, jy: number): void {
@@ -1095,7 +1177,7 @@ export class Rendu {
     // la source reste au sol, sous la lanterne : le halo dessiné est la portée exacte de l'arme
     const D = p.derniere;
     if (D?.posee) L.halo(DERNIERE.poteau.x, DERNIERE.poteau.y, p.stats.halo * vacille * 1.4, p.murs);
-    else if (mort > 0.01) L.halo(jx + l.x * 0.4, jy, p.stats.halo * vacille * mort * 1.05, p.murs, 0.3 + 0.7 * mort);
+    else if (mort > 0.01) L.halo(jx + l.x * 0.27, jy, p.stats.halo * vacille * mort * 1.05, p.murs, 0.3 + 0.7 * mort);
     if (D) {
       for (const k of D.compagnons) L.point(melanger(k.ox, k.x, alpha), melanger(k.oy, k.y, alpha) - 4, D.lumiere * 1.28, 0.95 * Math.min(1, k.t));
       for (const k of D.lueurs) L.point(k.x, k.y - 6, DERNIERE.mime.lumiere * 1.2, 0.9 * Math.min(1, k.t * 2));
@@ -1189,6 +1271,7 @@ export class Rendu {
     };
     for (const r of p.reverberes) {
       if (r.allume) {
+        if (this.visible(r.x - 30, r.y - 100, 60, 50)) this.air.papillons(c, r.x, r.y - 72, r.x);
         const n = 0.92 + Math.sin(this.horloge * 11 + r.x) * 0.05;
         poser(r.x, r.y - 71, 58, n, false);
         poser(r.x, r.y - 71, 15, 1, false);
@@ -1288,8 +1371,7 @@ export class Rendu {
       c.setLineDash([]);
       c.globalCompositeOperation = 'source-over';
       c.globalAlpha = 1;
-      const image = this.sil.fiole;
-      c.drawImage(image, f.x - 14, f.y - 32 + saut, 28, 36);
+      poserMorceau(c, 'fiole', f.x - 21, f.y - 37 + saut, 42);
       c.globalCompositeOperation = 'lighter';
     }
     this.dessinerArmes(c, p, alpha, jx, jy);
@@ -1363,8 +1445,8 @@ export class Rendu {
 
     // la lanterne
     const l = lanterne(this.pose);
-    const r = 20 * (1 + 0.06 * Math.sin(this.horloge * 17));
-    c.globalAlpha = 0.85 * (1 - this.extinction);
+    const r = 22 * (1 + 0.06 * Math.sin(this.horloge * 17));
+    c.globalAlpha = 0.42 * (1 - this.extinction);
     c.drawImage(GLOIRE, jx + l.x - r, jy + l.y - r, r * 2, r * 2);
     c.globalAlpha = 1;
   }
@@ -1484,25 +1566,6 @@ export class Rendu {
   }
 
   // ───────────────────────── les grands ─────────────────────────
-
-  /** Vaincu, il ne tombe pas : il s'éclaire, puis il n'y a plus personne. */
-  private dessinerSpectre(c: Pinceau, dt: number): void {
-    const s = this.spectre;
-    if (!s) return;
-    s.t += dt;
-    const t = s.t / 2.8;
-    if (t >= 1) {
-      this.spectre = null;
-      return;
-    }
-    const im = this.sil.grand(s.type, false)[0]!;
-    c.globalAlpha = 1 - t;
-    c.drawImage(im.encre, s.x - im.ax, s.y - im.ay - t * 18, im.l, im.h);
-    c.globalAlpha = (1 - t) * Math.min(1, t * 5);
-    c.drawImage(im.lisere, s.x - im.ax, s.y - im.ay - t * 18, im.l, im.h);
-    c.globalAlpha = 1;
-    if (Math.random() < 0.7) this.particules.naitre('braise', s.x + (Math.random() - 0.5) * 60, s.y - Math.random() * 130, (Math.random() - 0.5) * 40, -60, 1.6, 5);
-  }
 
   /** Le jour : une clarté qui descend du ciel, en longs rayons. */
   private dessinerAube(c: Pinceau): void {
@@ -1663,66 +1726,39 @@ export class Rendu {
       }
       c.stroke();
     }
-    // Lueurs au bord de l'écran : réverbères éteints, gardien, coffrets proches (en ambre)… et Mimes.
-    const marge = 28;
-    const guide = (x: number, y: number, force: number, ambre = false, cloche = false): void => {
+    // Médaillons au bord de l'écran : lampes éteintes, gardien, coffres proches… et Mimes, qui se font passer pour des lampes.
+    c.globalCompositeOperation = 'source-over';
+    const marge = 27;
+    this.guides.ouvrir();
+    const guide = (but: But, x: number, y: number, force: number, grand = false): void => {
       const haut = this.gy + this.hautLibre / this.echelle;
       if (x > this.gx + 8 && x < this.gx + this.vl - 8 && y - 60 > haut - 40 && y - 60 < this.gy + this.vh - 8) return;
-      // point où la direction du réverbère coupe le bord de l'écran
+      // point où la direction coupe le bord de l'écran
       const d = Math.hypot(x - jx, y - jy) || 1;
       const ux = (x - jx) / d;
       const uy = (y - jy) / d;
       const kx = ux > 0 ? (this.gx + this.vl - marge - jx) / ux : ux < 0 ? (this.gx + marge - jx) / ux : Infinity;
       const ky = uy > 0 ? (this.gy + this.vh - marge - 14 - jy) / uy : uy < 0 ? (haut + marge - jy) / uy : Infinity;
       const portee = Math.max(0, Math.min(kx, ky));
-      const ex = jx + ux * portee;
-      const ey = jy + uy * portee;
-      const f = force * borner(1.25 - d / 2600, 0.45, 1);
-      const r = melanger(30, 17, borner(d / 1800, 0, 1));
-      // un médaillon sombre, pour que la lueur se lise sur la pierre claire
-      c.globalCompositeOperation = 'source-over';
-      c.globalAlpha = 0.6 * f;
-      c.fillStyle = ENCRE;
-      c.beginPath();
-      c.arc(ex, ey, 15, 0, T);
-      c.fill();
-      c.globalCompositeOperation = 'lighter';
-      c.globalAlpha = f;
-      if (cloche) {
-        // une cloche qui se balance : le Sonneur est par là
-        c.save();
-        c.translate(ex, ey);
-        c.rotate(Math.sin(this.horloge * 7) * 0.35);
-        c.fillStyle = '#dbe6ff';
-        clochette(c);
-        c.restore();
-      } else c.drawImage(ambre ? GLOIRE : GLOIRE_FROIDE, ex - r, ey - r, r * 2, r * 2);
-      // une aiguille gravée donne la direction exacte
-      const a = Math.atan2(y - jy, x - jx);
-      c.strokeStyle = ambre ? AMBRE_CLAIR : FROID;
-      c.lineWidth = 2;
-      c.beginPath();
-      c.moveTo(ex + Math.cos(a) * 12, ey + Math.sin(a) * 12);
-      c.lineTo(ex + Math.cos(a) * 21, ey + Math.sin(a) * 21);
-      c.stroke();
+      this.guides.poser(c, but, jx + ux * portee, jy + uy * portee, Math.atan2(uy, ux), kx < ky ? 'cote' : 'bout', force * borner(1.25 - d / 2600, 0.6, 1), grand, this.horloge);
     };
     // la lampe la plus proche se voit d'abord ; les deux suivantes restent en retrait
     const eteints = p.reverberes.filter((r) => !r.allume).sort((a, b) => Math.hypot(a.x - jx, a.y - jy) - Math.hypot(b.x - jx, b.y - jy));
     eteints.slice(0, 3).forEach((r, i) => {
       const q = p.versLeBut(r.x, r.y);
-      guide(q.x, q.y, i ? 0.42 : 1);
+      guide('lampe', q.x, q.y, i ? 0.62 : 1, !i);
     });
-    for (const q of p.coffrets) if (!q.pris && (p.plan || Math.hypot(q.x - jx, q.y - jy) < COFFRET.lueur)) guide(q.x, q.y, 0.75, true);
+    for (const q of p.coffrets) if (!q.pris && (p.plan || Math.hypot(q.x - jx, q.y - jy) < COFFRET.lueur)) guide('coffre', q.x, q.y, 0.95);
     const { procession, marchand } = p.rencontres;
-    if (marchand && Math.hypot(marchand.x - jx, marchand.y - jy) < MARCHAND.lueur) guide(marchand.x, marchand.y, 0.75, true);
+    if (marchand && Math.hypot(marchand.x - jx, marchand.y - jy) < MARCHAND.lueur) guide('ami', marchand.x, marchand.y, 0.95);
     const porte = procession?.coffret ? procession.file[PROCESSION.rang]! : null;
-    if (porte?.la && !procession!.efface && Math.hypot(porte.x - jx, porte.y - jy) < MARCHAND.lueur) guide(porte.x, porte.y, 0.75, true);
-    if (p.apaisee) guide(DERNIERE.poteau.x, DERNIERE.poteau.y, 1, true);
+    if (porte?.la && !procession!.efface && Math.hypot(porte.x - jx, porte.y - jy) < MARCHAND.lueur) guide('coffre', porte.x, porte.y, 0.95);
+    if (p.apaisee) guide('lampe', DERNIERE.poteau.x, DERNIERE.poteau.y, 1, true);
     const grand = p.gardien ?? p.mere;
-    if (grand && !grand.e.mort) guide(grand.e.x, grand.e.y, 1);
-    for (const e of p.ennemis) if (e.type === 'sonneur' && e.etat !== 'emerge' && Math.hypot(e.x - jx, e.y - jy) < 640) guide(e.x, e.y - 30, 0.9, false, true);
+    if (grand && !grand.e.mort) guide('grand', grand.e.x, grand.e.y, 1, true);
+    for (const e of p.ennemis) if (e.type === 'sonneur' && e.etat !== 'emerge' && Math.hypot(e.x - jx, e.y - jy) < 640) guide('cloche', e.x, e.y - 30, 0.95);
     for (const e of p.ennemis) {
-      if (e.etat === 'feinte' && eteints.length && Math.hypot(e.x - jx, e.y - jy) < MIME.distanceLeurre) guide(e.x, e.y, 0.9 * paupiereMime(p.temps, e.phase));
+      if (e.etat === 'feinte' && eteints.length && Math.hypot(e.x - jx, e.y - jy) < MIME.distanceLeurre) guide('lampe', e.x, e.y, 0.62 * paupiereMime(p.temps, e.phase));
     }
     c.globalAlpha = 1;
   }

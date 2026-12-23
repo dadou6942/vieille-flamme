@@ -1,6 +1,6 @@
 import { lueur, type Pinceau } from './outils';
 
-type Genre = 'braise' | 'encre' | 'froid';
+type Genre = 'braise' | 'encre' | 'froid' | 'poussiere';
 
 interface Particule {
   x: number;
@@ -18,6 +18,8 @@ interface Particule {
 const BRAISE = lueur(32, [[0, 'rgba(255,240,205,1)'], [0.25, 'rgba(255,178,80,0.9)'], [0.6, 'rgba(230,96,24,0.25)'], [1, 'rgba(200,60,10,0)']]);
 const ENCRE = lueur(48, [[0, 'rgba(4,5,12,0.95)'], [0.5, 'rgba(6,8,18,0.6)'], [1, 'rgba(8,10,24,0)']]);
 const FROID = lueur(32, [[0, 'rgba(226,236,255,0.95)'], [0.3, 'rgba(130,165,255,0.6)'], [1, 'rgba(60,90,220,0)']]);
+
+const POUSSIERE = lueur(48, [[0, 'rgba(206,214,240,0.5)'], [0.5, 'rgba(196,206,238,0.24)'], [1, 'rgba(186,198,236,0)']]);
 
 const MAX = 340;
 const h = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -66,11 +68,11 @@ export class Particules {
 
   dessinerEncre(c: Pinceau): void {
     for (const p of this.liste) {
-      if (p.genre !== 'encre') continue;
+      if (p.genre !== 'encre' && p.genre !== 'poussiere') continue;
       const t = p.vie / p.duree;
       const r = p.taille * (1.7 - t * 0.7);
       c.globalAlpha = t * 0.9;
-      c.drawImage(ENCRE, p.x - r, p.y - r, r * 2, r * 2);
+      c.drawImage(p.genre === 'encre' ? ENCRE : POUSSIERE, p.x - r, p.y - r, r * 2, r * 2);
     }
     c.globalAlpha = 1;
   }
@@ -78,7 +80,7 @@ export class Particules {
   /** À dessiner en composition additive. */
   dessinerFeux(c: Pinceau): void {
     for (const p of this.liste) {
-      if (p.genre === 'encre') continue;
+      if (p.genre === 'encre' || p.genre === 'poussiere') continue;
       const t = p.vie / p.duree;
       const r = p.taille * (0.4 + 0.6 * t);
       c.globalAlpha = Math.min(1, t * 1.6);

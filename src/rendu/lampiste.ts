@@ -1,171 +1,139 @@
 import { melanger } from '../moteur/geometrie';
-import { type Pinceau } from './outils';
-
-const T = Math.PI * 2;
+import { ENCRE, type Pinceau } from './outils';
+import { FEUILLE, poserMorceau, type Morceau } from './planche';
 
 export interface Pose {
   /** -1 = gauche, 1 = droite. */
   sens: number;
+  /** De -1 à 1 : où il en est de son demi-tour. */
+  volte?: number;
   marche: number;
   allure: number;
   concentration: number;
   balancier: number;
   repit: number;
+  /** Le temps qui passe : il respire. */
+  souffle?: number;
+  /** Le bout de l'écharpe, point par point, depuis ses pieds. */
+  echarpe?: readonly { x: number; y: number }[];
 }
+
+/** Unités du monde par unité de la feuille où il est peint. */
+const K = 0.93;
+/** Ses pieds, sur la feuille. */
+const PIED = { x: 27, y: 61 };
+/** La canne est peinte au large : on la ramène contre lui. */
+const CANNE = { x: -4.5, y: 1 };
+/** Où pend la lanterne, au bout de la crosse, tourné vers la droite. */
+const CROSSE = { x: (56 - PIED.x) * K + CANNE.x, y: (13.5 - PIED.y) * K + CANNE.y };
+const LAMPE = 17;
+
+const saut = (p: Pose): number => Math.abs(Math.cos(p.marche)) * 2.1 * p.allure;
+/** Arrêté, il ramène la canne vers lui et la baisse un peu. */
+const repli = (p: Pose): { x: number; y: number } => ({ x: -3.5 * p.concentration, y: 2 * p.concentration });
 
 /** Position de la lanterne par rapport aux pieds du Lampiste. */
 export function lanterne(p: Pose): { x: number; y: number } {
-  const x = melanger(15 + Math.sin(p.balancier) * 3.4, 7.5, p.concentration) * p.sens;
-  const y = melanger(-27 + Math.abs(Math.sin(p.marche)) * 1.2 * p.allure, -17, p.concentration);
-  return { x, y };
+  const r = repli(p);
+  return { x: (CROSSE.x + r.x) * (p.volte ?? p.sens) + Math.sin(p.balancier) * 3.4 * p.sens, y: CROSSE.y + r.y - saut(p) * 0.6 + LAMPE * 0.55 };
 }
 
-/** Le Lampiste, dessiné à chaque image : manteau, chapeau, perche et lanterne. `libre` : il a posé sa lampe. */
-export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string, libre = false): void {
-  const m = Math.sin(p.marche) * p.allure;
-  const saut = Math.abs(Math.cos(p.marche)) * 1.6 * p.allure;
-  const penche = 0.07 * p.allure - 0.04 * p.concentration;
-  const traine = 3.2 * p.allure;
+/** Où l'écharpe se noue, par rapport à ses pieds. */
+export const noeud = (p: Pose): { x: number; y: number } => ({ x: -5 * (p.volte ?? p.sens), y: (28.5 - PIED.y) * K - saut(p) });
+
+/** Le bout de l'écharpe, qui file derrière lui. */
+function dessinerEcharpe(c: Pinceau, pts: readonly { x: number; y: number }[]): void {
+  const tracer = (): void => {
+    c.beginPath();
+    c.moveTo(pts[0]!.x, pts[0]!.y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const a = pts[i]!;
+      const b = pts[i + 1]!;
+      c.quadraticCurveTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    }
+    const z = pts[pts.length - 1]!;
+    c.lineTo(z.x, z.y);
+    c.stroke();
+  };
+  c.lineCap = 'butt';
+  c.lineJoin = 'round';
+  for (const [couleur, large] of [[ENCRE, 7.4], ['#e6dfd2', 5]] as const) {
+    c.strokeStyle = couleur;
+    c.lineWidth = large;
+    tracer();
+  }
+  // un pli, et des franges
+  c.strokeStyle = 'rgba(96,86,110,0.7)';
+  c.lineWidth = 0.8;
+  tracer();
+  const z = pts[pts.length - 1]!;
+  const y = pts[pts.length - 2]!;
+  const d = Math.hypot(z.x - y.x, z.y - y.y) || 1;
+  const ux = (z.x - y.x) / d;
+  const uy = (z.y - y.y) / d;
+  c.strokeStyle = ENCRE;
+  c.lineWidth = 1;
+  c.beginPath();
+  for (const k of [-1.7, 0, 1.7]) {
+    c.moveTo(z.x - uy * k - ux * 1.6, z.y + ux * k - uy * 1.6);
+    c.lineTo(z.x - uy * k + ux * 1.4, z.y + ux * k + uy * 1.4);
+  }
+  c.stroke();
+}
+
+/**
+ * Le Noctambre, pièce par pièce : les mêmes que dans l'armoire, articulées.
+ * `libre` : il a posé sa lampe.
+ */
+export function dessinerLampiste(c: Pinceau, p: Pose, libre = false): void {
+  const pas = Math.sin(p.marche) * p.allure;
+  const haut = saut(p);
+  const respire = p.souffle === undefined ? 0 : Math.sin(p.souffle * 2.1) * (1 - p.allure);
+  const penche = 0.075 * p.allure;
+
+  /** Pose un morceau par son pivot (px, py) sur la feuille ; `dx`, `dy` le déplacent. */
+  const poser = (nom: Morceau, px: number, py: number, dx: number, dy: number, tour = 0, ex = 1, ey = 1, k = K): void => {
+    c.save();
+    c.translate((px - PIED.x) * K + dx, (py - PIED.y) * K + dy);
+    if (tour) c.rotate(tour);
+    if (ex !== 1 || ey !== 1) c.scale(ex, ey);
+    poserMorceau(c, nom, -px * k, -py * k, FEUILLE * k);
+    c.restore();
+  };
+
+  const v = p.volte ?? p.sens;
+  // l'écharpe vit dans la rue : elle ne se retourne pas avec lui
+  if (p.echarpe) dessinerEcharpe(c, p.echarpe);
+  c.save();
+  c.scale(Math.abs(v) < 0.25 ? 0.25 * p.sens : v, 1);
+  if (!p.echarpe) dessinerEcharpe(c, [[-5, -30], [-11, -30], [-17, -27 + p.balancier], [-22, -23 + p.balancier * 2]].map(([x, y]) => ({ x: x!, y: y! })));
+
+  // les bottes : l'une se pose quand l'autre se lève
+  const leve = Math.cos(p.marche) * p.allure;
+  poser('botte', 20, 46, 9.5 + pas * -6.2, 0.6 - Math.max(0, -leve) * 4.2, -leve * -0.34);
+  poser('botte', 20, 46, 1 + pas * 6.2, 0.6 - Math.max(0, leve) * 4.2, -leve * 0.34);
 
   c.save();
-  c.scale(p.sens, 1);
-
-  // jambes
-  c.strokeStyle = '#080a14';
-  c.lineCap = 'round';
-  c.lineWidth = 3.2;
-  c.beginPath();
-  c.moveTo(-2.5, -9);
-  c.lineTo(-2.5 + m * 5, -Math.max(0, -m) * 2.4);
-  c.moveTo(2.5, -9);
-  c.lineTo(2.5 - m * 5, -Math.max(0, m) * 2.4);
-  c.stroke();
-
-  c.translate(0, -saut);
   c.rotate(penche);
-
-  // écharpe : seul bleu clair de la silhouette
-  c.strokeStyle = '#e9efff';
-  c.lineWidth = 2.6;
-  c.beginPath();
-  c.moveTo(-1, -29);
-  c.quadraticCurveTo(-9 - traine, -29 + m, -13 - traine * 2.4, -23 + Math.sin(p.marche * 0.5) * 2.4);
-  c.stroke();
-
-  // manteau
-  // un bleu de drap, pas de l'encre : on ne le confond jamais avec une ombre
-  c.fillStyle = '#4a64d2';
-  c.beginPath();
-  c.moveTo(-5, -30);
-  c.quadraticCurveTo(-10, -18, -11.5 - traine, -4 + m);
-  c.lineTo(-7 - traine * 0.6, -5.6);
-  c.lineTo(-3 - traine * 0.3, -3 - m * 0.6);
-  c.lineTo(1.5, -5.4);
-  c.lineTo(5.5, -3.2 + m * 0.6);
-  c.lineTo(9.5 - traine * 0.3, -4.6);
-  c.quadraticCurveTo(8.5, -18, 5, -30);
-  c.closePath();
-  c.fill();
-  // lumière sur le bord du manteau et plis gravés
-  c.strokeStyle = lueurFlamme;
-  c.lineWidth = 1.3;
-  c.beginPath();
-  c.moveTo(5.2, -29.4);
-  c.quadraticCurveTo(8.6, -18, 9.5 - traine * 0.3, -5);
-  c.stroke();
-  c.strokeStyle = 'rgba(190,208,250,0.6)';
-  c.lineWidth = 0.8;
-  c.beginPath();
-  for (const [x0, x1] of [[-2.4, -6.5], [0.2, -1.4], [2.6, 3.8]] as const) {
-    c.moveTo(x0, -25);
-    c.quadraticCurveTo((x0 + x1) / 2 - 0.6, -15, x1 - traine * 0.4, -7);
-  }
-  c.stroke();
-
-  // bras et perche
-  const l = lanterne({ ...p, sens: 1 });
-  const py = -l.y > 22 ? -43 : l.y - 9;
-  c.strokeStyle = '#33479b';
-  c.lineWidth = 3;
-  c.beginPath();
-  c.moveTo(3, -25);
-  c.lineTo(9 - p.concentration * 3, -20 + p.concentration * 2);
-  c.stroke();
-  c.strokeStyle = '#8a6a52';
-  c.lineWidth = 1.7;
-  c.beginPath();
-  c.moveTo(6, -8);
-  c.lineTo(melanger(11, 6, p.concentration), melanger(-44, -46, p.concentration));
-  c.stroke();
-  if (p.concentration < 0.6 && !libre) {
-    c.lineWidth = 1.2;
-    c.beginPath();
-    c.moveTo(11, -43);
-    c.quadraticCurveTo(15, -46, l.x, py + 6);
-    c.stroke();
-  }
-
-  // tête et chapeau
-  c.fillStyle = '#0a0d18';
-  c.beginPath();
-  c.arc(0.6, -32.5, 4.3, 0, T);
-  c.fill();
-  // le col remonté : on ne voit jamais son visage
-  c.fillStyle = '#e9efff';
-  c.beginPath();
-  c.moveTo(-4, -30.6);
-  c.quadraticCurveTo(1, -26.6, 5, -30.4);
-  c.quadraticCurveTo(4.6, -27, 1, -26.4);
-  c.quadraticCurveTo(-3, -26.8, -4, -30.6);
-  c.fill();
-  c.fillStyle = '#2f43a0';
-  c.beginPath();
-  c.ellipse(0.4, -35.4, 9.4, 2.3, 0.06, 0, T);
-  c.fill();
-  c.beginPath();
-  c.moveTo(-5, -35.5);
-  c.quadraticCurveTo(-4, -42, -5.4, -47.5);
-  c.quadraticCurveTo(0, -49.4, 5.2, -46.6);
-  c.quadraticCurveTo(4, -41, 5.6, -35.5);
-  c.closePath();
-  c.fill();
-  c.strokeStyle = lueurFlamme;
-  c.lineWidth = 1.1;
-  c.beginPath();
-  c.moveTo(4.6, -31.4);
-  c.quadraticCurveTo(5.2, -33, 4.4, -34);
-  c.moveTo(5.4, -45.8);
-  c.quadraticCurveTo(4.3, -41, 5.7, -36.6);
-  c.stroke();
-  c.strokeStyle = '#e9efff';
-  c.lineWidth = 1.2;
-  c.beginPath();
-  c.moveTo(-4.6, -37.6);
-  c.lineTo(5, -37.8);
-  c.stroke();
+  // le manteau traîne un peu, et s'ouvre au rythme du pas
+  poser('manteau', 26.5, 27, 0, -haut, -0.05 * p.allure + pas * 0.035, 1 + Math.abs(pas) * 0.06 + respire * 0.012, 0.9 - Math.abs(pas) * 0.02);
+  poser('tete', 26.5, 29, 0, -haut - 0.4 * respire, -0.03 * p.allure);
+  // le chapeau retombe après la tête
+  poser('chapeau', 26.5, 20, 0, -haut - 0.4 * respire - Math.abs(Math.cos(p.marche - 0.7)) * 1.3 * p.allure, -0.05 * p.allure + pas * 0.02);
   c.restore();
 
-  if (libre) return;
-  // lanterne (hors rotation, elle pend toujours d'aplomb)
-  const lp = lanterne(p);
-  c.save();
-  c.translate(lp.x, lp.y - saut);
-  c.fillStyle = '#0a0d18';
-  c.beginPath();
-  c.moveTo(-4.4, -5);
-  c.lineTo(0, -8.6);
-  c.lineTo(4.4, -5);
-  c.closePath();
-  c.fill();
-  c.fillRect(-3.9, 4.4, 7.8, 2);
-  c.fillStyle = '#ffdca0';
-  c.fillRect(-3, -5, 6, 9.6);
-  c.strokeStyle = '#0a0d18';
-  c.lineWidth = 0.9;
-  c.strokeRect(-3.2, -5, 6.4, 9.6);
-  c.beginPath();
-  c.moveTo(0, -5);
-  c.lineTo(0, 4.6);
-  c.stroke();
+  const r = repli(p);
+  const cy = CANNE.y + r.y - haut * 0.6;
+  const tour = pas * 0.05;
+  if (!libre) {
+    // la lanterne pend à la crosse, toujours d'aplomb
+    c.save();
+    c.translate(CROSSE.x + r.x, CROSSE.y + r.y - haut * 0.6);
+    c.rotate(-Math.sin(p.balancier) * 0.3 * Math.sign(v || 1) * Math.sign(p.sens));
+    poserMorceau(c, 'lampe', -LAMPE / 2, -LAMPE * 0.07, LAMPE);
+    c.restore();
+  }
+  poser('canne', 45, 40, CANNE.x + r.x, cy, tour * 0.4);
+  poser('bras', 31, 30, melanger(0.4, -2.4, p.concentration) + penche * 26, cy * 0.7 - haut * 0.4, 0.06 + tour);
   c.restore();
 }

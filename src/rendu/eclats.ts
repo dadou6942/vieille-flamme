@@ -66,7 +66,10 @@ export class Eclats {
       for (let i = 0; i < 5; i++) {
         const a = q.angle + i * 1.26;
         const d = r * (0.55 + 0.35 * ((i * 7) % 5) / 4);
-        c.ellipse(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d * 0.5, 2.2 - i * 0.25, 1.2 - i * 0.12, 0, 0, T);
+        const x = q.x + Math.cos(a) * d;
+        const y = q.y + Math.sin(a) * d * 0.5;
+        c.moveTo(x + 2.2 - i * 0.25, y);
+        c.ellipse(x, y, 2.2 - i * 0.25, 1.2 - i * 0.12, 0, 0, T);
       }
       c.fill();
     }

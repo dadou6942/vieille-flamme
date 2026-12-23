@@ -23,6 +23,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 11. Les noms | Un nouveau titre, et tous les noms du jeu revus avec son premier joueur : simples dans les menus, plus rêveurs pour les objets et les lieux | En ligne (1.3) |
 | 12. La carte graphique | Les mêmes dessins, mais une vraie lumière : relief, ombres couchées, sol mouillé, brume, eau vivante, halos | En ligne (1.4) |
 | 13. Les objets | Armes, équipement, cartes, talents, onglets, coffre et personnage : soixante-cinq illustrations en volume à la place des icônes au trait | En ligne (1.5) |
+| 14. Le mouvement | Un héros articulé et son écharpe, des ombres qui brûlent en mourant, un temps propre à chaque quartier, des oiseaux qui s’envolent | En ligne (1.6) |
 
 ## Jouer
 
@@ -226,6 +227,14 @@ Une fois la rue éclairée, les menus faisaient pauvre : des icônes au trait bl
 - **Rien n’est importé ni généré ailleurs.** `outils/illustrations/dessins.mjs` décrit chaque objet comme une pile de pièces : un tracé, une matière (laiton, cire, cuir, verre, drap, flamme), et une façon de prendre du volume (tourné, rembourré, plat, en fil). `atelier.js` en tire une hauteur, puis la lumière, les reflets et l’ombre des pièces entre elles. Chaque flamme dessinée éclaire ce qui l’entoure, et des hachures de graveur restent dans les creux.
 - **Peint une fois, avant.** `node outils/illustrations/peindre.mjs` refait la planche (`src/interface/illustrations.webp`, 560 Ko) en une quinzaine de secondes. Avec un nom de fichier et une liste (`… planche.png cloche,cle`), il ne fait qu’un aperçu. Le téléphone n’affiche que des images : rien à calculer.
 - **Ce qu’on n’a pas encore reste une silhouette**, à sa forme exacte. Le trait simple demeure là où il se lit mieux : flèches, réglages, places vides, lampes en haut de l’écran de jeu.
+
+### Le mouvement
+
+- **On ne cherche plus le héros.** C’est le même personnage que dans l’armoire, en pièces articulées (bottes, manteau, tête, chapeau, bras, canne, lanterne), un peu plus grand qu’avant. Son écharpe est une petite chaîne de sept points qui garde son élan : elle file quand il court, retombe quand il s’arrête. Si une ombre passe devant lui, on le voit quand même.
+- **Une ombre vaincue brûle.** Le feu part de ses pieds, la ronge au hasard et laisse un bord de braise (`FRAGMENT_PINCEAU`, genre 6, et `restes.ts`). Au canevas, sans carte graphique, elle s’efface en reculant.
+- **Un coup se sent** : l’ombre se tasse, penche et recule. Celles qui sortent de terre jaillissent un peu trop haut, puis retombent à leur taille.
+- **Chaque quartier a son temps** (`air.ts`) : la cendre à Cendrefond, la pluie et ses ronds à Noyelune, la suie à Sifflenoir, des aigrettes à Tombeglas, des feuilles à Hauteronce, la neige à l’Âtre. Des oiseaux picorent hors de la lumière et s’envolent quand on approche ; des papillons de nuit reviennent autour des lampes rallumées. Rien de tout cela ne compte pour la partie, et « Effets calmes » en garde le strict nécessaire.
+- **Au bord de l’écran, des médaillons** (`guides.ts`) disent ce qu’ils montrent : une lampe, un coffre, le marchand, une cloche, un gardien. Avant, c’étaient des boules de lumière qu’il fallait deviner. Une Fausse lampe s’y fait toujours passer pour une vraie, et cligne des yeux.
 
 ### La finition
 

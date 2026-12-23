@@ -1106,15 +1106,15 @@ export class VueCite {
     c.quadraticCurveTo(-60, y - 9, l / 2, y + 7);
     c.stroke();
     const x = 118;
-    const pose: Pose = { sens: -1, marche: 0, allure: 0, concentration: 0, balancier: this.mouvementReduit ? 0 : Math.sin(this.horloge * 1.2) * 0.22, repit: 0 };
+    const pose: Pose = { sens: -1, marche: 0, allure: 0, concentration: 0, balancier: this.mouvementReduit ? 0 : Math.sin(this.horloge * 1.2) * 0.22, repit: 0, souffle: this.mouvementReduit ? undefined : this.horloge };
     const lp = lanterne(pose);
     c.save();
     c.translate(x, y + 2);
     c.scale(1.5, 1.5);
-    dessinerLampiste(c, pose, '#ffc070', libre);
+    dessinerLampiste(c, pose, libre);
     c.globalCompositeOperation = 'lighter';
     if (!libre) {
-      this.feu(c, lp.x - 3, lp.y, 34 + Math.sin(this.horloge * 9) * 1.2, 0.95);
+      this.feu(c, lp.x, lp.y, 34 + Math.sin(this.horloge * 9) * 1.2, 0.55);
       this.feu(c, lp.x - 10, 2, 52, 0.3);
     }
     c.restore();

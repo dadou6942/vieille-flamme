@@ -51,7 +51,7 @@ interface Etat {
 interface Cadre { x0: number; y0: number; x1: number; y1: number }
 
 /** Ce que le nuanceur doit faire d'un sommet. */
-const GENRE = { image: 0, aplat: 1, trait: 2, lineaire: 3, rond: 4, eau: 5 } as const;
+const GENRE = { image: 0, aplat: 1, trait: 2, lineaire: 3, rond: 4, eau: 5, cendre: 6 } as const;
 
 const MOTS = 6;
 const MAX_SOMMETS = 60_000;
@@ -692,6 +692,23 @@ export class PinceauGL implements Pinceau {
     this.sommet(x0 + a * L, y0 + b * L, u1, v0, col, quoi);
     this.sommet(x0 + c * H, y0 + d * H, u0, v1, col, quoi);
     this.sommet(x0 + a * L + c * H, y0 + b * L + d * H, u1, v1, col, quoi);
+    this.indices(k, k + 1, k + 2, k + 3);
+  }
+
+  /**
+   * Une silhouette qui se consume, des pieds à la tête. `t` : de 0, entière, à 1, partie.
+   * En mélange additif, on n'en voit que le bord qui rougeoie.
+   */
+  consumer(image: HTMLCanvasElement, x: number, y: number, l: number, h: number, t: number, graine: number): void {
+    const T = this.textureDe(image);
+    this.place(4, 6);
+    const add = this.additif();
+    const quoi = this.unite(T.tex) | (GENRE.cendre << 8) | add | (T.relief ? 1 << 24 : 0);
+    const { a, b, c, d, e, f } = this;
+    const k = this.ns;
+    const o = (v: number): number => Math.max(0, Math.min(255, Math.round(v * 255)));
+    const col = (o(t) | (o(graine) << 8) | (o(Math.max(l, h) / 256) << 16) | (o(this.globalAlpha) << 24)) >>> 0;
+    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) this.sommet(a * (x + u * l) + c * (y + v * h) + e, b * (x + u * l) + d * (y + v * h) + f, u * T.u, v * T.v, col, quoi);
     this.indices(k, k + 1, k + 2, k + 3);
   }
 

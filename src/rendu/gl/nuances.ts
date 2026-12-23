@@ -72,7 +72,21 @@ void main() {
   else if (g == 2u) t = teinte * clamp(uv.y - abs(uv.x), 0., 1.);
   else if (g == 3u) t = texture(uNuancier, vec2(uv.x * (255. / 256.) + .5 / 256., (float(quoi.x) + .5) / 256.)) * teinte;
   else if (g == 4u) t = texture(uNuancier, vec2(min(1., length(uv)) * (255. / 256.) + .5 / 256., (float(quoi.x) + .5) / 256.)) * teinte;
-  else {
+  else if (g == 6u) {
+    // une ombre qui se consume : le feu monte, ronge au hasard, et laisse un bord de braise
+    vec4 i = lire(quoi.x, uv);
+    vec2 p = uv * vec2(quoi.w == 1u ? 2. : 1., 1.) * teinte.b * 1.9 + teinte.g * vec2(7.3, 3.1);
+    float n = texture(uBruit, p).z * .55 + texture(uBruit, p * 3.1).z * .45;
+    n = clamp((n - .5) * 2.4 + .5, 0., 1.);
+    float reste = n * .5 + (1. - uv.y) * .5 - teinte.r * 1.16 + .08;
+    float la = smoothstep(0., .02, reste) * i.a * teinte.a;
+    float braise = la * smoothstep(.17, .0, reste) * smoothstep(0., .12, teinte.r) * 1.9;
+    if (quoi.z == 1u) t = vec4(mix(vec3(1., .3, .06), vec3(1., .86, .5), smoothstep(.07, .01, reste)) * braise, braise);
+    else {
+      t = vec4(i.rgb * la / max(i.a, .001), la);
+      if (quoi.w == 1u) relief = vec4(lire(quoi.x, uv + vec2(.5, 0.)).rgb * la, la);
+    }
+  } else {
     // l'eau : une houle lente, et ses lignes de niveau gravées au burin, qui se rompent et se reforment
     vec2 p = uv * vec2(.42, 1.5);
     vec4 a = texture(uBruit, p * .0021 + uTemps * vec2(.0036, .0016));
@@ -232,6 +246,8 @@ void main() {
     if (lustre > 0.) {
       vec3 H = normalize(L + vec3(0., .18, 1.));
       float s = pow(max(0., dot(N, H)), mix(26., 150., eau));
+      // juste sous la lampe, tout brillerait d'un coup : on garde le dessin de la pierre
+      s *= 1. - .72 * smoothstep(.45, .95, L.z) * (1. - eau);
       // sur l'eau, la lampe s'étire vers celui qui regarde
       float trainee = eau * exp(-abs(vers.x) * .055) * smoothstep(0., 30., -vers.y + 30.) * (.35 + .65 * N.x * N.x * 9.);
       eclat += uTeintes[i].rgb * att * (s * (lustre * .9 + eau * 1.6) + trainee * .55);

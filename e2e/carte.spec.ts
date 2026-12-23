@@ -45,6 +45,14 @@ test('elle peint la ville et la nuit sans une erreur, et le jeu survit si elle d
       return { clarte: l.reduce((a, x) => a + x, 0) / l.length, nuances: new Set(l).size };
     }, png);
   };
+  // une ombre vaincue ne disparaît pas : elle brûle, avec son propre nuanceur
+  const restes = await page.evaluate(() => {
+    const { partie: p, rendu: r } = (window as unknown as { lampiste: { partie: { joueur: { x: number; y: number }; ennemis: unknown[]; faireNaitre(t: string, x: number, y: number): void; blesser(e: unknown, d: number, c: boolean): void }; rendu: { recevoir(e: unknown, p: unknown): void; restes: { liste: unknown[] } } } }).lampiste;
+    r.recevoir({ type: 'mort', x: p.joueur.x + 50, y: p.joueur.y, ennemi: 'ancien', taille: 1 }, p);
+    return r.restes.liste.length;
+  });
+  expect(restes).toBe(1);
+  await page.waitForTimeout(400);
   const vue = await regarder();
   expect(vue.clarte).toBeGreaterThan(40);
   expect(vue.nuances).toBeGreaterThan(60);

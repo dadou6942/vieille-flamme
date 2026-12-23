@@ -21,6 +21,7 @@ import { VueCite } from './rendu/cite';
 import { CARTE } from './rendu/gl/matiere';
 import { MoteurGL } from './rendu/gl/moteur';
 import { carteSure } from './rendu/gl/prudence';
+import { chargerPieces } from './rendu/planche';
 import { portraitOmbre } from './rendu/portraits';
 import { Mesure } from './mesure';
 import { charger, ecrireCode, enregistrer, remplacer } from './sauvegarde';
@@ -626,7 +627,7 @@ document.addEventListener('click', () => son.reveiller(), { once: true });
 cite.surFenetre = () => son.fenetre();
 if (save.nuits > 0) lever(); // une partie d'avant les étoiles en a déjà gagné quelques-unes
 revenirAuSeuil();
-requestAnimationFrame(image);
+void chargerPieces().catch(() => undefined).then(() => requestAnimationFrame(image));
 
 // Hors ligne : seulement dans la version construite.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
