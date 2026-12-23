@@ -224,7 +224,7 @@ Deux idées écartées : un moteur tout fait (Pixi, Phaser), qui aurait demandé
 
 ### La vitesse
 
-Mesurée sur un iPhone, la 2.0.1 ne tenait que 37 images par seconde en pleine qualité, avec 20 ombres comme avec 300 : ce n’était pas le jeu qui coûtait, mais chaque pixel de l’écran. La 1.3, au canevas, en tenait 60. La 2.1 rend la même image pour deux à trois fois moins de travail, dans la rue comme à l’accueil. La comparaison est faite sur une carte imitée par le processeur : le gain exact sur un téléphone se lit avec la mesure des réglages.
+Mesurée sur un iPhone, la 2.0.1 ne tenait que 37 images par seconde en pleine qualité, avec 20 ombres comme avec 300 : ce n’était pas le jeu qui coûtait, mais chaque pixel de l’écran. La 1.3, au canevas, en tenait 60. La 2.1 rend la même image pour deux à trois fois moins de travail, dans la rue comme à l’accueil. Sur le même iPhone, elle tient 60 images par seconde à pleine finesse, avec 20, 150 ou 300 ombres. L’étape la plus lourde reste la scène elle-même, avant la lumière : c’est par là qu’il faudrait reprendre si un téléphone plus ancien peinait.
 
 - **Ce qui est doux se calcule en petit.** Clarté, direction des lampes, nuages et brume tiennent dans une carte vingt fois plus petite que l’écran, posée sur la même grille que la carte de lumière, donc immobile au sol. Chaque pixel la lit au lieu d’interroger douze lampes. Seuls l’eau et le bord des silhouettes les regardent encore une à une, parce que cela se verrait.
 - **Les halos partent du quart de l’écran**, et le cœur des lueurs est repris à pleine finesse au moment de l’étalonnage.
