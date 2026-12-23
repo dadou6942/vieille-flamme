@@ -664,6 +664,7 @@ function tourner(maintenant: number): void {
     if (ratees++ === 0) reportError(e);
     if (ratees > 40) {
       const enNuit = etat === 'jeu' || etat === 'pause' || etat === 'choix';
+      etat = 'fin'; // quitter la page ne doit pas ranger de nouveau la nuit qui vient de tomber
       noterChute();
       ui.montrerPanne(enNuit && nuitRangee(save) !== null);
       return;

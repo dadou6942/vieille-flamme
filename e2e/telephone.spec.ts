@@ -655,10 +655,16 @@ test('le téléphone ferme le jeu en pleine nuit : on la retrouve où on l’ava
 test('une panne ne fige pas l’écran : le jeu le dit, et repart', async ({ page }) => {
   await commencer(page);
   await page.getByRole('button', { name: 'Pause' }).tap(); // la nuit est rangée
-  await page.evaluate(() => { (window as unknown as { lampiste: { rendu: { dessiner(): void } } }).lampiste.rendu.dessiner = () => { throw new Error('essai de panne'); }; });
-  await expect(page.getByRole('heading', { name: 'La flamme a vacillé' })).toBeVisible();
-  await page.getByRole('button', { name: 'Relancer le jeu' }).tap();
+  const tomber = async (): Promise<void> => {
+    await page.evaluate(() => { (window as unknown as { lampiste: { rendu: { dessiner(): void } } }).lampiste.rendu.dessiner = () => { throw new Error('essai de panne'); }; });
+    await expect(page.getByRole('heading', { name: 'La flamme a vacillé' })).toBeVisible();
+    await page.getByRole('button', { name: 'Relancer le jeu' }).tap();
+  };
+  await tomber();
   await expect(page.getByRole('heading', { name: 'La nuit t’attend' })).toBeVisible();
+  // si la même nuit le fait tomber encore, on ne la rouvre pas une troisième fois
+  await tomber();
+  await expect(page.getByRole('button', { name: 'Entrer dans la Nuit' })).toBeVisible();
 });
 
 test('à propos : ce que le jeu garde, et les licences lisibles sans quitter le jeu', async ({ page }) => {
