@@ -18,7 +18,7 @@ export interface FicheFelee {
 
 export const FELEES: Record<IdFelee, FicheFelee> = {
   coeur: {
-    nom: 'Huile de cœur', texte: 'Elle brûle mieux que l’autre. Tu sais très bien pourquoi.',
+    nom: 'Cœur à brûler', texte: 'Il brûle mieux que l’huile. Tu sais très bien pourquoi.',
     gain: 'Toutes tes armes frappent 50 % plus fort', prix: '30 de vie en moins', effets: { degats: 0.5, vieMax: -30 },
   },
   folle: {
@@ -31,7 +31,7 @@ export const FELEES: Record<IdFelee, FicheFelee> = {
   },
   percee: {
     nom: 'Main percée', texte: 'Tout y tombe. Rien n’y reste.',
-    gain: 'La cire compte moitié plus', prix: 'Les lampes te soignent deux fois moins', effets: { cire: 0.5 }, sevrage: 0.5,
+    gain: 'Les gouttes comptent moitié plus', prix: 'Les lampes te soignent deux fois moins', effets: { cire: 0.5 }, sevrage: 0.5,
   },
   pendu: {
     nom: 'Souliers du pendu', texte: 'Il n’en avait plus l’usage. Ils courent encore.',

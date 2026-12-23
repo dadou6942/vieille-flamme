@@ -30,9 +30,9 @@ const RESEAU = [
 /** Les Canaux : six îles, treize ponts. L'eau y a gardé ceux qu'on n'a pas repêchés. */
 export const CANAUX: Quartier = {
   id: 'canaux',
-  nom: 'Les Canaux',
+  nom: 'Noyelune',
   phrase: 'Six îles, treize ponts. L’eau a gardé ceux qu’on n’a pas repêchés.',
-  ou: 'aux Canaux',
+  ou: 'à Noyelune',
   danger: 'L’eau monte, et des mains en sortent',
   gardien: 'passeur',
   ouverture: 20,
@@ -79,7 +79,7 @@ export const CANAUX: Quartier = {
     { x: 760, y: 1390, nom: 'Débarcadère des Fous', murmure: 'Une barque est arrivée. Vide, mais bien à l’heure.', fiole: { x: 830, y: 1410 } },
     { x: 1460, y: 2150, nom: 'Place du Dé d’Argent', murmure: 'On a retrouvé une aiguille. Pas la botte.', fiole: { x: 1520, y: 2180 } },
     { x: 2160, y: 2200, nom: 'Le Dernier Ponton', murmure: 'Une corde s’est tendue. Quelque chose tenait encore à l’autre bout.', fiole: { x: 2210, y: 2160 } },
-    { x: 2470, y: 830, nom: 'Maison du Passeur', murmure: 'Il y a deux tasses sur la table. Une est encore chaude.', fiole: { x: 2540, y: 810 } },
+    { x: 2470, y: 830, nom: 'Maison du Nocher', murmure: 'Il y a deux tasses sur la table. Une est encore chaude.', fiole: { x: 2540, y: 810 } },
     { x: 2370, y: 420, nom: 'Bassin aux Cygnes', murmure: 'Ils sont noirs. Ils l’ont toujours été, disent les gens.', fiole: { x: 2300, y: 390 } },
     { x: 1400, y: 380, nom: 'Parvis des Noyés', murmure: 'Sur la plaque, un nom s’est effacé. Il est rentré chez lui.', fiole: { x: 1345, y: 420 } },
     { x: 420, y: 800, nom: 'Jardin des Copistes', murmure: 'Une page s’est tournée. Le vent n’y est pour rien.', fiole: { x: 370, y: 830 } },

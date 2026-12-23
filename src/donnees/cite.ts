@@ -58,7 +58,7 @@ export interface FicheDemande {
 export interface FicheHabitant {
   nom: string;
   metier: string;
-  /** Réverbères à rallumer, toutes nuits comptées, pour qu'il revienne. */
+  /** Lampes à rallumer, toutes nuits comptées, pour qu'il revienne. */
   retour: number;
   /** Dit à son retour. */
   arrivee: string;
@@ -71,12 +71,12 @@ const siAube = (n: BilanNuit, condition = true): number => (n.aube && condition 
 
 export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
   ciriere: {
-    nom: 'Blanche', metier: 'la cirière', retour: 2,
+    nom: 'Alice', metier: 'la marchande de bougies', retour: 2,
     arrivee: 'J’ai vu ta lampe. J’ai cru que c’était le matin, alors je me suis coiffée.',
     demandes: [
       {
-        texte: 'Rapporte-lui 700 de cire', but: 700, compter: (n) => Math.round(n.cire),
-        merci: 'De quoi en couler cent. Prends les premiers. Ils ont mes doigts dessus.',
+        texte: 'Rapporte-lui 700 gouttes', but: 700, compter: (n) => Math.round(n.cire),
+        merci: 'De quoi en couler cent. Prends les premières. Elles ont mes doigts dessus.',
         don: { type: 'arme', arme: 'cierges' },
       },
       {
@@ -98,26 +98,26 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
     paix: 'Je laisse une bougie à la fenêtre. Ce n’est plus pour attendre. C’est pour faire joli.',
   },
   fondeur: {
-    nom: 'Anselme', metier: 'le fondeur', retour: 6,
+    nom: 'Hugo', metier: 'le forgeron', retour: 6,
     arrivee: 'Trois pareils, j’en fais un bon. C’est tout ce que je sais faire. Avant, c’étaient des cloches.',
     demandes: [
       {
         texte: 'Fais-lui fondre 2 fois trois objets pareils', but: 2, compter: () => 0, fontes: true,
-        merci: 'Elle ouvre toutes les lampes. Je l’avais fondue pour ton maître.',
+        merci: 'Il ouvre toutes les lampes. Je l’avais forgé pour ton maître.',
         don: { type: 'objet', objet: 'cle', grade: 1 },
       },
       {
-        texte: 'Dissipe 8 Anciens', but: 8, compter: (n) => n.anciens,
+        texte: 'Dissipe 8 Géants', but: 8, compter: (n) => n.anciens,
         merci: 'J’en connaissais un. Il me devait de l’argent. Garde-le.',
         don: { type: 'etincelles', nombre: 60 },
       },
       {
-        texte: 'Ouvre 8 coffrets', but: 8, compter: (n) => n.coffrets,
+        texte: 'Ouvre 8 coffres', but: 8, compter: (n) => n.coffrets,
         merci: 'Le bois est mangé, mais le métal tient. Comme nous.',
         don: { type: 'objet', objet: 'medaillon', grade: 1 },
       },
       {
-        texte: 'Vois l’aube dans une nuit profonde 2 ou plus', but: 1, compter: (n) => siAube(n, n.profondeur >= 2),
+        texte: 'Vois l’aube en difficulté 2 ou plus', but: 1, compter: (n) => siAube(n, n.profondeur >= 2),
         merci: 'J’ai rallumé le grand four. Si un jour il faut une cloche, on saura faire.',
         don: { type: 'objet', objet: 'cle', grade: 2 },
       },
@@ -125,26 +125,26 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
     paix: 'J’ai commencé une cloche. Je ne sais pas encore ce qu’elle dira.',
   },
   veuve: {
-    nom: 'Mahaut', metier: 'la veuve du guet', retour: 12,
+    nom: 'Rose', metier: 'la voyante', retour: 12,
     arrivee: 'Mon mari gardait la ville. Il n’est pas rentré. Toi, tu rentres. Dis-moi ce que tu vois, je te dirai ce qui vient.',
     demandes: [
       {
-        texte: 'Dissipe 100 Veuves de suie', but: 100, compter: (n) => n.veuves,
+        texte: 'Dissipe 100 Pleureuses', but: 100, compter: (n) => n.veuves,
         merci: 'Elles pleuraient à ma place. Je peux le faire toute seule, maintenant.',
         don: { type: 'arme', arme: 'phalenes' },
       },
       {
-        texte: 'Vaincs le Veilleur Creux, aux Cendres', but: 1, compter: (n) => siAube(n, n.quartier === 'cendres'),
+        texte: 'Vaincs Cœur-Creux, à Cendrefond', but: 1, compter: (n) => siAube(n, n.quartier === 'cendres'),
         merci: 'De quelle main tenait-il sa lanterne ? La gauche. Alors c’était bien lui.',
         don: { type: 'objet', objet: 'alliance', grade: 1 },
       },
       {
-        texte: 'Vois l’aube sous un présage', but: 1, compter: (n) => siAube(n, n.presage),
+        texte: 'Vois l’aube malgré une épreuve', but: 1, compter: (n) => siAube(n, n.presage),
         merci: 'Il revient chaque nuit, tu sais. Il fait sa ronde. Il a toujours été consciencieux.',
         don: { type: 'objet', objet: 'capuche', grade: 1 },
       },
       {
-        texte: 'Vois l’aube dans une nuit profonde 3 ou plus', but: 1, compter: (n) => siAube(n, n.profondeur >= 3),
+        texte: 'Vois l’aube en difficulté 3 ou plus', but: 1, compter: (n) => siAube(n, n.profondeur >= 3),
         merci: 'Cette fois, il a levé la tête avant de partir. Tu l’as vu, toi aussi ?',
         don: { type: 'objet', objet: 'alliance', grade: 2 },
       },
@@ -152,38 +152,38 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
     paix: 'Quand tu le croiseras, dis-lui que la porte n’est pas fermée à clé.',
   },
   actrice: {
-    nom: 'Séraphine', metier: 'l’actrice', retour: 38,
+    nom: 'Lila', metier: 'l’actrice', retour: 38,
     arrivee: 'On m’avait dit : salle vide. J’ai joué quand même, onze hivers. Assieds-toi, tu es au premier rang.',
     demandes: [
       {
-        texte: 'Dissipe 20 Mimes', but: 20, compter: (n) => n.tues.mime ?? 0,
-        merci: 'Des confrères. Mauvais, mais des confrères. Prends la recette de la soirée.',
+        texte: 'Dissipe 20 Fausses lampes', but: 20, compter: (n) => n.tues.mime ?? 0,
+        merci: 'Des lampes de décor. Elles se prenaient pour des vraies. Garde la recette de la soirée.',
         don: { type: 'etincelles', nombre: 90 },
       },
       {
-        texte: 'Réveille un accord entre deux armes évoluées', but: 1, compter: (n) => (n.accords ? 1 : 0),
+        texte: 'Réussis une combinaison entre deux armes évoluées', but: 1, compter: (n) => (n.accords ? 1 : 0),
         merci: 'Deux voix qui se répondent. J’avais oublié comme ça tient chaud.',
         don: { type: 'objet', objet: 'miroir', grade: 2 },
       },
       {
-        texte: 'Vois l’aube 3 fois ailleurs qu’aux Cendres', but: 3, compter: (n) => siAube(n, n.quartier !== 'cendres'),
+        texte: 'Vois l’aube 3 fois ailleurs qu’à Cendrefond', but: 3, compter: (n) => siAube(n, n.quartier !== 'cendres'),
         merci: 'Tu m’as raconté trois décors. Je les ferai peindre. En couleurs, s’il en reste.',
         don: { type: 'etincelles', nombre: 180 },
       },
       {
-        texte: 'Vois l’aube après avoir pris deux cartes fêlées', but: 1, compter: (n) => siAube(n, n.felees >= 2),
-        merci: 'Un rôle pareil, et tu es revenu saluer. Garde le miroir. Moi, je sais à quoi je ressemble.',
+        texte: 'Vois l’aube après avoir accepté deux pactes', but: 1, compter: (n) => siAube(n, n.felees >= 2),
+        merci: 'Un rôle pareil, et tu es revenu saluer. Garde le casque. C’était la lune, au dernier acte.',
         don: { type: 'objet', objet: 'miroir', grade: 3 },
       },
     ],
     paix: 'Ce soir, relâche. La salle est pleine, mais ils dorment.',
   },
   astronome: {
-    nom: 'Honoré', metier: 'l’astronome', retour: 90,
+    nom: 'Jules', metier: 'l’astronome', retour: 90,
     arrivee: 'Je note l’heure à laquelle il ne se lève pas. Chaque jour. Il faut bien que quelqu’un soit exact.',
     demandes: [
       {
-        texte: 'Remets 10 étoiles dans le ciel', but: 10, compter: () => 0, etat: (s) => s.etoiles.length,
+        texte: 'Rends-lui 10 étoiles : une par défi réussi', but: 10, compter: () => 0, etat: (s) => s.etoiles.length,
         merci: 'Dix. J’en avais compté quatre mille, avant. On y arrivera.',
         don: { type: 'etincelles', nombre: 150 },
       },
@@ -193,7 +193,7 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
         don: { type: 'objet', objet: 'montre', grade: 2 },
       },
       {
-        texte: 'Vois l’aube dans une nuit profonde 4 ou plus', but: 1, compter: (n) => siAube(n, n.profondeur >= 4),
+        texte: 'Vois l’aube en difficulté 4 ou plus', but: 1, compter: (n) => siAube(n, n.profondeur >= 4),
         merci: 'Plus il fait noir, mieux on voit ce qui brille. C’est tout mon métier.',
         don: { type: 'etincelles', nombre: 200 },
       },
@@ -213,7 +213,7 @@ export type IdMonument = 'pont' | 'horloge' | 'theatre' | 'moulin' | 'phare' | '
 
 export interface FicheMonument {
   nom: string;
-  /** Réverbères rallumés, toutes nuits comptées. */
+  /** Lampes rallumées, toutes nuits comptées. */
   lampes: number;
   texte: string;
   don: Don;
@@ -227,6 +227,6 @@ export const MONUMENTS: Record<IdMonument, FicheMonument> = {
   moulin: { nom: 'Le moulin haut', lampes: 52, texte: 'Il n’y a rien à moudre. Mais il tourne.', don: { type: 'objet', objet: 'burette', grade: 1 } },
   phare: { nom: 'Le vieux phare', lampes: 70, texte: 'La mer est partie depuis longtemps. Il lui fait signe.', don: { type: 'objet', objet: 'gabardine', grade: 2 } },
   observatoire: { nom: 'L’observatoire', lampes: 90, texte: 'Un homme regarde l’endroit où était le soleil. Il prend des notes.', don: { type: 'objet', objet: 'redingote', grade: 2 } },
-  eglise: { nom: 'Sainte-Veille', lampes: 115, texte: 'La cloche a sonné. Pas pour les morts, cette fois. Pour midi.', don: { type: 'objet', objet: 'montre', grade: 3 } },
+  eglise: { nom: 'L’église Sainte-Veille', lampes: 115, texte: 'La cloche a sonné. Pas pour les morts, cette fois. Pour midi.', don: { type: 'objet', objet: 'montre', grade: 3 } },
 };
 export const IDS_MONUMENTS = Object.keys(MONUMENTS) as IdMonument[];

@@ -12,9 +12,9 @@ const arbre = (x: number, y: number): Rond => ({ x, y, r: 12, type: 'arbre' });
 /** Le Champ des cloches : elles sont tombées ici, une par une. Elles écoutent encore. */
 export const CLOCHES: Quartier = {
   id: 'cloches',
-  nom: 'Le Champ des cloches',
-  phrase: 'Elles sont tombées en une nuit. On n’a jamais su qui les écoutait.',
-  ou: 'au Champ des cloches',
+  nom: 'Tombeglas',
+  phrase: 'Les cloches sont tombées en une nuit. On n’a jamais su qui les écoutait.',
+  ou: 'à Tombeglas',
   danger: 'Les cloches tombées répondent aux combats',
   gardien: 'bourdon',
   ouverture: 75,

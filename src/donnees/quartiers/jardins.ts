@@ -11,9 +11,9 @@ const arbre = (x: number, y: number): Rond => ({ x, y, r: 12, type: 'arbre' });
 /** Les Hauts Jardins : des serres vides, des haies au cordeau, et des statues qu'on croyait avoir laissées derrière. */
 export const JARDINS: Quartier = {
   id: 'jardins',
-  nom: 'Les Hauts Jardins',
+  nom: 'Hauteronce',
   phrase: 'On y venait pour l’ombre. Compte les statues en entrant.',
-  ou: 'aux Hauts Jardins',
+  ou: 'à Hauteronce',
   danger: 'Des statues bougent, hors de ta lumière',
   gardien: 'tailleuse',
   ouverture: 110,

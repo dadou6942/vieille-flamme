@@ -19,8 +19,8 @@ export const ACCORDS: Record<IdAccord, FicheAccord> = {
   midi: { nom: 'Midi', texte: 'Il est midi. Personne n’y croit, mais il est midi.', effet: 'Une couronne de braises part de toi, toutes les trois secondes' },
   moisson: { nom: 'La Moisson', texte: 'On a semé des lampes. Voilà ce qui pousse.', effet: 'Une vague de feu balaie la rue autour de toi' },
   lactee: { nom: 'La Voie lactée', texte: 'Elles tombent une à une. Il en restait donc.', effet: 'Des étoiles tombent sur les ombres de ton cercle' },
-  tocsin: { nom: 'Le Tocsin', texte: 'Tout ce qui bougeait a écouté.', effet: 'Fige et frappe tout ton cercle, toutes les six secondes' },
-  vepres: { nom: 'Les Vêpres', texte: 'Huit flammes en rond. Tu es au milieu, tu chantes faux.', effet: 'Un cercle de cierges se plante autour de toi' },
+  tocsin: { nom: 'L’Alarme', texte: 'Tout ce qui bougeait a écouté.', effet: 'Fige et frappe tout ton cercle, toutes les six secondes' },
+  vepres: { nom: 'La Veillée', texte: 'Huit flammes en rond. Tu es au milieu, tu chantes faux.', effet: 'Un cercle de bougies se plante autour de toi' },
   follets: { nom: 'Les Feux follets', texte: 'Ce qui s’éteint rallume le suivant.', effet: 'Une ombre vaincue sur trois éclate et brûle ses voisines' },
   unisson: { nom: 'L’Unisson', texte: 'Deux voix pareilles n’en font qu’une, mais quelle voix.', effet: 'Toutes tes armes frappent 30 % plus fort' },
 };

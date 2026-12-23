@@ -160,10 +160,12 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .objet { width: 100%; aspect-ratio: 1; }
 .objet > svg { width: 70%; height: 70%; translate: 0 -7%; stroke-width: 2.4; }
 .objet:not(:has(.grade)) > svg { translate: none; }
-.g1 { --c: #e07f47; }
-.g2 { --c: #ffb347; }
-.g3 { --c: #fff0bf; }
-.objet.g3 { box-shadow: inset 0 0 0 2px #fff0bf, inset 0 -3px 0 rgba(6, 9, 24, 0.3), 0 0 16px rgba(255, 226, 160, 0.4); }
+.g0 { --c: #93a1c4; }
+.g1 { --c: #3f9bff; }
+.g2 { --c: #b274ff; }
+.g3 { --c: #ffb347; }
+.objet.g3 { box-shadow: inset 0 0 0 2px #ffcf7d, inset 0 -3px 0 rgba(6, 9, 24, 0.3), 0 0 16px rgba(255, 186, 92, 0.45); }
+.objet.arme { --c: var(--ambre); }
 .objet.poudre { --c: var(--ambre); color: var(--ambre-clair); }
 .objet.vide { --c: #5a6fb4; background: rgba(12, 19, 46, 0.6); box-shadow: inset 0 0 0 1.5px rgba(120, 144, 214, 0.35); }
 .objet.vide > svg { opacity: 0.22; }
@@ -332,7 +334,7 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 
 .premier { background: linear-gradient(rgba(7, 11, 26, 0.6), rgba(7, 11, 26, 0) 38%, rgba(7, 11, 26, 0) 60%, rgba(7, 11, 26, 0.88) 84%); }
 .premier h1 { margin-top: 3vh; font-size: clamp(50px, 16vw, 78px); line-height: 0.9; color: var(--lune); }
-.premier h1 em { display: block; font-style: normal; color: var(--ambre); text-shadow: 0 0 34px rgba(255, 140, 40, 0.55); }
+.premier h1 em { font-style: normal; color: var(--ambre); text-shadow: 0 0 34px rgba(255, 140, 40, 0.55); }
 .premier .pied { gap: 18px; padding-bottom: 6px; }
 .accroche { text-align: center; font: italic 400 calc(clamp(18px, 5.4vw, 21px) * var(--t))/1.35 var(--recit); text-shadow: 0 0 10px var(--encre), 0 0 4px var(--encre); }
 
@@ -987,7 +989,6 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
   .choix { justify-content: center; }
   .cartes { grid-template-columns: repeat(3, 1fr); max-width: 860px; }
   .choix .porte { display: none; }
-  .premier h1 em { display: inline; }
   .seuil:not(.premier) .pied { max-width: 720px; grid-template-columns: 1fr 1fr; }
   .preparatifs { display: contents; }
   .objectif { min-height: 52px; }

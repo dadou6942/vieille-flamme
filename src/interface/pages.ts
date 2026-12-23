@@ -8,7 +8,7 @@ import { COEUR, effetsVitrail, prixVerre, VERRES, VITRAIL_OUVERT } from '../donn
 import { constellationPleine, rangsAppris, verrePosable, vitrailOuvert } from '../moteur/cite';
 import type { Sauvegarde } from '../sauvegarde';
 import { feuilleOuverte, ouvrirFeuille, repeindreFeuille } from './feuille';
-import { COCHE, ETINCELLE } from './icones';
+import { COCHE, LUCIOLE } from './icones';
 import { duree } from './outils';
 import { rosace } from './rosace';
 
@@ -48,7 +48,7 @@ export function ouvrirCiel(s: Sauvegarde, actions: ActionsPages): void {
           <li class="${la(k) ? 'faite' : ''} ${s.etoiles.indexOf(i) >= vues ? 'nouvelle-etoile' : ''}">
             <i>${la(k) ? COCHE : ''}</i>
             <p><b>${e.nom}</b>${e.texte}</p>
-            ${compte && compte[1] > 1 ? `<span class="compte">${e.nom === 'Nuit blanche' ? `${duree(compte[0])} / ${duree(compte[1])}` : `${compte[0]} / ${compte[1]}`}</span>` : ''}
+            ${compte && compte[1] > 1 ? `<span class="compte">${e.duree ? `${duree(compte[0])} / ${duree(compte[1])}` : `${compte[0]} / ${compte[1]}`}</span>` : ''}
           </li>`;
         }).join('')}</ul>
       </section>`;
@@ -93,7 +93,7 @@ export function ouvrirVitrail(s: Sauvegarde, actions: ActionsPages, apres: () =>
     const prix = prixVerre(s.vitrail.length);
     const bas = !vitrailOuvert(s) ? `<p class="note">${V.ferme(VITRAIL_OUVERT - rangsAppris(s))}</p>`
       : pose ? `<span class="acquis">${COCHE}${V.pose}</span>`
-      : posable(choisi) ? `<button class="principal" data-poser aria-label="${V.poser}, ${prix} étincelles" ${prix > s.etincelles ? 'disabled' : ''}>${V.poser} ${ETINCELLE}${prix}</button>`
+      : posable(choisi) ? `<button class="principal" data-poser aria-label="${V.poser}, ${prix} ${TEXTES.atelier.monnaie}" ${prix > s.etincelles ? 'disabled' : ''}>${V.poser} ${LUCIOLE}${prix}</button>`
       : `<p class="note">${v.anneau === 2 ? V.portentTous : V.portent}</p>`;
     return `
       <div class="dit" role="status">
@@ -107,7 +107,7 @@ export function ouvrirVitrail(s: Sauvegarde, actions: ActionsPages, apres: () =>
     const total = direEffets(effetsVitrail(s.vitrail));
     return `
       <h2>${V.titre}</h2>
-      <p class="chapeau"><span class="puce">${ETINCELLE}${s.etincelles}</span>${s.vitrail.length === VERRES.length ? V.fini : V.compte(s.vitrail.length, VERRES.length)}</p>
+      <p class="chapeau"><span class="puce">${LUCIOLE}${s.etincelles}</span>${s.vitrail.length === VERRES.length ? V.fini : V.compte(s.vitrail.length, VERRES.length)}</p>
       ${rosace(s.vitrail, posable, choisi, dire)}
       ${fiche()}
       ${total.length ? `<p class="totaux">${total.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}`;

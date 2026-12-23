@@ -3,7 +3,7 @@ import { TEXTES } from '../donnees/textes';
 import { estPorte, fontesPossibles, peutFondre, portes } from '../moteur/cite';
 import type { Sauvegarde } from '../sauvegarde';
 import { figure } from './figure';
-import { CHEVRON, ETINCELLE, ICONES_PLACES } from './icones';
+import { CHEVRON, ECLAT, ICONES_PLACES, LUCIOLE } from './icones';
 import { creux, ouvrirObjet, ouvrirPlace, placeAppelle, vignette, type ActionsObjets } from './objets';
 import { el, pluriel } from './outils';
 
@@ -43,7 +43,7 @@ export function ecranMalle(s: Sauvegarde, actions: ActionsMalle): HTMLElement {
         <h3><button data-emplacement="${k}">${ICONES_PLACES[k]}${EMPLACEMENTS_OBJETS[k][1]} <small>${n || (s.portes[k] ? M.casierVide : M.casierRien)}</small>${CHEVRON}</button></h3>
         ${n ? `<ul class="reserve">${piles.map((p) => `
           <li><button data-objet="${p.id}" data-grade="${p.grade}" aria-label="${OBJETS[p.id].nom}, ${GRADES[p.grade]}, ${pluriel(p.reste, 'exemplaire')} en réserve">
-            ${vignette(p, `${p.reste > 1 ? `<b>×${p.reste}</b>` : ''}${p.fond ? `<i class="fonte">${ETINCELLE}</i>` : ''}`)}
+            ${vignette(p, `${p.reste > 1 ? `<b>×${p.reste}</b>` : ''}${p.fond ? `<i class="fonte">${ECLAT}</i>` : ''}`)}
           </button></li>`).join('')}</ul>` : ''}
       </section>`;
   };
@@ -60,10 +60,10 @@ export function ecranMalle(s: Sauvegarde, actions: ActionsMalle): HTMLElement {
       </div>`);
     scene.querySelector('.niche')!.append(dessin);
     e.replaceChildren(
-      el(`<header class="tete"><h2>${M.titre}</h2><span class="puce">${ETINCELLE}${s.etincelles}</span></header>`),
+      el(`<header class="tete"><h2>${M.titre}</h2><span class="puce">${LUCIOLE}${s.etincelles}</span></header>`),
       scene,
       el(`<p class="totaux">${totaux.map((x) => `<span>${x}</span>`).join('')}</p>`),
-      el(`<header class="rayon"><h3>${M.reserve}</h3>${n > 1 ? `<button class="pastille" data-tout>${ETINCELLE}${M.toutFondre}</button>` : ''}</header>`),
+      el(`<header class="rayon"><h3>${M.reserve}</h3>${n > 1 ? `<button class="pastille" data-tout>${ECLAT}${M.toutFondre}</button>` : ''}</header>`),
       el(`<p class="chapeau">${mot || M.sous}</p>`),
       el(possede ? `<div class="casiers">${IDS_EMPLACEMENTS.map(casier).join('')}</div>` : `<p class="rien">${M.rien}</p>`),
     );

@@ -4,7 +4,7 @@ import { TEXTES } from '../donnees/textes';
 import { estPorte, estRevenu, peutFondre, prixComplement } from '../moteur/cite';
 import type { Sauvegarde } from '../sauvegarde';
 import { feuilleOuverte, ouvrirFeuille, repeindreFeuille } from './feuille';
-import { CADENAS, CHEVRON, COCHE, ETINCELLE, FLECHE, ICONES_OBJETS, ICONES_PLACES } from './icones';
+import { CADENAS, CHEVRON, COCHE, ECLAT, FLECHE, ICONES_OBJETS, ICONES_PLACES, LUCIOLE } from './icones';
 import { minuscule } from './outils';
 
 /* Un objet, et la place où il va. Les deux feuilles s'ouvrent aussi bien depuis la malle que depuis le seuil. */
@@ -48,7 +48,7 @@ export function ouvrirPlace(s: Sauvegarde, k: Emplacement, actions: ActionsObjet
     return `
       <li class="g${p.grade} ${porte ? 'porte-ici' : ''}">
         <button class="piece" data-objet="${p.id}" data-grade="${p.grade}" aria-label="${o.nom}, ${GRADES[p.grade]} : ${M.regarder}">
-          ${vignette(p, `${n > 1 ? `<b>×${n}</b>` : ''}${peutFondre(s, p) ? `<i class="fonte">${ETINCELLE}</i>` : ''}`)}
+          ${vignette(p, `${n > 1 ? `<b>×${n}</b>` : ''}${peutFondre(s, p) ? `<i class="fonte">${ECLAT}</i>` : ''}`)}
           <span><strong>${o.nom}</strong><b class="rang">${GRADES[p.grade]}</b><small>${direStat(p.id, p.grade)}</small></span>
         </button>
         ${porte ? `<span class="acquis">${COCHE}${M.porte}</span>` : `<button class="second" data-porter="${p.id}" data-grade="${p.grade}" aria-label="${M.porter} : ${o.nom}, ${GRADES[p.grade]}">${M.porter}</button>`}
@@ -104,7 +104,7 @@ function fiche(s: Sauvegarde, p: Piece, neuf: boolean): string {
   const o = OBJETS[p.id];
   const prix = prixComplement(s, p);
   const geste = peutFondre(s, p) ? `<button class="principal" data-fondre>${M.fondre}</button>`
-    : prix !== null ? `<button class="principal" data-fondre aria-label="${M.completer}, ${prix} étincelles" ${prix > s.etincelles ? 'disabled' : ''}>${M.completer} ${ETINCELLE}${prix}</button>`
+    : prix !== null ? `<button class="principal" data-fondre aria-label="${M.completer}, ${prix} ${TEXTES.atelier.monnaie}" ${prix > s.etincelles ? 'disabled' : ''}>${M.completer} ${LUCIOLE}${prix}</button>`
     : '';
   const [un, plusieurs] = EMPLACEMENTS_OBJETS[o.emplacement];
   return `

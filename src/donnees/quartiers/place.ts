@@ -6,9 +6,9 @@ const arbre = (x: number, y: number): Rond => ({ x, y, r: 12, type: 'arbre' });
 /** La Grand-Place : le milieu de la ville, où mènent toutes les rues. On n'y descend que pour la dernière nuit. */
 export const PLACE: Quartier = {
   id: 'place',
-  nom: 'La Grand-Place',
+  nom: 'L’Âtre',
   phrase: 'Cette nuit, personne ne dort.',
-  ou: 'sur la Grand-Place',
+  ou: 'à l’Âtre',
   danger: 'La dernière nuit',
   gardien: 'veilleur',
   ouverture: 115,
@@ -38,11 +38,11 @@ export const PLACE: Quartier = {
   ],
 
   reverberes: [
-    { x: 510, y: 1980, nom: 'Blanche sort de la cirerie', murmure: '« J’en avais gardé une pour moi. Je l’ai allumée toute seule. »', fiole: { x: 572, y: 2020 } },
-    { x: 2090, y: 1960, nom: 'Anselme sort de la fonderie', murmure: '« Elle pèse, cette lampe. C’est bien. On sait qu’on la tient. »', fiole: { x: 2030, y: 2004 } },
-    { x: 2160, y: 1060, nom: 'Mahaut sort de la maison du guet', murmure: '« C’était sa lanterne de rechange. Je sais la tenir. »', fiole: { x: 2100, y: 1106 } },
-    { x: 430, y: 1060, nom: 'Séraphine sort du petit théâtre', murmure: '« Par la grande porte. Pour une fois que la rue est éclairée. »', fiole: { x: 490, y: 1106 } },
-    { x: 1300, y: 420, nom: 'Honoré descend de l’observatoire', murmure: '« Je ne devrais pas quitter mon poste. Mais il faut bien vérifier. »', fiole: { x: 1360, y: 466 } },
+    { x: 510, y: 1980, nom: 'Alice sort de sa boutique', murmure: '« J’en avais gardé une pour moi. Je l’ai allumée toute seule. »', fiole: { x: 572, y: 2020 } },
+    { x: 2090, y: 1960, nom: 'Hugo sort de la forge', murmure: '« Elle pèse, cette lampe. C’est bien. On sait qu’on la tient. »', fiole: { x: 2030, y: 2004 } },
+    { x: 2160, y: 1060, nom: 'Rose sort de chez elle', murmure: '« C’était sa lanterne de rechange. Je sais la tenir. »', fiole: { x: 2100, y: 1106 } },
+    { x: 430, y: 1060, nom: 'Lila sort du petit théâtre', murmure: '« Par la grande porte. Pour une fois que la rue est éclairée. »', fiole: { x: 490, y: 1106 } },
+    { x: 1300, y: 420, nom: 'Jules descend de l’observatoire', murmure: '« Je ne devrais pas quitter mon poste. Mais il faut bien vérifier. »', fiole: { x: 1360, y: 466 } },
   ],
 
   mimes: [{ x: 960, y: 1640 }, { x: 1660, y: 1650 }, { x: 1830, y: 960 }, { x: 830, y: 1110 }, { x: 1160, y: 630 }, { x: 1300, y: 1990 }],

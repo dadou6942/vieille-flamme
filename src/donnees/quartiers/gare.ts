@@ -7,9 +7,9 @@ const wagon = (x: number, y: number): Batiment => m(x, y, 230, 84, 'wagon');
 /** La Gare morte : trois voies où tout passe encore, et une grande horloge arrêtée. */
 export const GARE: Quartier = {
   id: 'gare',
-  nom: 'La Gare morte',
+  nom: 'Sifflenoir',
   phrase: 'Le dernier train est parti plein. Il n’est arrivé nulle part.',
-  ou: 'à la Gare morte',
+  ou: 'à Sifflenoir',
   danger: 'Des trains passent encore, à l’heure',
   gardien: 'chef',
   ouverture: 45,

@@ -26,7 +26,7 @@ import { ecranRecueil } from './recueil';
 import { fermerFeuille, ouvrirFeuille, repeindreFeuille } from './feuille';
 import { copierDepuis, ouvrirReglages, type ActionsReglages } from './reglages';
 import { sceneAccord, sceneCoffret, sceneEvolution } from './scenes';
-import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
+import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ECLAT, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, LUCIOLE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
 import { VIGNETTES } from './vignettes';
 
@@ -137,7 +137,7 @@ export class Interface {
         <div class="medaille" role="status"><b></b></div>
         <div class="jauges">
           <div class="jauge vie" role="meter" aria-label="Vie" aria-valuemin="0"><div><i></i></div>${COEUR}<b></b></div>
-          <div class="jauge cire" role="meter" aria-label="Cire avant le prochain niveau, en pour cent" aria-valuemin="0" aria-valuemax="100"><div><i></i></div></div>
+          <div class="jauge cire" role="meter" aria-label="Gouttes avant le prochain niveau, en pour cent" aria-valuemin="0" aria-valuemax="100"><div><i></i></div></div>
           <div class="sous"><span class="lampes"></span><span class="minuteur"></span></div>
         </div>
         <button class="rond" data-pause aria-label="Pause">${PAUSE}</button>
@@ -289,7 +289,7 @@ export class Interface {
       ? `
       <section class="ecran seuil premier">
         <header class="tete">${this.boutonSon()}</header>
-        <h1>Le Dernier <em>Lampiste</em></h1>
+        <h1 aria-label="${TEXTES.titre}">Noct<em>ambre</em></h1>
         <div class="pied">
           <p class="accroche">${TEXTES.accroche.join('<br>')}</p>
           <button class="principal" data-jouer>${TEXTES.jouer}</button>
@@ -298,11 +298,11 @@ export class Interface {
       : `
       <section class="ecran seuil">
         <header class="tete">
-          <span class="puce" role="status" aria-label="${s.etincelles} ${TEXTES.atelier.monnaie}">${ETINCELLE}${s.etincelles}</span>
+          <span class="puce" role="status" aria-label="${s.etincelles} ${TEXTES.atelier.monnaie}">${LUCIOLE}${s.etincelles}</span>
           <span class="puce" aria-label="${TEXTES.cite.lampes(s.lampes)}">${LAMPE}${s.lampes}</span>
           ${this.boutonSon()}
         </header>
-        <h1>Le Dernier Lampiste</h1>
+        <h1>${TEXTES.titre}</h1>
         <div class="pied">
           ${this.objectif()}
           <div class="preparatifs">${this.preparatifs()}</div>
@@ -457,7 +457,7 @@ export class Interface {
     const neuf = IDS_QUARTIERS.some((id) => quartierNeuf(s, id)) || (derniereOuverte(s) && !s.fin && s.quartier !== 'place');
     return `
       <div class="bagage">
-        <button class="depart" data-armes aria-label="${TEXTES.changerArme(ARMES[s.arme].nom)}"><span class="objet g2">${ICONES[s.arme]}<i>${CHANGER}</i></span><small>${ARMES[s.arme].nom}</small></button>
+        <button class="depart" data-armes aria-label="${TEXTES.changerArme(ARMES[s.arme].nom)}"><span class="objet arme">${ICONES[s.arme]}<i>${CHANGER}</i></span><small>${ARMES[s.arme].nom}</small></button>
         ${IDS_EMPLACEMENTS.map((k) => boutonPlace(s, k)).join('')}
       </div>
       <button class="destination ${neuf ? 'neuf' : ''}" data-ou aria-label="${TEXTES.ou.changer(q.nom)}"><span class="gravure">${VIGNETTES[s.quartier]}</span><span><strong>${q.nom}</strong><small>${nuit}</small></span>${CHEVRON}</button>`;
@@ -480,18 +480,18 @@ export class Interface {
           <span class="tuile">${ICONES_TALENTS[id]}</span>
           <div><h3>${t.nom}</h3><span class="rangs" role="img" aria-label="rang ${s.talents[id]} sur ${t.prix.length}">${rangs}</span></div>
           <p>${t.effet}</p>
-          ${prix === null ? `<span class="acquis">${COCHE}${A.complet}</span>` : `<button class="prix" data-talent="${id}" aria-label="${t.nom} : ${prix} ${A.monnaie}" ${prix > s.etincelles ? 'disabled' : ''}>${ETINCELLE}${prix}</button>`}
+          ${prix === null ? `<span class="acquis">${COCHE}${A.complet}</span>` : `<button class="prix" data-talent="${id}" aria-label="${t.nom} : ${prix} ${A.monnaie}" ${prix > s.etincelles ? 'disabled' : ''}>${LUCIOLE}${prix}</button>`}
         </li>`;
     };
     const e = el(`
       <section class="ecran lieux atelier">
-        <header class="tete"><h2>${A.titre}</h2><span class="puce" role="status" aria-label="${s.etincelles} ${A.monnaie}">${ETINCELLE}${s.etincelles}</span></header>
+        <header class="tete"><h2>${A.titre}</h2><span class="puce" role="status" aria-label="${s.etincelles} ${A.monnaie}">${LUCIOLE}${s.etincelles}</span></header>
         <p class="chapeau">${A.sous}</p>
         ${vitrailOuvert(s) ? `<button class="vers-vitrail ${peutPoser(s) ? 'pret' : ''}" data-vitrail>${VITRAIL}<span><b>${TEXTES.vitrail.titre}</b><small>${TEXTES.vitrail.compte(s.vitrail.length, VERRES.length)}</small></span>${CHEVRON}</button>` : ''}
         <ul class="talents">${IDS_TALENTS.map(ligne).join('')}</ul>
       </section>`);
     e.querySelector('[data-vitrail]')?.addEventListener('click', () => ouvrirVitrail(s, this.actions, () => {
-      e.querySelector('.puce')!.innerHTML = `${ETINCELLE}${s.etincelles}`;
+      e.querySelector('.puce')!.innerHTML = `${LUCIOLE}${s.etincelles}`;
       e.querySelector('[data-vitrail] small')!.textContent = TEXTES.vitrail.compte(s.vitrail.length, VERRES.length);
     }));
     e.addEventListener('click', (ev) => {
@@ -513,7 +513,7 @@ export class Interface {
       const pris = ids.filter((id) => p.niveaux[id] > 0);
       const cases = pris.map((id) => {
         const evoluee = estArme(id) && p.niveaux[id] >= NIVEAU_EVOLUE;
-        return `<li class="${estArme(id) ? 'arme' : PASSIFS[id].famille} ${evoluee ? 'evoluee' : ''}" title="${nomPorte(id, p.niveaux[id])}">${evoluee ? ICONES_EVOLUES[id as IdArme] : ICONES[id]}<b>${evoluee ? ETINCELLE : p.niveaux[id]}</b></li>`;
+        return `<li class="${estArme(id) ? 'arme' : PASSIFS[id].famille} ${evoluee ? 'evoluee' : ''}" title="${nomPorte(id, p.niveaux[id])}">${evoluee ? ICONES_EVOLUES[id as IdArme] : ICONES[id]}<b>${evoluee ? ECLAT : p.niveaux[id]}</b></li>`;
       });
       while (cases.length < places) cases.push(`<li class="vide" aria-label="${TEXTES.porteRien}"></li>`);
       return `<div><small>${nom}</small><ul>${cases.join('')}</ul></div>`;
@@ -576,7 +576,7 @@ export class Interface {
           <strong>${a.nom}</strong>
           <span class="effet">${a.effet}</span>
           ${a.prix ? `<span class="prix-vie">${COEUR}${trop ? TEXTES.marchand.trop : a.prix}</span>` : ''}
-          ${a.promesse ? `<span class="promesse">${ETINCELLE}${a.promesse}</span>` : ''}
+          ${a.promesse ? `<span class="promesse">${ECLAT}${a.promesse}</span>` : ''}
         </span>
       </button>`;
   }
@@ -689,7 +689,7 @@ export class Interface {
           <div><dt>${ECHELON}${b.niveau}</dt><dd>${p.niveau}</dd></div>
         </dl>
         <div class="recolte">
-          <p class="gain">${ETINCELLE}<strong>+${gains.etincelles}</strong> ${b.etincelles(gains.etincelles)}</p>
+          <p class="gain">${LUCIOLE}<strong>+${gains.etincelles}</strong> ${b.etincelles(gains.etincelles)}</p>
           ${gains.objets.length ? `<div class="seuil-laisse"><small>${TEXTES.seuilLaisse}</small><div>${gains.objets.map((o) => vignette(o)).join('')}</div></div>` : ''}
           ${suivis.length ? `<ul class="attentes">${suivis.join('')}</ul>` : ''}
           ${nouvelles.map((n) => `<p class="nouvelle">${n}</p>`).join('')}
@@ -733,7 +733,7 @@ export class Interface {
         </div>
         <div class="chemin">
           <dl class="bilan" aria-label="${D.chemin}">${compte(s.nuits, D.nuits(s.nuits))}${compte(s.victoires, D.aubesVues(s.victoires))}${compte(s.lampes, D.reverberes)}${compte(ombres, D.ombres)}</dl>
-          <p class="gain">${ETINCELLE}<strong>+${etincelles}</strong> ${TEXTES.bilan.etincelles(etincelles)}</p>
+          <p class="gain">${LUCIOLE}<strong>+${etincelles}</strong> ${TEXTES.bilan.etincelles(etincelles)}</p>
           <p class="note">${D.reste}</p>
           <button class="principal" data-seuil>${D.rentrer}</button>
         </div>
@@ -756,7 +756,7 @@ export class Interface {
         <p class="phrase">${B.fin}</p>
         <p class="tenu ${r.neuf ? 'neuf' : ''}"><small>${r.neuf ? B.neuf : B.tenu}</small><strong>${duree(r.temps)}</strong>${r.record > r.temps ? `<small>${B.record} : ${duree(r.record)}</small>` : ''}</p>
         <div class="recolte">
-          <p class="gain">${ETINCELLE}<strong>+${r.etincelles}</strong> ${TEXTES.bilan.etincelles(r.etincelles)}</p>
+          <p class="gain">${LUCIOLE}<strong>+${r.etincelles}</strong> ${TEXTES.bilan.etincelles(r.etincelles)}</p>
           ${this.trouve(r).map((n) => `<p class="nouvelle">${n}</p>`).join('')}
         </div>
         <div class="actions">
@@ -837,7 +837,7 @@ export class Interface {
     if (p.nbAllumes !== d.l) {
       d.l = p.nbAllumes;
       this.lampes.innerHTML = p.reverberes.map((r) => `<span class="${r.allume ? 'vive' : ''}">${LAMPE}</span>`).join('');
-      this.lampes.setAttribute('aria-label', `${p.nbAllumes} réverbères allumés sur ${p.reverberes.length}`);
+      this.lampes.setAttribute('aria-label', `${p.nbAllumes} lampes allumées sur ${p.reverberes.length}`);
     }
   }
 

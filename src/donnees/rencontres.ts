@@ -42,7 +42,7 @@ export const OFFRES: Record<IdOffre, FicheOffre> = {
   flamme: { nom: 'Une flamme', effet: 'Une amélioration, tout de suite', prix: 35 },
   souffle: { nom: 'Un souffle de rechange', effet: 'Si tu tombes, tu te relèves une fois', prix: 25, toujours: true },
   veille: { nom: 'Une heure de veille', effet: 'La prochaine lampe prend deux fois plus vite', prix: 25 },
-  plan: { nom: 'Un plan à moitié brûlé', effet: 'Tous les coffrets de la nuit, et un de plus', prix: 20 },
+  plan: { nom: 'Un plan à moitié brûlé', effet: 'Tous les coffres de la nuit, et un de plus', prix: 20 },
   fioles: { nom: 'Trois fioles', effet: 'Posées à tes pieds, à briser quand tu veux', prix: 20 },
 };
 export const IDS_OFFRES = Object.keys(OFFRES) as IdOffre[];

@@ -5,9 +5,9 @@ export const m = (x: number, y: number, l: number, h: number, type: TypeBatiment
 /** Le quartier des Cendres : larges places, rues qui se referment, une église au nord. */
 export const CENDRES: Quartier = {
   id: 'cendres',
-  nom: 'Les Cendres',
+  nom: 'Cendrefond',
   phrase: 'Là où le dernier feu s’est éteint.',
-  ou: 'aux Cendres',
+  ou: 'à Cendrefond',
   danger: 'Rien que la Nuit',
   gardien: 'veilleur',
   ouverture: 0,

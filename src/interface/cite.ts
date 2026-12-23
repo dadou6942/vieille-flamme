@@ -6,7 +6,7 @@ import { TEXTES } from '../donnees/textes';
 import { avanceeDe, demandeDe, demandePrete, estRevenu, fontesPossibles, monumentAllume, monumentsPrets, presagesOuverts, prochainMonument } from '../moteur/cite';
 import type { Sauvegarde } from '../sauvegarde';
 import { suivreLeDoigt } from './gestes';
-import { COCHE, ETINCELLE, FENETRE_NOIRE, HAUSSE, ICONES, LAMPE, PORTRAITS } from './icones';
+import { COCHE, FENETRE_NOIRE, HAUSSE, ICONES, LAMPE, LUCIOLE, PORTRAITS } from './icones';
 import { vignette } from './objets';
 import { el } from './outils';
 
@@ -19,9 +19,9 @@ export interface ActionsCite {
 }
 
 const nomDon = (d: Don): string =>
-  d.type === 'arme' ? `${ARMES[d.arme].nom}, pour ouvrir la nuit` : d.type === 'objet' ? `${OBJETS[d.objet].nom} · ${GRADES[d.grade]}` : `${d.nombre} étincelles`;
+  d.type === 'arme' ? `${ARMES[d.arme].nom}, pour ouvrir la nuit` : d.type === 'objet' ? `${OBJETS[d.objet].nom} · ${GRADES[d.grade]}` : `${d.nombre} ${TEXTES.atelier.monnaie}`;
 const imageDon = (d: Don): string =>
-  d.type === 'objet' ? vignette({ id: d.objet, grade: d.grade }) : `<span class="objet ${d.type === 'etincelles' ? 'poudre' : 'g2'}">${d.type === 'arme' ? ICONES[d.arme] : ETINCELLE}</span>`;
+  d.type === 'objet' ? vignette({ id: d.objet, grade: d.grade }) : `<span class="objet ${d.type === 'etincelles' ? 'poudre' : 'arme'}">${d.type === 'arme' ? ICONES[d.arme] : LUCIOLE}</span>`;
 
 /** La ville en haut, ses gens dessous, dans une feuille qu'on tire jusqu'en haut de l'écran pour bien lire. */
 export function ecranCite(s: Sauvegarde, actions: ActionsCite, malle: () => void): HTMLElement {

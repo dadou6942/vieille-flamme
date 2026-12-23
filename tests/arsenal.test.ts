@@ -94,8 +94,8 @@ describe('les évolutions', () => {
   });
 
   it('les cartes annoncent la suite avant qu’on ait à la deviner', () => {
-    expect(lireCarte('lanterne', { ...niveauxVides(), lanterne: 4 }).promesse).toContain('Huile lourde');
-    expect(lireCarte('huile', { ...niveauxVides(), lanterne: 2 }).promesse).toContain('Lanterne');
+    expect(lireCarte('lanterne', { ...niveauxVides(), lanterne: 4 }).promesse).toContain('Huile de colère');
+    expect(lireCarte('huile', { ...niveauxVides(), lanterne: 2 }).promesse).toContain('Petite lampe');
   });
 
   it('respectent les emplacements : trois armes, trois objets', () => {

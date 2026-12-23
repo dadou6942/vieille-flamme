@@ -105,6 +105,6 @@ export class Mesure {
   }
 
   get texte(): string {
-    return [`MESURE du Dernier Lampiste ${__VERSION__}`, releverEcran(), ...this.lignes, `définition habituelle : ${this.qualite} sur 2`].join('\n');
+    return [`MESURE de Noctambre ${__VERSION__}`, releverEcran(), ...this.lignes, `définition habituelle : ${this.qualite} sur 2`].join('\n');
   }
 }

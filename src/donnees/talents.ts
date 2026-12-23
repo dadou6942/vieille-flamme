@@ -25,14 +25,14 @@ const E = {
 const RANGS = [12, 22, 45, 100, 200];
 
 export const TALENTS: Record<IdTalent, FicheTalent> = {
-  coeur: { nom: 'Cœur de cire', effet: `${E.coeur.vieMax} de vie en plus`, prix: RANGS, effets: E.coeur },
-  poigne: { nom: 'Poigne', effet: `Tes armes frappent ${pc(E.poigne.degats)} plus fort`, prix: RANGS, effets: E.poigne },
-  optique: { nom: 'Optique polie', effet: `Ton cercle s’agrandit de ${pc(E.optique.portee)}`, prix: RANGS, effets: E.optique },
-  jambes: { nom: 'Bonnes jambes', effet: `Tu marches ${pc(E.jambes.vitesse)} plus vite`, prix: RANGS, effets: E.jambes },
-  patience: { nom: 'Main patiente', effet: `Les réverbères prennent ${pc(E.patience.tenue)} plus vite`, prix: RANGS, effets: E.patience },
-  flair: { nom: 'Flair', effet: `La cire compte ${pc(E.flair.cire)} de plus`, prix: RANGS, effets: E.flair },
-  relance: { nom: 'Autre idée', effet: 'Une fois de plus par nuit, tu peux changer les trois cartes', prix: [18, 60, 150] },
-  souffle: { nom: 'Deuxième mèche', effet: 'Une fois par nuit, tu te relèves avec la moitié de ta vie', prix: [120] },
+  coeur: { nom: 'Vie', effet: `${E.coeur.vieMax} de vie en plus`, prix: RANGS, effets: E.coeur },
+  poigne: { nom: 'Force', effet: `Tes armes frappent ${pc(E.poigne.degats)} plus fort`, prix: RANGS, effets: E.poigne },
+  optique: { nom: 'Portée', effet: `Ton cercle s’agrandit de ${pc(E.optique.portee)}`, prix: RANGS, effets: E.optique },
+  jambes: { nom: 'Vitesse', effet: `Tu marches ${pc(E.jambes.vitesse)} plus vite`, prix: RANGS, effets: E.jambes },
+  patience: { nom: 'Allumage', effet: `Les lampes prennent ${pc(E.patience.tenue)} plus vite`, prix: RANGS, effets: E.patience },
+  flair: { nom: 'Récolte', effet: `Les gouttes comptent ${pc(E.flair.cire)} de plus`, prix: RANGS, effets: E.flair },
+  relance: { nom: 'Relance', effet: 'Une fois de plus par nuit, tu peux changer les trois cartes', prix: [18, 60, 150] },
+  souffle: { nom: 'Seconde chance', effet: 'Une fois par nuit, tu te relèves avec la moitié de ta vie', prix: [120] },
 };
 
 export const IDS_TALENTS = Object.keys(TALENTS) as IdTalent[];
