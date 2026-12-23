@@ -94,9 +94,10 @@ let partie = new Partie(nouvelleGraine());
 let etat: Etat = 'seuil';
 let accumulateur = 0;
 let dernier = performance.now();
-/** Arrêt sur image après un coup (s). */
+/** Arrêt sur image (s), pour la chute d’un gardien et la renaissance seulement : à chaque coup reçu, on croyait le téléphone à la peine. */
 let gel = 0;
-/** Reprise en douceur après un choix : la vitesse remonte de 0,25 à 1. */
+/** Reprise en douceur après un choix, le temps de reposer le pouce : la vitesse remonte de là à 1, en un tiers de seconde. */
+const REPRISE = 0.5;
 let elan = 1;
 let finDans = 0;
 let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [], quartiers: [], etoiles: [], pages: [] };
@@ -171,7 +172,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     ui.fermer();
     etat = partie.phase === 'choix' ? 'choix' : 'jeu';
     if (etat === 'choix') ui.montrerChoix(partie);
-    elan = 0.25;
+    elan = REPRISE;
   },
   // souffler la mèche ne fait rien perdre : la nuit compte comme une autre
   abandonner: () => (partie.blanche === null ? conclure(false, 0.01) : conclureBlanche(0.01)),
@@ -181,7 +182,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     for (const e of partie.relever()) recevoir(e);
     accumulateur = 0;
     gel = 0;
-    elan = 0.25;
+    elan = REPRISE;
     etat = 'jeu';
     ui.entrerEnJeu();
     ui.nommer(TEXTES.blanche.lieu, TEXTES.blanche.phrase);
@@ -200,7 +201,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
       ui.fermer();
       if (genre !== 'evolution' && murmure) ui.dire(murmure);
       etat = 'jeu';
-      elan = 0.25;
+      elan = REPRISE;
     };
     if (genre !== 'evolution') return suite();
     const accords = partie.accords.slice(connus);
@@ -218,7 +219,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     partie.refuser();
     ui.fermer();
     etat = 'jeu';
-    elan = 0.25;
+    elan = REPRISE;
   },
   relancer() {
     if (partie.relancer()) ui.montrerChoix(partie);
@@ -308,7 +309,6 @@ const ui = new Interface(document.querySelector('#interface')!, {
   mesurer() {
     fermerFeuille(false);
     mesure = new Mesure(rendu, journal.texte);
-    rendu.recommencer(mesure.partie);
     etat = 'mesure';
     ui.montrerMesure();
   },
@@ -443,15 +443,12 @@ function conclureBlanche(attente = 1.9): void {
 }
 
 function recevoir(e: Evenement): void {
+  recents.push({ type: e.type, quand: dernier });
   rendu.recevoir(e, partie);
   son.recevoir(e);
   switch (e.type) {
     case 'touche':
-      gel = e.souffle ? 0.09 : 0.045;
       ui.indiquer('coup');
-      break;
-    case 'embrasement':
-      gel = 0.05;
       break;
     case 'cire':
       ui.indiquer('cire');
@@ -547,9 +544,6 @@ function recevoir(e: Evenement): void {
         ui.montrerCoffret(e.flammes, () => ui.montrerChoix(partie));
       } else attenteChoix = 0.38;
       break;
-    case 'mort':
-      if (e.ennemi === 'ancien' || e.ennemi === 'mime') gel = 0.05;
-      break;
     case 'defaite':
       if (partie.blanche === null) conclure(false);
       else conclureBlanche();
@@ -576,8 +570,22 @@ function observer(): void {
 // ───────── performances : on baisse la définition plutôt que la fluidité ─────────
 
 let etatVu: Etat = 'seuil';
+/** Ce qui vient de se passer, et quand : une image qui accroche a presque toujours sa cause dans la précédente. */
+let recents: { type: string; quand: number }[] = [];
+
+/** « Noyelune 2:31, 48 ombres, 3 lampes, gardien, après allume mort » */
+function raconter(): string {
+  const p = partie;
+  const grand = p.gardien ? ', gardien' : p.mere ? ', mère' : '';
+  const apres = [...new Set(recents.map((f) => f.type))].slice(0, 6).join(' ');
+  return `${p.quartier.nom} ${Math.floor(p.temps / 60)}:${String(Math.floor(p.temps % 60)).padStart(2, '0')}, ${p.ennemis.length} ombres, ${p.nbAllumes} lampes${grand}${rendu.prepare ? '' : ', en préparation'}${apres ? `, après ${apres}` : ''}`;
+}
+
 function surveiller(dt: number): void {
-  if (etat === 'jeu') journal.noter(dt);
+  if (etat === 'jeu') {
+    recents = recents.filter((f) => dernier - f.quand < 60 + dt * 1000);
+    journal.noter(dt, raconter);
+  }
   if (params.has('qualite') || allege) return;
   if (allure.crans !== rendu.crans) allure = nouvelleAllure(); // la carte graphique a renoncé en route
   if (etat !== etatVu) allure.reprendre();
@@ -613,7 +621,7 @@ function image(maintenant: number): void {
   if (etat === 'jeu') {
     if (gel > 0) gel -= dt;
     else {
-      elan = Math.min(1, elan + dt * 1.1);
+      elan = Math.min(1, elan + dt * 1.6);
       accumulateur += dt * elan;
       let n = 0;
       while (accumulateur >= PAS && n < 6) {

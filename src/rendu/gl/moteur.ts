@@ -3,7 +3,7 @@ import { K, peindreHalo, POINT, POINT_FROID, RAYON_MAX, type CarteLumiere, type 
 import type { Pinceau } from '../outils';
 import { matiereDe, type Matiere } from './matiere';
 import {
-  ECHELLE_CLAIR, FEUX, FRAGMENT_AGRANDIR, FRAGMENT_CIEL, FRAGMENT_FINALE, FRAGMENT_LAMPES, FRAGMENT_LUMIERE, FRAGMENT_REDUIRE, FRAGMENT_RELIEF, FRAGMENT_SEUIL, FRAGMENT_VILLE, ONDES, programme,
+  ECHELLE_CLAIR, FEUX, FRAGMENT_AGRANDIR, FRAGMENT_CIEL, FRAGMENT_FINALE, FRAGMENT_LAMPES, FRAGMENT_LUMIERE, FRAGMENT_REDUIRE, FRAGMENT_RELIEF, FRAGMENT_SEUIL, FRAGMENT_VILLE, ONDES, UNITES, programme,
   SOMMET_PLEIN,
 } from './nuances';
 import { ImageGL, PinceauGL, Surface, type Texture } from './pinceau';
@@ -247,7 +247,6 @@ export class MoteurGL {
   private ciel: Surface | null = null;
   private cielVu: number[] = [];
   private passes!: Record<'relief' | 'lampes' | 'lumiere' | 'seuil' | 'reduire' | 'agrandir' | 'finale' | 'ciel' | 'ville', Passe>;
-  private attente: HTMLCanvasElement[] = [];
   private maximum = 4096;
   private vide!: WebGLVertexArrayObject;
   private ondes: Onde[] = [];
@@ -397,9 +396,83 @@ export class MoteurGL {
     }
   }
 
-  /** Ces images serviront : on les envoie à la carte peu à peu, pour que rien n'accroche une fois la nuit commencée. */
-  attendre(toiles: Iterable<HTMLCanvasElement>): void {
-    this.attente.push(...toiles);
+  /** Cette image servira : la carte l'a, et son relief avec, avant qu'on en ait besoin. */
+  envoyer(toile: HTMLCanvasElement): void {
+    this.texture(toile);
+  }
+
+  connait(toile: HTMLCanvasElement): boolean {
+    return this.textures.has(toile);
+  }
+
+  /**
+   * La carte ne prépare un programme qu'à son premier usage, pour chaque sorte de cible et chaque mélange : la première eau, le premier
+   * mur derrière une lampe, le premier jour accrochaient l'image. On joue donc tout une fois d'avance. Chaque tâche précède une image
+   * qui la recouvre aussitôt : rien ne s'en voit.
+   */
+  essais(climat: Climat): (() => void)[] {
+    const c = this.pinceau;
+    const L = this.lumiere;
+    // autant d'images que le pinceau peut en tenir d'un coup
+    const images = Array.from({ length: UNITES }, () => {
+      const t = document.createElement('canvas');
+      t.width = t.height = 4;
+      return t;
+    });
+    const poser = (): void => {
+      c.fillStyle = '#000';
+      c.fillRect(1, 1, 4, 4);
+      for (const t of images) c.drawImage(t, 1, 1, 4, 4);
+      c.vider();
+    };
+    const petite = (nb: 1 | 2, suite: () => void) => (): void => {
+      const s = this.surface(8, 8, nb);
+      c.viser(s);
+      poser();
+      suite();
+      c.vider();
+      c.viser(null);
+      this.jeter(s);
+    };
+    const eclairee = (): void => {
+      this.tableau(300, 650);
+      L.ouvrir(0, 0, 300, 650, [40, 50, 90]);
+      L.halo(150, 300, 120, [{ x: 170, y: 250, l: 40, h: 40 }]);
+      L.point(80, 80, 30, 0.5);
+      this.eclairer(climat);
+    };
+    return [
+      // le héros et les halos ; un halo est rogné par les murs
+      petite(1, () => {
+        c.globalCompositeOperation = 'destination-out';
+        poser();
+      }),
+      // l'eau qui monte, découpée au ras des quais
+      petite(2, () => {
+        c.beginPath();
+        c.arc(4, 4, 3, 0, 6.28);
+        c.clip();
+        poser();
+        c.eau(1, 1, 4, 4);
+      }),
+      () => {
+        this.tableau(300, 650);
+        poser();
+        c.eau(1, 1, 4, 4);
+        c.vider();
+      },
+      () => {
+        eclairee();
+        poser();
+        c.globalCompositeOperation = 'screen'; // le jour qui se lève
+        poser();
+      },
+      () => {
+        eclairee();
+        this.finir(climat, 0);
+        poser();
+      },
+    ];
   }
 
   private neutre(): void {
@@ -482,7 +555,6 @@ export class MoteurGL {
       this.jeter(this.ciel);
       this.ciel = null;
     }
-    for (let i = 0; i < 3 && this.attente.length; i++) this.texture(this.attente.shift()!);
     this.pinceau.temps = this.temps;
     this.pinceau.appels = 0;
     this.pinceau.viser(this.scene);
@@ -563,8 +635,11 @@ export class MoteurGL {
     return c;
   }
 
-  /** Les lueurs débordent, l'image est étalonnée et posée à l'écran. Ce qu'on peint ensuite reste net. */
-  finir(climat: Climat, dt: number, cadre = 0.42): Pinceau {
+  /**
+   * Les lueurs débordent, l'image est étalonnée et posée à l'écran. Ce qu'on peint ensuite reste net.
+   * `eclair` : une lumière d'ambre sur toute l'image. `rouge` : ce qui monte au bord quand on est touché.
+   */
+  finir(climat: Climat, dt: number, cadre = 0.42, eclair = 0, rouge = 0): Pinceau {
     const c = this.pinceau;
     c.vider();
     this.neutre();
@@ -597,7 +672,7 @@ export class MoteurGL {
     });
     finale.prendre().image('uImage', claire.tex).image('uHalo', (n ? this.halos[0]! : claire).tex).image('uBruit', this.bruit)
       .v('uTaille', this.w, this.h).v('uTemps', this.temps % 10).v('uDebord', n ? 0.34 : 0).v('uSeuil', SEUIL).v('uCadre', cadre).v('uGrain', 0.028)
-      .v('uOmbres', ...climat.ombres).v('uClairs', ...climat.clairs).entier('uNb', Math.min(ONDES, this.ondes.length)).liste('uOndes', 4, O)
+      .v('uOmbres', ...climat.ombres).v('uClairs', ...climat.clairs).entier('uNb', Math.min(ONDES, this.ondes.length)).liste('uOndes', 4, O).v('uEclair', eclair).v('uRouge', rouge)
       .peindre(null, this.w, this.h);
     this.etape('finale');
     c.viser(null);

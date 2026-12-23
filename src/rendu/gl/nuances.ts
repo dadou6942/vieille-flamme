@@ -528,6 +528,8 @@ uniform vec3 uOmbres;
 uniform vec3 uClairs;
 uniform int uNb;
 uniform vec4 uOndes[${ONDES}]; // centre, rayon, force, en pixels
+uniform float uEclair;
+uniform float uRouge;
 out vec4 c;
 void main() {
   vec2 p = vec2(uv.x, 1. - uv.y);
@@ -566,5 +568,7 @@ void main() {
   col *= 1. - uCadre * smoothstep(.16, .62, dot(v, v) * 1.5);
   float g = textureLod(uBruit, gl_FragCoord.xy / 256. + fract(uTemps * vec2(7.1, 3.7)), 0.).w - .5;
   col += g * uGrain;
-  c = vec4(col, 1.);
+  // un coup, une vie qui baisse : le rouge monte au bord. Un éclair passe sur tout
+  if (uRouge > 0.) col = mix(col, vec3(.745, .063, .188), uRouge * clamp((length((p - .5) * uTaille) / uTaille.y - .3) / .3, 0., 1.));
+  c = vec4(col + vec3(1., .706, .361) * uEclair, 1.);
 }`;

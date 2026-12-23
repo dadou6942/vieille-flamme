@@ -1,5 +1,6 @@
 import type { TypeEnnemi } from '../donnees/ennemis';
 import { bourdon, chef, passeur, tailleuse } from './grands';
+import { toilesDe } from './atelier';
 import { cuire, RES, serie, trait, yeux, type Image } from './encre';
 import { calque, ENCRE, teinter, type Pinceau } from './outils';
 import { chien, civiere, jumelle, marchand, mere, pleureuse, porteur, sonneur } from './visiteurs';
@@ -404,6 +405,9 @@ const CADRES: Partial<Record<TypeEnnemi, { dessin: (c: Pinceau, p: number, leve:
   tailleuse: { dessin: tailleuse, l: 160, h: 220, sol: 46 },
 };
 
+/** Images de sa marche, et de son geste. */
+const POSES = [6, 4] as const;
+
 export class Silhouettes {
   private readonly contours = new WeakMap<Image, HTMLCanvasElement>();
 
@@ -451,12 +455,31 @@ export class Silhouettes {
   grand(type: TypeEnnemi, geste: boolean): Image[] {
     if (type === 'mere') return geste ? this.mereLevee : this.mere;
     if (type === 'veilleur') return geste ? this.veilleurArme : this.veilleur;
+    const k = geste ? 1 : 0;
+    for (let i = 0; i < POSES[k]; i++) this.pose(type, k, i);
+    return this.gardiens[type]![k];
+  }
+
+  private pose(type: TypeEnnemi, k: 0 | 1, i: number): Image {
     const G = CADRES[type]!;
-    this.gardiens[type] ??= [
-      serie(6, (p) => cuire(G.l, G.h, G.l / 2, G.h - 12, (c) => G.dessin(c, p, 0), G.sol)),
-      serie(4, (p) => cuire(G.l, G.h, G.l / 2, G.h - 12, (c) => G.dessin(c, p, 1), G.sol)),
-    ];
-    return this.gardiens[type][geste ? 1 : 0];
+    const toutes = (this.gardiens[type] ??= [[], []])[k];
+    return (toutes[i] ??= cuire(G.l, G.h, G.l / 2, G.h - 12, (c) => G.dessin(c, i / POSES[k], k), G.sol));
+  }
+
+  /** De quoi dessiner un gardien d'avance, une pose par tâche : d'un coup, à son entrée, il figeait la rue. */
+  preparer(type: TypeEnnemi): (() => Image)[] {
+    if (!CADRES[type]) return (type === 'veilleur' ? [...this.veilleur, ...this.veilleurArme] : []).map((im) => () => im);
+    return ([0, 1] as const).flatMap((k) => Array.from({ length: POSES[k] }, (_, i) => () => this.pose(type, k, i)));
+  }
+
+  /** Ce qui peut se montrer n'importe quelle nuit : tout, sauf les gardiens. */
+  toiles(): Set<HTMLCanvasElement> {
+    return toilesDe({ ...this, veilleur: null, veilleurArme: null, gardiens: null, pages: null });
+  }
+
+  /** Les images des gardiens déjà dessinés, sauf celui-ci. */
+  autresGardiens(type: TypeEnnemi): Set<HTMLCanvasElement> {
+    return toilesDe({ ...this.gardiens, [type]: null, veilleur: type === 'veilleur' ? null : [...this.veilleur, ...this.veilleurArme] });
   }
 
   private readonly pages: Partial<Record<TypeEnnemi, Image>> = {};

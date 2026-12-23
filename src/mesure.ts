@@ -1,7 +1,15 @@
+import type { TypeEnnemi } from './donnees/ennemis';
+import { QUARTIERS, type IdQuartier } from './donnees/quartier';
 import { PAS, Partie } from './moteur/partie';
+import { RATEE } from './rendu/finesse';
 import type { Rendu } from './rendu/rendu';
 
+/** `foule` : une rue vide de tout sauf d'ombres. `combat` : ce qu'une vraie nuit montre de plus chargé. */
+type Scene = 'foule' | 'combat';
+
 interface Palier {
+  scene: Scene;
+  quartier: IdQuartier;
   ombres: number;
   /** Part du chemin entre l'image la plus belle (0) et l'image allégée (1). */
   finesse: number;
@@ -10,11 +18,18 @@ interface Palier {
   etapes?: boolean;
 }
 
-/** Les paliers de l'essai : tant d'ombres, à telle finesse, pendant tant de secondes. */
+/**
+ * Les paliers de l'essai : telle scène, tant d'ombres, à telle finesse, pendant tant de secondes. La foule seule ne disait pas ce qu'on
+ * ressentait en jeu : les combats y ajoutent le gardien, les lampes allumées, cinq armes au plus fort, les ombres qui tombent et l'eau.
+ */
 export const PALIERS: readonly Palier[] = [
-  { ombres: 20, finesse: 0, duree: 5 }, { ombres: 150, finesse: 0, duree: 5 }, { ombres: 300, finesse: 0, duree: 6 },
-  { ombres: 300, finesse: 0.5, duree: 5 }, { ombres: 300, finesse: 1, duree: 5 }, { ombres: 300, finesse: 0, duree: 4, etapes: true },
+  { scene: 'foule', quartier: 'cendres', ombres: 20, finesse: 0, duree: 4 }, { scene: 'foule', quartier: 'cendres', ombres: 300, finesse: 0, duree: 5 },
+  { scene: 'combat', quartier: 'cendres', ombres: 110, finesse: 0, duree: 7 }, { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 0, duree: 8 },
+  { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 1, duree: 5 }, { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 0, duree: 4, etapes: true },
 ];
+
+/** Qui se presse dans un combat : une ombre sur trois n'est pas une Rampante. */
+const MELEE: readonly TypeEnnemi[] = ['rampant', 'rampant', 'moucheur', 'rampant', 'jumelle', 'rampant', 'veuve', 'rampant', 'rampant', 'sonneur', 'rampant', 'moucheur', 'rampant', 'ancien', 'rampant', 'porteur'];
 
 /** Ce que l'écran annonce : de quoi comprendre une bande vide ou une image étirée. */
 function releverEcran(): string {
@@ -37,9 +52,9 @@ function releverEcran(): string {
   ].join('\n');
 }
 
-/** Un essai de trente secondes : le vrai jeu, un marcheur automatique, et trois cents ombres. */
+/** Un essai d'une demi-minute : le vrai jeu, un marcheur automatique, une foule, puis de vrais combats. */
 export class Mesure {
-  readonly partie = new Partie(5);
+  partie!: Partie;
   private palier = 0;
   private t = 0;
   private images: number[] = [];
@@ -49,13 +64,14 @@ export class Mesure {
   private calcul = 0;
   private prises = 0;
   private premiere = true;
+  /** Temps passé à attendre que la scène soit prête (s). */
+  private attente = 0;
+  private nees = 0;
   fini = false;
 
   /** `vecu` : ce que le jeu a vu en vraie partie. */
   constructor(private readonly rendu: Rendu, private readonly vecu = '') {
     this.habituel = rendu.cran;
-    const p = this.partie;
-    Object.assign(p.niveaux, { lanterne: 6, encensoir: 6, cierges: 6 });
     this.regler();
   }
 
@@ -69,28 +85,60 @@ export class Mesure {
 
   private regler(): void {
     const P = PALIERS[this.palier]!;
+    const avant = PALIERS[this.palier - 1];
+    if (avant?.scene !== P.scene || avant.quartier !== P.quartier) this.dresser(P);
     this.rendu.regler(Math.round(P.finesse * (this.rendu.crans.length - 1)));
     this.premiere = true;
+    this.attente = 0;
+  }
+
+  private dresser({ scene, quartier }: Palier): void {
+    const p = (this.partie = new Partie(5, { quartier, nuits: 12 }));
+    if (scene === 'foule') Object.assign(p.niveaux, { lanterne: 6, encensoir: 6, cierges: 6 });
+    else {
+      Object.assign(p.niveaux, { lanterne: 6, encensoir: 6, cloche: 6, perche: 6, phalenes: 6 });
+      for (const r of p.reverberes.slice(1)) Object.assign(r, { allume: true, progres: 1 });
+      // sous une lampe allumée, près de l'eau s'il y en a : là où l'on se bat pour de bon
+      const eau = (r: { x: number; y: number }): number => Math.min(1e9, ...p.eaux.map((e) => Math.hypot(Math.max(e.x - r.x, 0, r.x - e.x - e.l), Math.max(e.y - r.y, 0, r.y - e.y - e.h))));
+      const r = [...p.reverberes.slice(1)].sort((a, b) => eau(a) - eau(b))[0]!;
+      const { x, y } = p.placeLibre(r.x, r.y + 60, 14);
+      Object.assign(p.joueur, { x, y, ox: x, oy: y });
+      p.appelerGardien();
+    }
+    this.nees = 0;
+    this.rendu.recommencer(p);
+  }
+
+  private peupler(P: Palier): void {
+    const p = this.partie;
+    p.vie = p.stats.vieMax;
+    p.cireRecue = 0;
+    // dans la foule, chacune reprend sa vie à chaque image ; au combat, seul le gardien tient bon
+    for (const e of p.ennemis) if (P.scene === 'foule' || e.maitre) e.vie = e.vieMax;
+    while (p.ennemis.length < P.ombres) {
+      const i = this.nees++;
+      const a = i * 2.4;
+      const d = 110 + ((i * 37) % 330);
+      const type = P.scene === 'foule' ? (i % 9 ? 'rampant' : 'moucheur') : MELEE[i % MELEE.length]!;
+      const { x, y } = p.placeLibre(p.joueur.x + Math.cos(a) * d, p.joueur.y + Math.sin(a) * d, 12);
+      p.faireNaitre(type, x, y);
+    }
   }
 
   /** `dt` : le temps réel depuis la dernière image, sans plafond. */
   avancer(dt: number): void {
     if (this.fini) return;
-    const p = this.partie;
     const P = PALIERS[this.palier]!;
+    const p = this.partie;
+    // un quartier qui se prépare n'est pas encore une mesure
+    const pret = this.rendu.prepare || this.attente > 5;
+    if (!pret) this.attente += dt;
     // la première demi-seconde d'un palier ne compte pas : les images se préparent
     if (this.t > 0.5 && !this.premiere) this.images.push(dt);
     this.premiere = false;
-    this.t += dt;
-    p.vie = p.stats.vieMax;
-    p.cireRecue = 0;
-    for (const e of p.ennemis) e.vie = e.vieMax;
-    for (let i = p.ennemis.length; i < P.ombres; i++) {
-      const a = i * 2.4;
-      const d = 110 + ((i * 37) % 330);
-      p.faireNaitre(i % 9 ? 'rampant' : 'moucheur', p.joueur.x + Math.cos(a) * d, p.joueur.y + Math.sin(a) * d);
-    }
-    const tour = this.palier * 2 + this.t * 0.6;
+    if (pret) this.t += dt;
+    this.peupler(P);
+    const tour = this.palier * 2 + this.t * (P.scene === 'foule' ? 0.6 : 1.1);
     const debut = performance.now();
     for (let n = Math.min(4, Math.max(1, Math.round(dt / PAS))); n > 0; n--) {
       p.avancer(PAS, { x: Math.cos(tour), y: Math.sin(tour) });
@@ -113,12 +161,18 @@ export class Mesure {
     else this.arreter();
   }
 
-  private dire(P: (typeof PALIERS)[number]): string {
+  /** « combat à Noyelune, 110 ombres et un gardien, image allégée (472×1093) » */
+  private nommer(P: Palier): string {
+    const ou = P.scene === 'foule' ? `${P.ombres} ombres` : `combat à ${QUARTIERS[P.quartier].nom}, ${P.ombres} ombres et un gardien`;
+    return `${ou}${P.finesse ? (P.finesse < 1 ? ', image moyenne' : ', image allégée') : ''} (${this.rendu.taille}`;
+  }
+
+  private dire(P: Palier): string {
     const t = [...this.images].sort((a, b) => a - b);
     const q = (k: number): number => 1000 * (t[Math.min(t.length - 1, Math.floor(t.length * k))] ?? 0);
     const moyenne = t.reduce((a, b) => a + b, 0) / Math.max(1, t.length);
-    const lentes = t.filter((d) => d > 1 / 45).length;
-    return `${P.ombres} ombres${P.finesse ? (P.finesse < 1 ? ', image moyenne' : ', image allégée') : ''} (${this.rendu.taille}) : ${(1 / moyenne).toFixed(0)} images/s, médiane ${q(0.5).toFixed(1)} ms, 95 % sous ${q(0.95).toFixed(1)} ms, ${Math.round((100 * lentes) / Math.max(1, t.length))} % lentes`;
+    const lentes = t.filter((d) => d > RATEE).length;
+    return `${this.nommer(P)}) : ${(1 / moyenne).toFixed(0)} images/s, médiane ${q(0.5).toFixed(1)} ms, 95 % sous ${q(0.95).toFixed(1)} ms, ${Math.round((100 * lentes) / Math.max(1, t.length))} % lentes, pire ${q(1).toFixed(0)} ms`;
   }
 
   /** Ce que coûte chaque étape d'une image. Attendre la carte a son propre prix : on le retire. */
@@ -132,7 +186,7 @@ export class Mesure {
       somme += v;
       return `${k} ${v.toFixed(1)}`;
     });
-    return `étapes en ms, ${PALIERS[this.palier]!.ombres} ombres (${this.rendu.taille}, ${n} images) : ${dits.join(', ')} ; total ${somme.toFixed(1)}, attente ${attente.toFixed(1)}, règles du jeu ${(this.calcul / n).toFixed(1)}`;
+    return `étapes en ms, ${this.nommer(PALIERS[this.palier]!)}, ${n} images) : ${dits.join(', ')} ; total ${somme.toFixed(1)}, attente ${attente.toFixed(1)}, règles du jeu ${(this.calcul / n).toFixed(1)}`;
   }
 
   arreter(): void {

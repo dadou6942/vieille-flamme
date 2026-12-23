@@ -213,7 +213,7 @@ export const TEXTES = {
     retour: 'Retour',
     mesure: {
       titre: 'Mesurer ce téléphone',
-      sous: 'Trente secondes, trois cents ombres, sans toucher l’écran',
+      sous: 'Une demi-minute de foule et de combats, sans toucher l’écran',
       encours: (n: number): string => `${n} ombres`,
       arreter: 'Arrêter',
       fini: 'La mesure',

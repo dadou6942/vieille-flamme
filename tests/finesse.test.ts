@@ -101,10 +101,33 @@ it('le journal raconte ce qui s’est passé en jeu', () => {
   expect(j.texte).toContain('pas encore joué');
   for (let i = 0; i < 600; i++) j.noter(i % 10 ? 1 / 60 : 1 / 30);
   j.noter(30); // une autre application est passée devant
-  expect(j.texte).toBe('en jeu depuis le lancement : 11 s, 55 images/s, 10 % lentes ; finesse : inchangée');
+  expect(j.texte.split('\n')).toEqual(['en jeu depuis le lancement : 11 s, 55 images/s, 10 % lentes ; finesse : inchangée', 'pires accrocs en jeu : aucun', 'moments les plus lents : aucun']);
   j.changer(1, 5.4);
   j.changer(2, 67);
   expect(j.texte).toContain('finesse : cran 2 à 0:05, cran 3 à 1:07');
+});
+
+it('le journal retient les pires accrocs et les pires secondes, avec ce qu’on voyait', () => {
+  const j = new Journal();
+  let vu = 0;
+  const scene = (): string => `scène ${++vu}`;
+  const calme = (s: number): void => { for (let i = 0; i < s * 60; i++) j.noter(1 / 60, scene); };
+  calme(5);
+  expect(vu).toBe(0); // on ne raconte rien tant que tout va bien
+  j.noter(0.08, scene);
+  j.noter(0.12, scene); // le même moment, en pire
+  j.noter(0.05, scene);
+  calme(5);
+  for (let i = 0; i < 90; i++) j.noter(1 / 40, scene); // deux secondes de peine
+  calme(5);
+  for (let k = 0; k < 9; k++) {
+    j.noter(0.04 + k / 1000, scene);
+    calme(3);
+  }
+  const [, accrocs, lents] = j.texte.split('\n');
+  expect(accrocs).toMatch(/^pires accrocs en jeu : 120 ms \(scène 2\) ; 48 ms \(scène \d+\) ; 47 ms/);
+  expect(accrocs!.split(' ; ')).toHaveLength(6);
+  expect(lents).toMatch(/^moments les plus lents : 40 images\/s \(scène \d+\)/);
 });
 
 describe('la finesse se retient d’une fois sur l’autre', () => {

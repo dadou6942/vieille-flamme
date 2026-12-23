@@ -1,4 +1,5 @@
 import { AMBRE, AMBRE_CLAIR, ENCRE, FROID, NUIT, NUIT_CLAIRE, type Pinceau } from './outils';
+import { ecarter, type Appui, type Vue } from './reperes';
 
 const T = Math.PI * 2;
 /** Ce qu'un médaillon annonce, hors de l'écran. */
@@ -87,15 +88,10 @@ export class Guides {
     this.poses = [];
   }
 
-  /** `mur` : le bord où il s'appuie, pour que deux médaillons s'écartent sans en sortir. */
-  poser(c: Pinceau, but: But, x: number, y: number, angle: number, mur: 'cote' | 'bout', force: number, grand: boolean, t: number): void {
+  poser(c: Pinceau, but: But, v: Vue, appui: Appui, force: number, grand: boolean, t: number): void {
     const r = grand ? 15 : 11.5;
-    for (let i = 0; i < 4; i++) {
-      const gene = this.poses.find((q) => Math.hypot(q.x - x, q.y - y) < 27);
-      if (!gene) break;
-      if (mur === 'cote') y = gene.y + (y >= gene.y ? 28 : -28);
-      else x = gene.x + (x >= gene.x ? 28 : -28);
-    }
+    const { angle } = appui;
+    const { x, y } = ecarter(v, appui, this.poses);
     this.poses.push({ x, y });
     const [bord, dessin] = TONS[but];
     c.save();

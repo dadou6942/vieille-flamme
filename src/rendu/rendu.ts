@@ -14,7 +14,9 @@ import { DALLE, Decor, QUAI } from './decor';
 import { Eclats } from './eclats';
 import { dessinerBrasiers, dessinerCortege, dessinerEtoiles, dessinerFils, dessinerFlammesDeQueue, dessinerSouffle, type Regard } from './effets';
 import { dessinerCompagnon, dessinerPoteau, feuxDe } from './derniere';
+import { Atelier, toilesDe } from './atelier';
 import { Guides, type But } from './guides';
+import { appuyer, seVoit } from './reperes';
 import { dessinerLampiste, lanterne, noeud, type Pose } from './lampiste';
 import { poserMorceau } from './planche';
 import { Restes } from './restes';
@@ -137,6 +139,11 @@ export class Rendu {
   private apaisee = false;
   /** Contours nets : un trait clair autour des ombres, une ligne de portée plus forte. */
   contours = false;
+  private readonly atelier = new Atelier();
+  /** La carte graphique dont on a déjà essayé tous les mélanges. */
+  private essaye = -1;
+  /** Ceux qui restent à faire : une nuit qui commence vide la file, elle ne doit pas les perdre. */
+  private essais: (() => void)[] = [];
   /** Hauteur occupée par les jauges, en pixels : les présages restent dessous. */
   hautLibre = JAUGES;
   /** Décalage vertical du cadre, en part de la hauteur : un peu plus de vue vers le haut. */
@@ -150,6 +157,7 @@ export class Rendu {
     if (!gl) this.ctx = toile.getContext('2d', { alpha: false }) ?? this.doubler();
     else this.generation = gl.generation;
     this.redimensionner();
+    this.preparer();
   }
 
   get moteur(): string {
@@ -190,6 +198,7 @@ export class Rendu {
       this.generation = gl.generation;
       this.fanaux.clear();
       this.redimensionner();
+      this.preparer();
     }
     return true;
   }
@@ -270,6 +279,7 @@ export class Rendu {
   /** Laisse une autre vue peindre tout l'écran. */
   peindre(vue: (c: Pinceau, l: number, h: number, dpr: number, refleter?: (v: Panorama) => Pinceau) => void): void {
     if (!this.pret(1 / 60)) return;
+    this.atelier.avancer();
     const { gl } = this;
     if (!gl) return vue(this.ctx!, this.largeur, this.hauteur, this.dpr);
     gl.temps += 1 / 60;
@@ -281,12 +291,45 @@ export class Rendu {
   /** Ce que le quartier a de propre se bâtit avec lui. */
   private batir(): void {
     const q = this.quartier;
-    if (this.gl) this.gl.oublier(this.decor.toiles());
+    if (this.gl) {
+      this.gl.oublier(this.decor.toiles());
+      this.gl.oublier(toilesDe(this.lieu));
+      this.gl.oublier(this.sil.autresGardiens(q.gardien));
+    }
     this.decor = new Decor(q);
-    this.gl?.attendre(this.decor.toiles());
     this.air = new Air(q.id);
     this.air.calme = this.calme;
     this.lieu = q.eaux ? new Canaux(q, this.decor.eau) : q.voies ? new Gare(q) : q.gardien === 'bourdon' ? new Champs() : q.pelouses ? new Jardins(q) : q.id === 'place' ? new Place() : null;
+    this.preparer();
+  }
+
+  /** Met en file tout ce qui pourra se montrer cette nuit. */
+  private preparer(): void {
+    const { atelier, gl } = this;
+    atelier.vider();
+    const envoyer = (toiles: Iterable<HTMLCanvasElement>): void => {
+      if (gl) for (const t of toiles) if (!gl.connait(t)) atelier.ajouter(0.2 + (t.width * t.height) / 3e5, () => gl.envoyer(t));
+    };
+    // la rue d'abord, elle est là dès la première image ; puis les mélanges, les ombres, et le gardien en dernier
+    envoyer(this.decor.toiles());
+    envoyer(toilesDe(this.lieu));
+    if (gl && gl.generation !== this.essaye) {
+      this.essaye = gl.generation;
+      this.essais = gl.essais(CLIMATS[this.quartier.id]);
+    }
+    for (const f of this.essais) {
+      atelier.ajouter(1, () => {
+        this.essais.splice(this.essais.indexOf(f), 1);
+        f();
+      });
+    }
+    envoyer(this.sil.toiles());
+    for (const f of this.sil.preparer(this.quartier.gardien)) atelier.ajouter(1, () => envoyer(toilesDe(f())));
+  }
+
+  /** Tout est-il prêt ? Tant que non, une mesure de vitesse ne voudrait rien dire. */
+  get prepare(): boolean {
+    return !this.atelier.reste;
   }
 
   /** Nouvelle nuit. */
@@ -527,6 +570,7 @@ export class Rendu {
     this.horloge += dt;
     this.eclair = Math.max(0, this.eclair - dtReel * 2.8); // même si la rue se fige, un éclair passe
     if (!this.pret(dtReel)) return;
+    this.atelier.avancer();
     const { gl } = this;
     const j = p.joueur;
     const jx = melanger(j.ox, j.x, alpha);
@@ -566,7 +610,7 @@ export class Rendu {
     this.dessinerSol(c);
     this.lieu?.sol(R);
     this.air.sol(c);
-    this.eclats.dessinerTaches(c);
+    this.eclats.dessinerTaches(c, R.visible);
     this.dessinerOmbresDesMaisons(c);
     this.dessinerOmbresPortees(c, p, alpha, jx, jy);
     this.dessinerBatiments(c);
@@ -591,17 +635,22 @@ export class Rendu {
     this.dessinerLueurs(c, p);
     this.lieu?.lueurs(R);
     this.dessinerYeux(c, p, alpha);
-    this.restes.braises(c);
+    this.restes.braises(c, R.visible);
     this.dessinerFeux(R);
     this.dessinerRencontres(c, p);
     this.particules.dessinerFeux(c);
     this.eclats.dessiner(c);
     c.globalCompositeOperation = 'source-over';
     if (this.aube > 0) this.dessinerAube(c);
+    // le rouge monte au bord : un coup, ou une vie qui baisse
+    const alerte = p.phase === 'jeu' ? borner(1 - p.vie / (p.stats.vieMax * JOUEUR.seuilAlerte), 0, 1) : 0;
+    const rougeur = Math.max(this.coup * 0.5, alerte > 0 ? 0.16 + alerte * 0.2 + 0.06 * Math.sin(this.horloge * 5) : 0);
+    const rouge = rougeur > 0.01 ? Math.min(0.75, rougeur * 1.7) : 0;
+    const eclair = this.eclair > 0.01 ? this.eclair * 0.34 : 0;
     // ── ce qui doit rester net : après les halos et l'étalonnage
     if (gl) {
       gl.etape('lueurs');
-      gl.finir(climat, dt);
+      gl.finir(climat, dt, undefined, eclair, rouge);
       cadrer(c);
     }
     this.montrerHeros(c, p, jx, jy, dtReel);
@@ -613,19 +662,17 @@ export class Rendu {
 
     // ── écran
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    // le rouge monte au bord : un coup, ou une vie qui baisse
-    const alerte = p.phase === 'jeu' ? borner(1 - p.vie / (p.stats.vieMax * JOUEUR.seuilAlerte), 0, 1) : 0;
-    const rougeur = Math.max(this.coup * 0.5, alerte > 0 ? 0.16 + alerte * 0.2 + 0.06 * Math.sin(this.horloge * 5) : 0);
-    if (rougeur > 0.01) {
+    // la carte graphique les a déjà mêlés à l'image finale
+    if (!gl && rouge) {
       const g = c.createRadialGradient(this.largeur / 2, this.hauteur / 2, this.hauteur * 0.3, this.largeur / 2, this.hauteur / 2, this.hauteur * 0.6);
       g.addColorStop(0, 'rgba(190,16,48,0)');
-      g.addColorStop(1, `rgba(190,16,48,${Math.min(0.75, rougeur * 1.7)})`);
+      g.addColorStop(1, `rgba(190,16,48,${rouge})`);
       c.fillStyle = g;
       c.fillRect(0, 0, this.largeur, this.hauteur);
     }
-    if (this.eclair > 0.01) {
+    if (!gl && eclair) {
       c.globalCompositeOperation = 'lighter';
-      c.globalAlpha = this.eclair * 0.34;
+      c.globalAlpha = eclair;
       c.fillStyle = '#ffb45c';
       c.fillRect(0, 0, this.largeur, this.hauteur);
       c.globalAlpha = 1;
@@ -1772,25 +1819,18 @@ export class Rendu {
     }
     // Médaillons au bord de l'écran : lampes éteintes, gardien, coffres proches… et Mimes, qui se font passer pour des lampes.
     c.globalCompositeOperation = 'source-over';
-    const marge = 27;
     this.guides.ouvrir();
-    const guide = (but: But, x: number, y: number, force: number, grand = false): void => {
-      const haut = this.gy + this.hautLibre / this.echelle;
-      if (x > this.gx + 8 && x < this.gx + this.vl - 8 && y - 60 > haut - 40 && y - 60 < this.gy + this.vh - 8) return;
-      // point où la direction coupe le bord de l'écran
-      const d = Math.hypot(x - jx, y - jy) || 1;
-      const ux = (x - jx) / d;
-      const uy = (y - jy) / d;
-      const kx = ux > 0 ? (this.gx + this.vl - marge - jx) / ux : ux < 0 ? (this.gx + marge - jx) / ux : Infinity;
-      const ky = uy > 0 ? (this.gy + this.vh - marge - 14 - jy) / uy : uy < 0 ? (haut + marge - jy) / uy : Infinity;
-      const portee = Math.max(0, Math.min(kx, ky));
-      this.guides.poser(c, but, jx + ux * portee, jy + uy * portee, Math.atan2(uy, ux), kx < ky ? 'cote' : 'bout', force * borner(1.25 - d / 2600, 0.6, 1), grand, this.horloge);
+    const vue = { gx: this.gx, gy: this.gy, l: this.vl, h: this.vh, haut: this.gy + this.hautLibre / this.echelle };
+    /** `vers` : par où passer pour y aller, si ce n'est pas tout droit. */
+    const guide = (but: But, x: number, y: number, force: number, grand = false, vers = { x, y }): void => {
+      // c'est le but lui-même qui doit se voir : le pont qui y mène peut être à l'écran sans que rien ne dise où aller
+      if (seVoit(vue, x, y)) return;
+      this.guides.poser(c, but, vue, appuyer(vue, jx, jy, vers), force * borner(1.25 - Math.hypot(x - jx, y - jy) / 2600, 0.6, 1), grand, this.horloge);
     };
     // la lampe la plus proche se voit d'abord ; les deux suivantes restent en retrait
     const eteints = p.reverberes.filter((r) => !r.allume).sort((a, b) => Math.hypot(a.x - jx, a.y - jy) - Math.hypot(b.x - jx, b.y - jy));
     eteints.slice(0, 3).forEach((r, i) => {
-      const q = p.versLeBut(r.x, r.y);
-      guide('lampe', q.x, q.y, i ? 0.62 : 1, !i);
+      guide('lampe', r.x, r.y, i ? 0.62 : 1, !i, p.versLeBut(r.x, r.y));
     });
     for (const q of p.coffrets) if (!q.pris && (p.plan || Math.hypot(q.x - jx, q.y - jy) < COFFRET.lueur)) guide('coffre', q.x, q.y, 0.95);
     const { procession, marchand } = p.rencontres;

@@ -112,18 +112,56 @@ export class Allure {
   }
 }
 
+/** Au-delà, une image a manqué son tour (s). */
+export const RATEE = 1 / 45;
+/** Au-delà, elle accroche l'œil (s). */
+const ACCROC = 0.034;
+/** En dessous, une seconde entière traîne (images/s). */
+const ALLURE_LOURDE = 50;
+const SOUVENIRS = 6;
+
+interface Souvenir { quand: number; mal: number; dit: string }
+
+/** Garde les pires, sans raconter deux fois le même moment. */
+function retenir(liste: Souvenir[], { quand, mal, scene }: { quand: number; mal: number; scene: () => string }, pire: (a: Souvenir, b: Souvenir) => number): void {
+  const n: Souvenir = { quand, mal, dit: '' };
+  const proche = liste.findIndex((s) => quand - s.quand < 1.5);
+  if (proche >= 0) {
+    if (pire(n, liste[proche]!) >= 0) return;
+    liste.splice(proche, 1);
+  } else if (liste.length >= SOUVENIRS && pire(n, liste.at(-1)!) >= 0) return;
+  n.dit = scene();
+  liste.push(n);
+  liste.sort(pire);
+  if (liste.length > SOUVENIRS) liste.pop();
+}
+
 /** Ce qui s'est vraiment passé en jeu depuis le lancement : la mesure le raconte, car trente secondes d'essai ne disent pas tout. */
 export class Journal {
   private images = 0;
   private temps = 0;
   private lentes = 0;
   private readonly crans: string[] = [];
+  /** Les images qui ont accroché, la pire de chaque seconde. */
+  private accrocs: Souvenir[] = [];
+  /** Les secondes où le jeu n'a pas tenu l'allure. */
+  private lourdes: Souvenir[] = [];
+  private seconde = { t: 0, n: 0 };
 
-  noter(dt: number): void {
-    if (dt > 0.25) return;
-    this.images++;
+  /** `scene` : ce qu'on avait sous les yeux, demandé seulement si l'image vaut d'être racontée. */
+  noter(dt: number, scene: () => string = () => ''): void {
+    if (dt > 1) return; // on était ailleurs
     this.temps += dt;
-    if (dt > 1 / 45) this.lentes++;
+    this.images++;
+    if (dt > RATEE) this.lentes++;
+    if (dt > ACCROC) retenir(this.accrocs, { quand: this.temps, mal: dt, scene }, (a, b) => b.mal - a.mal);
+    const s = this.seconde;
+    s.t += dt;
+    s.n++;
+    if (s.t < 1) return;
+    const allure = s.n / s.t;
+    this.seconde = { t: 0, n: 0 };
+    if (allure < ALLURE_LOURDE) retenir(this.lourdes, { quand: this.temps, mal: allure, scene }, (a, b) => a.mal - b.mal);
   }
 
   /** La finesse passe à ce cran, tant de secondes après le début de la nuit. */
@@ -133,7 +171,12 @@ export class Journal {
 
   get texte(): string {
     if (this.images < 60) return 'en jeu depuis le lancement : pas encore joué';
-    return `en jeu depuis le lancement : ${Math.round(this.temps)} s, ${(this.images / this.temps).toFixed(0)} images/s, ${Math.round((100 * this.lentes) / this.images)} % lentes ; finesse : ${this.crans.length ? this.crans.slice(-8).join(', ') : 'inchangée'}`;
+    const dire = (l: readonly Souvenir[], mal: (v: number) => string): string => l.map((s) => `${mal(s.mal)}${s.dit ? ` (${s.dit})` : ''}`).join(' ; ') || 'aucun';
+    return [
+      `en jeu depuis le lancement : ${Math.round(this.temps)} s, ${(this.images / this.temps).toFixed(0)} images/s, ${Math.round((100 * this.lentes) / this.images)} % lentes ; finesse : ${this.crans.length ? this.crans.slice(-8).join(', ') : 'inchangée'}`,
+      `pires accrocs en jeu : ${dire(this.accrocs, (v) => `${(v * 1000).toFixed(0)} ms`)}`,
+      `moments les plus lents : ${dire(this.lourdes, (v) => `${v.toFixed(0)} images/s`)}`,
+    ].join('\n');
   }
 }
 

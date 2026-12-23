@@ -56,7 +56,7 @@ export class Restes {
     c.restore();
   }
 
-  braises(c: Pinceau): void {
-    if (c instanceof PinceauGL) for (const r of this.liste) this.dessiner(c, r, true);
+  braises(c: Pinceau, voit: (x: number, y: number, r: number) => boolean): void {
+    if (c instanceof PinceauGL) for (const r of this.liste) if (voit(r.x, r.y - r.im.h / 2, r.im.h * r.taille)) this.dessiner(c, r, true);
   }
 }

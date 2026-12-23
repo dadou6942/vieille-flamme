@@ -444,6 +444,25 @@ test('les réglages se retiennent, et un code rend la partie', async ({ page }) 
   await expect(page.getByRole('button', { name: /Revenir à la partie d’avant/ })).toContainText('2 lampes');
 });
 
+test('la mesure joue de vrais combats, puis rend son texte ; on l’arrête quand on veut', async ({ page }) => {
+  test.setTimeout(75_000);
+  const mesurer = async (): Promise<void> => {
+    await page.getByRole('button', { name: 'Réglages' }).tap();
+    await page.getByRole('button', { name: /Mesurer ce téléphone/ }).tap();
+  };
+  await page.goto('./?essai');
+  await mesurer();
+  await expect(page.locator('.mesurage')).toContainText('300 ombres', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Arrêter' }).tap();
+  await expect(page.getByRole('button', { name: 'Entrer dans la Nuit' })).toBeVisible();
+  await mesurer();
+  await expect(page.locator('.mesurage')).toContainText('110 ombres', { timeout: 20_000 });
+  const texte = page.locator('.resultat pre');
+  await expect(texte).toContainText('MESURE de Noctambre', { timeout: 45_000 });
+  await expect(texte).toContainText(/combat à Noyelune, 110 ombres et un gardien \(\d+×\d+\) : \d+ images\/s/);
+  await expect(texte).toContainText('en jeu depuis le lancement');
+});
+
 test('un coffre s’ouvre sur ses flammes, et une évolution se montre avant de reprendre', async ({ page }) => {
   await commencer(page);
   await page.evaluate(() => {

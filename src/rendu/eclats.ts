@@ -1,4 +1,4 @@
-import { AMBRE, AMBRE_CLAIR, ENCRE, FROID, lueur, type Pinceau } from './outils';
+import { AMBRE, AMBRE_CLAIR, calque, ENCRE, FROID, lueur, type Pinceau } from './outils';
 
 type Genre = 'anneau' | 'etoile' | 'colonne' | 'rayons';
 type Ton = 'ambre' | 'clair' | 'froid';
@@ -19,12 +19,27 @@ interface Tache {
   y: number;
   r: number;
   t: number;
-  angle: number;
+  sorte: number;
 }
 
 const T = Math.PI * 2;
 const TONS: Record<Ton, string> = { ambre: AMBRE, clair: AMBRE_CLAIR, froid: FROID };
 const SUIE = lueur(64, [[0, 'rgba(4,5,12,0.85)'], [0.45, 'rgba(5,6,14,0.6)'], [0.8, 'rgba(6,8,18,0.18)'], [1, 'rgba(8,10,24,0)']]);
+/** La suie et ses éclaboussures, cuites une fois : redessinées à chaque image, soixante traces coûtaient plus que toute la rue. */
+const TRACES = Array.from({ length: 7 }, (_, k) => {
+  const { toile, c } = calque(56, 32, 2);
+  c.translate(28, 16);
+  c.drawImage(SUIE, -24, -12, 48, 24);
+  c.fillStyle = ENCRE;
+  for (let i = 0; i < 5; i++) {
+    const a = k * 0.9 + i * 1.26;
+    const d = 24 * (0.55 + 0.35 * ((i * 7) % 5) / 4);
+    c.beginPath();
+    c.ellipse(Math.cos(a) * d, Math.sin(a) * d * 0.5, 2.2 - i * 0.25, 1.2 - i * 0.12, 0, 0, T);
+    c.fill();
+  }
+  return toile;
+});
 const MAX_ECLATS = 70;
 const MAX_TACHES = 60;
 /** Une ombre dissipée laisse une tache sur les pavés, le temps de quelques pas (s). */
@@ -44,7 +59,7 @@ export class Eclats {
 
   tacher(x: number, y: number, r: number): void {
     if (this.taches.length >= MAX_TACHES) this.taches.shift();
-    this.taches.push({ x, y, r, t: 0, angle: Math.random() * T });
+    this.taches.push({ x, y, r, t: 0, sorte: Math.floor(Math.random() * TRACES.length) });
   }
 
   avancer(dt: number): void {
@@ -54,24 +69,14 @@ export class Eclats {
     this.taches = this.taches.filter((e) => e.t < DUREE_TACHE);
   }
 
-  /** Au sol, avant tout ce qui se tient debout. */
-  dessinerTaches(c: Pinceau): void {
+  /** Au sol, avant tout ce qui se tient debout. `voit` : ce cercle touche-t-il l'écran ? */
+  dessinerTaches(c: Pinceau, voit: (x: number, y: number, r: number) => boolean): void {
     for (const q of this.taches) {
+      if (!voit(q.x, q.y, q.r * 1.3)) continue;
       const nait = Math.min(1, q.t / 0.12);
-      const r = q.r * (0.5 + 0.5 * nait);
+      const k = (q.r * (0.5 + 0.5 * nait)) / 24;
       c.globalAlpha = 0.6 * Math.min(1, (DUREE_TACHE - q.t) / 2.5);
-      c.drawImage(SUIE, q.x - r, q.y - r * 0.5, r * 2, r);
-      c.fillStyle = ENCRE;
-      c.beginPath();
-      for (let i = 0; i < 5; i++) {
-        const a = q.angle + i * 1.26;
-        const d = r * (0.55 + 0.35 * ((i * 7) % 5) / 4);
-        const x = q.x + Math.cos(a) * d;
-        const y = q.y + Math.sin(a) * d * 0.5;
-        c.moveTo(x + 2.2 - i * 0.25, y);
-        c.ellipse(x, y, 2.2 - i * 0.25, 1.2 - i * 0.12, 0, 0, T);
-      }
-      c.fill();
+      c.drawImage(TRACES[q.sorte]!, q.x - 28 * k, q.y - 16 * k, 56 * k, 32 * k);
     }
     c.globalAlpha = 1;
   }

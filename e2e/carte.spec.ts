@@ -50,6 +50,43 @@ test('quand la finesse change en pleine nuit, le personnage garde sa taille et s
   expect(ecarts.retour).toBeLessThan(0.5);
 });
 
+test('une fois la nuit prête, ni ombre nouvelle ni gardien ne font attendre la carte', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?essai&graine=7&qualite=2&rendu=gl');
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).click();
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(() => {
+    const { rendu, partie: p } = (window as unknown as { lampiste: { rendu: Peintre['rendu'] & { prepare: boolean; atelier: { avancer(): void } }; partie: {
+      joueur: { x: number; y: number }; faireNaitre(t: string, x: number, y: number): { etat: string }; appelerGardien(): unknown; ennemis: { etat: string; t: number }[]; reverberes: { allume: boolean }[];
+    } } }).lampiste;
+    window.requestAnimationFrame = () => 0;
+    let taches = 0;
+    for (; !rendu.prepare && taches < 2000; taches++) rendu.atelier.avancer();
+    // tout ce qui coûte : une image envoyée à la carte, une toile dessinée au canevas
+    const G = WebGL2RenderingContext.prototype;
+    const envoyer = G.texSubImage2D;
+    let points = 0;
+    let toiles = 0;
+    G.texSubImage2D = function (this: WebGL2RenderingContext, ...a: unknown[]) {
+      const image = a.at(-1);
+      if (image instanceof HTMLCanvasElement) points += image.width * image.height;
+      return (envoyer as (...x: unknown[]) => void).apply(this, a);
+    } as typeof envoyer;
+    const creer = document.createElement.bind(document);
+    document.createElement = ((n: string) => { if (n === 'canvas') toiles++; return creer(n); }) as typeof document.createElement;
+    ['rampant', 'moucheur', 'mime', 'veuve', 'ancien', 'sonneur', 'jumelle', 'porteur', 'mere'].forEach((t, i) => p.faireNaitre(t, p.joueur.x + Math.cos(i) * 90, p.joueur.y + Math.sin(i) * 90));
+    p.appelerGardien();
+    for (const e of p.ennemis) e.t = 5;
+    for (const l of p.reverberes) l.allume = true;
+    for (let i = 0; i < 3; i++) rendu.dessiner(p, 1, 0.1, null);
+    return { taches, points, toiles };
+  });
+  expect(r.taches).toBeGreaterThan(20);
+  expect(r.toiles).toBe(0);
+  // il reste le droit à quelques lueurs, grandes comme un timbre
+  expect(r.points).toBeLessThan(120_000);
+});
+
 test('elle peint la ville et la nuit sans une erreur, et le jeu survit si elle disparaît', async ({ page }, info) => {
   test.setTimeout(90_000);
   const plaintes: string[] = [];
