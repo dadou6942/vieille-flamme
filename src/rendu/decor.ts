@@ -1,4 +1,4 @@
-import { QUARTIER, type Batiment } from '../donnees/quartier';
+import type { Batiment, Quartier } from '../donnees/quartier';
 import { Alea } from '../moteur/alea';
 import { calque, ENCRE, type Pinceau } from './outils';
 
@@ -370,7 +370,7 @@ export interface Tache {
 }
 
 /** Flaques, fissures, feuilles : ce qui empêche le pavé de se répéter. */
-function taches(): Tache[] {
+function taches(q: Quartier): Tache[] {
   const a = new Alea(4242);
   const modeles = {
     flaque: Array.from({ length: 4 }, () => {
@@ -458,9 +458,9 @@ function taches(): Tache[] {
   for (let i = 0; i < 150; i++) {
     const serie = modeles[genres[i % genres.length]!];
     const k = serie[a.entier(serie.length)]!;
-    const x = a.entre(20, QUARTIER.largeur - 130);
-    const y = a.entre(20, QUARTIER.hauteur - 80);
-    if (QUARTIER.batiments.some((b) => x < b.x + b.l + 4 && x + k.l > b.x - 4 && y < b.y + b.h + 4 && y + k.h > b.y - 4)) continue;
+    const x = a.entre(20, q.largeur - 130);
+    const y = a.entre(20, q.hauteur - 80);
+    if (q.batiments.some((b) => x < b.x + b.l + 4 && x + k.l > b.x - 4 && y < b.y + b.h + 4 && y + k.h > b.y - 4)) continue;
     res.push({ toile: k.toile, x, y, l: k.l, h: k.h });
   }
   return res;
@@ -540,11 +540,16 @@ export function puits(): HTMLCanvasElement {
 
 export class Decor {
   readonly paves = dalleDePaves();
-  readonly batiments = QUARTIER.batiments.map((b, i) => batir(b, 900 + i * 17));
-  readonly taches = taches();
+  readonly batiments: ReturnType<typeof batir>[];
+  readonly taches: Tache[];
   readonly arbres = [1, 2, 3, 4].map((g) => arbreMort(g * 31));
   readonly puits = puits();
   readonly eau = eauNoire();
+
+  constructor(readonly quartier: Quartier) {
+    this.batiments = quartier.batiments.map((b, i) => batir(b, 900 + i * 17));
+    this.taches = taches(quartier);
+  }
 }
 
 /** L'eau noire au-delà du quai. */

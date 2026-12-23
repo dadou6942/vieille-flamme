@@ -1,57 +1,11 @@
 import type { TypeEnnemi } from '../donnees/ennemis';
-import { calque, ENCRE, FROID, lueur, teinter, type Pinceau } from './outils';
+import { cuire, RES, serie, trait, yeux, type Image } from './encre';
+import { calque, ENCRE, teinter, type Pinceau } from './outils';
+import { chien, civiere, jumelle, marchand, mere, pleureuse, porteur, sonneur } from './visiteurs';
 
-const RES = 2.2;
+export type { Image } from './encre';
+
 const T = Math.PI * 2;
-
-/** Une image d'animation : silhouette d'encre + ses liserés, ambre dans le halo, lune au-dehors. */
-export interface Image {
-  encre: HTMLCanvasElement;
-  lisere: HTMLCanvasElement;
-  /** Tout en un : ombre au sol, liseré de lune, encre. Un seul dessin par ombre hors du halo. */
-  lune: HTMLCanvasElement;
-  /** Point d'ancrage (pieds) et taille, en unités. */
-  ax: number;
-  ay: number;
-  l: number;
-  h: number;
-}
-
-/** `sol` : rayon de l'ombre posée au sol. */
-function cuire(l: number, h: number, ax: number, ay: number, dessin: (c: Pinceau) => void, sol = 13): Image {
-  const k = calque(l, h, RES);
-  k.c.translate(ax, ay);
-  k.c.fillStyle = ENCRE;
-  k.c.strokeStyle = ENCRE;
-  dessin(k.c);
-  const lisere = teinter(k.toile, '#ffc67a');
-  const nue = document.createElement('canvas');
-  nue.width = k.toile.width;
-  nue.height = k.toile.height;
-  nue.getContext('2d')!.drawImage(k.toile, 0, 0);
-  const lune = calque(l, h, RES);
-  if (sol > 0) for (const c of [lune.c, k.c]) {
-    c.save();
-    if (c === lune.c) c.translate(ax, ay);
-    else c.globalCompositeOperation = 'destination-over';
-    c.fillStyle = 'rgba(4,5,12,0.62)';
-    c.beginPath();
-    c.ellipse(0, 0, sol, sol * 0.38, 0, 0, T);
-    c.fill();
-    c.restore();
-  }
-  lune.c.drawImage(teinter(nue, '#e6eeff'), -0.7, -1.1, l, h);
-  lune.c.drawImage(nue, 0, 0, l, h);
-  return { encre: k.toile, lisere, lune: lune.toile, ax, ay, l, h };
-}
-
-function trait(c: Pinceau, largeur: number, ...pts: number[]): void {
-  c.lineWidth = largeur;
-  c.beginPath();
-  c.moveTo(pts[0]!, pts[1]!);
-  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i]!, pts[i + 1]!);
-  c.stroke();
-}
 
 /** Rampant : une échine, deux bras trop longs, rien qui ressemble à un visage. */
 function rampant(c: Pinceau, p: number): void {
@@ -523,22 +477,6 @@ function encensoir(): HTMLCanvasElement {
   return toile;
 }
 
-const serie = (n: number, f: (p: number) => Image): Image[] => Array.from({ length: n }, (_, i) => f(i / n));
-
-/** Des yeux froids, cuits une fois pour toutes. */
-function yeux(dessin: (c: Pinceau) => void): HTMLCanvasElement {
-  const k = calque(26, 16, 3);
-  k.c.translate(13, 8);
-  k.c.globalAlpha = 0.5;
-  k.c.drawImage(lueur(64, [[0, 'rgba(120,160,255,0.75)'], [0.4, 'rgba(90,130,240,0.22)'], [1, 'rgba(60,90,200,0)']]), -12, -8, 24, 16);
-  k.c.globalAlpha = 1;
-  k.c.fillStyle = '#e8f0ff';
-  k.c.shadowColor = FROID;
-  k.c.shadowBlur = 6;
-  dessin(k.c);
-  return k.toile;
-}
-
 export class Silhouettes {
   private readonly contours = new WeakMap<Image, HTMLCanvasElement>();
 
@@ -567,8 +505,25 @@ export class Silhouettes {
   readonly veuve = serie(6, (p) => cuire(48, 66, 24, 61, (c) => veuve(c, p, false)));
   readonly veuveLevee = serie(4, (p) => cuire(56, 66, 28, 61, (c) => veuve(c, p, true)));
   readonly ancien = serie(8, (p) => cuire(100, 72, 48, 64, (c) => ancien(c, p), 28));
+  readonly sonneur = serie(6, (p) => cuire(64, 112, 32, 107, (c) => sonneur(c, p, false)));
+  readonly sonneurLeve = serie(4, (p) => cuire(76, 128, 38, 122, (c) => sonneur(c, p, true)));
+  readonly jumelle = serie(6, (p) => cuire(56, 60, 28, 55, (c) => jumelle(c, p, false)));
+  readonly jumelleTendue = serie(4, (p) => cuire(56, 60, 28, 55, (c) => jumelle(c, p, true)));
+  readonly porteur = serie(8, (p) => cuire(104, 74, 52, 68, (c) => porteur(c, p), 32));
+  readonly mere = serie(6, (p) => cuire(140, 166, 70, 158, (c) => mere(c, p, 0), 44));
+  readonly mereLevee = serie(4, (p) => cuire(156, 176, 78, 168, (c) => mere(c, p, 1), 44));
+  readonly pleureuse = serie(6, (p) => cuire(44, 64, 22, 59, (c) => pleureuse(c, p)));
+  readonly civiere = serie(4, (p) => cuire(56, 52, 28, 46, (c) => civiere(c, p), 16));
+  readonly marchand = serie(4, (p) => cuire(70, 82, 35, 76, (c) => marchand(c, p), 18));
+  readonly chien = serie(6, chien);
   readonly veilleur = serie(6, (p) => cuire(150, 214, 76, 206, (c) => veilleur(c, p, 0, 1), 34));
   readonly veilleurArme = serie(4, (p) => cuire(150, 214, 76, 206, (c) => veilleur(c, p, 1, 1.5), 34));
+
+  /** Les grands ont deux poses : la marche, et le geste. */
+  grand(type: TypeEnnemi, geste: boolean): Image[] {
+    if (type === 'mere') return geste ? this.mereLevee : this.mere;
+    return geste ? this.veilleurArme : this.veilleur;
+  }
 
   readonly yeux: Record<TypeEnnemi, HTMLCanvasElement> = {
     rampant: yeux((c) => {
@@ -596,6 +551,33 @@ export class Silhouettes {
         c.fill();
       }
     }),
+    // un seul œil, sous la cloche
+    sonneur: yeux((c) => {
+      c.beginPath();
+      c.ellipse(0, 0, 2.2, 2.2, 0, 0, T);
+      c.fill();
+    }),
+    // les Jumelles se partagent leurs yeux : un chacune
+    jumelle: yeux((c) => {
+      c.beginPath();
+      c.ellipse(0, 0, 3, 1.5, 0, 0, T);
+      c.fill();
+    }),
+    // cinq fentes, dans l'entrebâillement du couvercle
+    porteur: yeux((c) => {
+      for (let i = -2; i <= 2; i++) {
+        c.beginPath();
+        c.ellipse(i * 4.4, -i * 0.9, 1.3, 0.8, 0, 0, T);
+        c.fill();
+      }
+    }),
+    mere: yeux((c) => {
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.ellipse(s * 2.6, 0.4, 1, 2.7, 0, 0, T);
+        c.fill();
+      }
+    }),
     ancien: yeux((c) => {
       for (const [x, y] of [[-4, 0.6], [-1.2, -1.6], [1.8, -0.4], [4.6, 1]] as const) {
         c.beginPath();
@@ -619,6 +601,10 @@ export class Silhouettes {
     mime: { x: 0, y: -63 },
     veuve: { x: 2.5, y: -45 },
     ancien: { x: 30, y: -22 },
+    sonneur: { x: 3.5, y: -47 },
+    jumelle: { x: 1, y: -36 },
+    porteur: { x: 2, y: -34 },
+    mere: { x: 1, y: -116 },
     veilleur: { x: 0, y: -137 },
   };
 }

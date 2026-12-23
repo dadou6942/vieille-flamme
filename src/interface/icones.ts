@@ -1,7 +1,10 @@
+import type { IdAccord } from '../donnees/accords';
 import type { IdAmelioration } from '../donnees/ameliorations';
 import type { IdArme } from '../donnees/armes';
 import type { IdHabitant } from '../donnees/cite';
+import type { IdFelee } from '../donnees/felees';
 import type { IdObjet } from '../donnees/objets';
+import type { IdOffre } from '../donnees/rencontres';
 import type { IdTalent } from '../donnees/talents';
 
 const svg = (corps: string, vue = '0 0 64 64'): string =>
@@ -33,6 +36,14 @@ export const ICONES: Record<IdAmelioration, string> = {
     <path class="a" d="M32 26C27 12 14 8 6 12c0 10 6 18 20 18M32 26c5-14 18-18 26-14 0 10-6 18-20 18"/>
     <path class="a" d="M27 31c-8 0-13 6-12 15 8 1 14-4 16-12M37 31c8 0 13 6 12 15-8 1-14-4-16-12"/>
     <path d="M32 22v24M32 22c-1-5-4-8-7-9M32 22c1-5 4-8 7-9"/><circle cx="17" cy="19" r="2.2"/><circle cx="47" cy="19" r="2.2"/>`),
+  chien: svg(`
+    <path d="M22 56c-3-9-1-17 5-23l-3-15 8 6 9-1 6-8 3 11 9 5-2 7-10 1c0 7 3 11 2 17z"/>
+    <path d="M30 56c-1-6 1-10 5-12M44 29v.1" stroke-width="1.6"/><path d="M22 52c-7 1-12-2-12-10M37 42v5M42 40v4" stroke-width="1.6"/>
+    <path class="a" d="M10 38c-6-4-3-9 0-15 3 5 6 11 0 15z"/>`),
+  soufflet: svg(`
+    <path d="M6 34c0-9 8-14 17-14 8 0 13 6 19 11v6c-6 5-11 11-19 11-9 0-17-5-17-14zM42 31l8 1v4l-8 1"/>
+    <path d="M10 25L4 14M10 43L4 54"/><path d="M18 21v26M25 20v28M32 23.500v21" stroke-width="1.4"/>
+    <path class="a" d="M52 34c5-1 7-6 5-13 6 5 6 21 0 26 2-7 0-12-5-13z"/>`),
   semelles: svg(`
     <path d="M22 8c1 10 0 18-2 26-1 5 1 8 6 9l18 4c8 2 11 5 11 9H14c-3-9-1-16 0-24 1-9 0-16-1-24z"/>
     <path d="M13 50h40M20 34c5 0 9 2 12 5M28 43l3-4M34 45l3-4M40 46l3-3" stroke-width="1.4"/>
@@ -62,7 +73,6 @@ export const ICONES: Record<IdAmelioration, string> = {
     <path class="v" d="M32 46c-5-4-7-6-7-9 0-4 5-5 7-1 2-4 7-3 7 1 0 3-2 5-7 9z"/>`),
 };
 
-/** L'atelier. */
 /** Une arme évoluée a sa propre gravure : on ne la confond plus avec ce qu'elle était. */
 export const ICONES_EVOLUES: Record<IdArme, string> = {
   lanterne: svg(`
@@ -84,6 +94,44 @@ export const ICONES_EVOLUES: Record<IdArme, string> = {
     <g class="a"><path d="M32 30c-3-8-11-10-15-7 0 6 5 10 15 7zM32 30c3-8 11-10 15-7 0 6-5 10-15 7zM32 31c-6 0-9 4-8 9 5 0 9-3 8-9zM32 31c6 0 9 4 8 9-5 0-9-3-8-9z"/>
     <path d="M12 14c-1-4-5-5-7-3 0 3 3 5 7 3zM12 14c1-4 5-5 7-3 0 3-3 5-7 3zM52 12c-1-4-5-5-7-3 0 3 3 5 7 3zM52 12c1-4 5-5 7-3 0 3-3 5-7 3zM13 50c-1-4-5-5-7-3 0 3 3 5 7 3zM13 50c1-4 5-5 7-3 0 3-3 5-7 3zM51 52c-1-4-5-5-7-3 0 3 3 5 7 3zM51 52c1-4 5-5 7-3 0 3-3 5-7 3z"/></g>
     <path d="M32 27v14M32 53v6M32 5v6"/>`),
+  chien: svg(`
+    <path d="M18 30L9 21l3 16c1 13 9 22 20 22s19-9 20-22l3-16-9 9c-8-5-20-5-28 0z"/><path d="M27 52c3 3 7 3 10 0M32 47v5" stroke-width="1.5"/><path d="M28 45h8l-4 4z" fill="currentColor"/>
+    <path class="a" d="M22 38l6 2M42 38l-6 2" stroke-width="3"/>
+    <g class="a"><path d="M32 22c-5-4-3-10 0-17 3 7 5 13 0 17zM19 20c-4-3-2-7 0-12 2 5 4 9 0 12zM45 20c-4-3-2-7 0-12 2 5 4 9 0 12z"/></g>`),
+  soufflet: svg(`
+    <path d="M7 59V31C7 15 19 6 32 6s25 9 25 25v28zM3 59h58"/><path d="M15 59V34c0-10 8-17 17-17s17 7 17 17v25"/>
+    <path d="M17 28l5 6 4-8 6 8 6-8 4 8 5-6" stroke-width="1.7"/>
+    <g class="a"><path d="M32 57c-9-5-6-12 0-21 6 9 9 16 0 21zM21 57c-5-3-3-8 0-12 3 4 5 9 0 12zM43 57c-5-3-3-8 0-12 3 4 5 9 0 12z"/></g>`),
+};
+
+/** Les cartes fêlées. */
+export const ICONES_FELEES: Record<IdFelee, string> = {
+  coeur: svg('<path d="M32 58C17 46 8 37 8 25 8 12 24 9 32 21 40 9 56 12 56 25c0 12-9 21-24 33z"/><path d="M33 21l-5 9 8 6-6 9 3 6" stroke-width="1.6"/><path class="a" d="M46 41c-4-3-2-7 0-11 2 4 4 8 0 11zM17 37c-3-3-2-6 0-9 2 3 3 6 0 9z"/>'),
+  folle: svg('<path d="M25 60V44c0-3 14-3 14 0v16M25 50c3 2 5-1 7 1"/><path d="M32 42c-5-3 4-6-1-10s6-4 2-9" /><path class="a" d="M33 24c-9-2-12-9-9-15-3 0-5-1-7-4 6 1 8-1 12-3 0 3 1 5 3 7 3-2 4-4 5-7 2 4 6 5 11 4-3 2-4 4-4 7 1 6-4 11-11 11z"/><path class="a" d="M33 24c-3-3-1-5 0-8 2 3 3 5 0 8zM15 21l-6 1M14 30l-5 4M51 21l6 1M51 30l5 4" stroke-width="1.6"/>'),
+  loupe: svg('<circle cx="27" cy="26" r="18"/><path d="M40 39l17 18"/><path d="M30 8l-5 11 8 6-9 8 4 11M33 25l11 2M24 33l-10 4" stroke-width="1.5"/><path class="a" d="M50 12l6-5M54 20l7-1M45 6l2-5"/>'),
+  percee: svg('<path d="M20 58V42c-5-5-9-10-11-16-1-4 4-5 6-2l6 9V12c0-5 7-5 7 0v12V8c0-5 7-5 7 0v16V11c0-5 7-5 7 0v17l1-10c0-5 7-4 7 0-1 10-1 17-6 25v15z"/><circle class="a" cx="32" cy="37" r="5.500"/><path class="a" d="M32 47v3M32 54v3M32 61v1" stroke-width="2.6"/>'),
+  pendu: svg('<path d="M32 2v14M32 16c-6 4-10 8-11 13M32 16c6 4 10 8 11 13" stroke-width="1.6"/><path d="M14 30h12c1 7-1 11-2 15l2 6c0 4-2 6-7 6H8c-3-6 2-8 4-13 2-5 2-9 2-14zM38 30h12c0 5 0 9 2 14 2 5 7 7 4 13H45c-5 0-7-2-7-6l2-6c-1-4-3-8-2-15z"/><path class="v" d="M3 24h7M1 34h6M54 24h7M57 34h6"/>'),
+  dette: svg('<path d="M12 6h30l10 10v42H12z"/><path d="M42 6v10h10M20 20h14M20 28h24M20 36h20" stroke-width="1.5"/><path d="M20 47c4-5 6 4 10 0s5 2 8 0" stroke-width="1.6"/><path class="v" d="M47 38c7 0 11 5 11 10s-4 9-10 9-10-4-10-9 3-8 9-10z" fill="#12182f"/><path class="a" d="M48 53c-4-3-2-6 0-9 2 3 4 6 0 9z"/>'),
+};
+
+/** Ce que vend le marchand. */
+export const ICONES_OFFRES: Record<IdOffre, string> = {
+  flamme: svg('<path class="a" d="M32 58C12 46 22 28 31 4c3 14 19 20 17 36-1 9-7 14-16 18z"/><path class="a" d="M32 51c-7-5-4-11 0-19 4 8 7 14 0 19z" stroke-width="1.6"/>'),
+  souffle: svg('<path d="M24 60V34c0-4 16-4 16 0v26M24 40c3 3 4-2 8 1s5-3 8 0M32 31v-6"/><path class="a" d="M32 24c-7-5-3-11 0-18 3 7 7 13 0 18z"/><path class="v" d="M12 30a21 21 0 0 0 4 24M52 30a21 21 0 0 1-4 24M8 33l4-4 5 3M56 33l-4-4-5 3" stroke-width="1.8"/>'),
+  veille: svg('<path d="M14 6h36M14 58h36M19 6c0 14 13 18 13 26S19 44 19 58M45 6c0 14-13 18-13 26s13 12 13 26"/><path class="a" d="M25 16h14c-2 5-5 7-7 10-2-3-5-5-7-10zM32 34v8M24 55c2-5 5-8 8-10 3 2 6 5 8 10z"/>'),
+  plan: svg('<path d="M8 14l16-6 16 6 14-5-1 12 3 5-4 6 4 7-3 5 2 8-15 5-16-6-16 6z"/><path d="M24 8v43M40 14v43" stroke-width="1.4"/><path class="a" d="M14 26c5 1 5 6 10 7s7-5 12-3" stroke-dasharray="3 4"/><path class="a" d="M42 26l7 7M49 26l-7 7"/>'),
+  fioles: svg('<path d="M10 14h8M11 14v10c-9 6-6 22 3 22s12-16 3-22V14M46 14h8M47 14v10c-9 6-6 22 3 22s12-16 3-22V14M27 24h10M28 24v10c-11 7-8 25 4 25s15-18 4-25V24"/><path class="a" d="M7 36c4-3 8 3 14 0M43 36c4-3 8 3 14 0M23 46c5-3 10 3 18 0"/>'),
+};
+
+/** Ce que réveillent deux armes évoluées. */
+export const ICONES_ACCORDS: Record<IdAccord, string> = {
+  midi: svg('<circle cx="32" cy="32" r="11"/><path class="a" d="M32 14V3M32 61V50M14 32H3M61 32H50M19 19l-8-8M53 53l-8-8M45 19l8-8M11 53l8-8M24.500 15l-4-9M39.500 15l4-9M24.500 49l-4 9M39.500 49l4 9M15 24.500l-9-4M15 39.500l-9 4M49 24.500l9-4M49 39.500l9 4"/><path d="M32 25v7l4 3" stroke-width="1.6"/>'),
+  moisson: svg('<path d="M14 60L40 12M12 44l9 5"/><path class="a" d="M40 12C24 2 9 8 3 22c13-7 25-6 33-1z"/><path class="a" d="M30 58c-5-4-2-9 0-13 2 4 5 9 0 13zM43 58c-6-5-3-12 0-18 3 6 6 13 0 18zM55 58c-5-4-2-9 0-13 2 4 5 9 0 13z"/>'),
+  lactee: svg('<path class="a" d="M44 30l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1zM20 14l2 5 5 1-4 3 1 5-4-3-5 3 1-5-3-3 5-1z"/><path d="M51 26l8-20M47 24l5-13M25 9l3-7M10 52c10-1 16 4 20 8" stroke-width="1.6"/><path class="a" d="M12 38v.1M20 46v.1M8 46v.1M58 52v.1" stroke-width="3"/>'),
+  tocsin: svg('<path d="M32 8c-11 1-14 10-14 21 0 8-2 12-6 16h40c-4-4-6-8-6-16C46 18 43 9 32 8z"/><path d="M27 45c0 8 10 8 10 0"/><path class="a" d="M32 31l-5 6M32 31l5 6M32 22v9" /><path class="a" d="M8 18c-4 8-4 16 0 24M56 18c4 8 4 16 0 24M2 12c-2 6-2 10-2 18M62 12c2 6 2 10 2 18M14 58h36"/>'),
+  vepres: svg('<ellipse cx="32" cy="40" rx="24" ry="13" stroke-width="1.4" stroke-dasharray="3 4"/><path d="M8 40v-9M56 40v-9M32 53v-9M32 27v-8M15 49v-8M49 49v-8"/><g class="a"><path d="M8 27c-3-2-1-5 0-8 1 3 3 6 0 8zM56 27c-3-2-1-5 0-8 1 3 3 6 0 8zM32 40c-3-2-1-5 0-8 1 3 3 6 0 8zM32 15c-3-2-1-5 0-8 1 3 3 6 0 8zM15 37c-3-2-1-5 0-8 1 3 3 6 0 8zM49 37c-3-2-1-5 0-8 1 3 3 6 0 8z"/></g>'),
+  follets: svg('<g class="a"><path d="M22 34c-13-3-11-16-6-26 1 8 12 9 11 19 0 4-2 6-5 7zM44 28c-9-2-8-12-4-19 1 6 9 7 8 14 0 3-2 4-4 5zM42 58c-12-3-10-15-5-24 1 7 11 9 10 17 0 4-2 6-5 7z"/></g><path d="M20 24v3M24 24v3M42 20v2M45 20v2M39 48v3M43 48v3" stroke-width="2.4"/><path d="M12 48c4-4 8-4 12-1M52 40c3-3 6-3 9-1" stroke-width="1.5"/>'),
+  unisson: svg('<path d="M20 6v22c0 14 24 14 24 0V6M32 39v21M26 60h12"/><path class="a" d="M12 10c-4 6-4 13 0 19M52 10c4 6 4 13 0 19M5 6c-5 9-5 18 0 27M59 6c5 9 5 18 0 27"/><path d="M27 6v21c0 5 10 5 10 0V6" stroke-width="1.4"/>'),
 };
 
 /** Le coffret de la scène d'ouverture : le couvercle se lève à part. */
@@ -93,6 +141,7 @@ export const COFFRE = `<svg viewBox="0 0 200 170" aria-hidden="true">
   <path d="M30 80h140l-6 72H36z" fill="#1d1730"/><path d="M30 80h140l-6 72H36zM61 80l3 72M139 80l-3 72M33 112h134" fill="none" stroke="#e8b06a" stroke-width="4" stroke-linejoin="round"/>
   <path d="M86 74h28v26c0 9-28 9-28 0z" fill="#e8b06a"/><path d="M100 84c-5 4-2 9 0 13 2-4 5-9 0-13z" fill="#1d1730"/></svg>`;
 
+/** L'atelier. */
 export const ICONES_TALENTS: Record<IdTalent, string> = {
   coeur: svg('<path class="v" d="M32 54C18 43 9 35 9 23c0-12 16-14 23-2 7-12 23-10 23 2 0 12-9 20-23 31z"/><path class="a" d="M32 42c-5-4-2-8 0-13 2 5 5 9 0 13z"/>'),
   poigne: svg('<path d="M16 34V22c0-5 7-5 7 0v-4c0-5 8-5 8 0v-1c0-5 8-5 8 0v4c0-5 8-5 8 0v17c0 9-5 13-6 20H22c-1-7-6-10-6-16z"/><path d="M23 22v11M31 18v15M39 20v13M16 34c7-3 13-2 18 3" stroke-width="1.4"/><path class="a" d="M10 12L5 7M54 12l5-5M32 8V2"/>'),

@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { IDS_AMELIORATIONS } from '../src/donnees/ameliorations';
+import { IDS_AMELIORATIONS, type IdAmelioration } from '../src/donnees/ameliorations';
 import { ENNEMIS, PLAFOND_ENNEMIS, VEILLEUR } from '../src/donnees/ennemis';
 import { cirePourNiveau } from '../src/donnees/lampiste';
-import { QUARTIER, REVERBERE } from '../src/donnees/quartier';
+import { QUARTIERS, REVERBERE } from '../src/donnees/quartier';
 import { RYTHME, STAGNATION, VAGUES } from '../src/donnees/vagues';
 import { Champ } from '../src/moteur/champ';
 import { dansRect } from '../src/moteur/geometrie';
 import { PAS, Partie } from '../src/moteur/partie';
 import { calculerStatistiques } from '../src/moteur/statistiques';
 import { choisirCarte, Pilote, REACTION, voir, type Style } from '../outils/pilote';
+
+const QUARTIER = QUARTIERS.cendres;
 
 const ARRET = { x: 0, y: 0 };
 
@@ -85,14 +87,14 @@ describe('les réverbères', () => {
     for (let t = 0; t < 0.2; t += PAS) p.avancer(PAS, ARRET);
     expect(p.nbAllumes).toBe(5);
     expect(p.phase).toBe('jeu');
-    expect(p.veilleur).toBeNull();
+    expect(p.gardien).toBeNull();
     for (let t = 0; t < VEILLEUR.attente + 0.1; t += PAS) p.avancer(PAS, ARRET);
-    expect(p.veilleur).not.toBeNull();
+    expect(p.gardien).not.toBeNull();
   });
 
   it('sont tous accessibles, et loin des murs', () => {
     const champ = new Champ(QUARTIER.largeur, QUARTIER.hauteur, QUARTIER.batiments);
-    for (const lieu of [...QUARTIER.reverberes, ...QUARTIER.mimes, ...QUARTIER.fioles, ...QUARTIER.coffrets]) {
+    for (const lieu of [...QUARTIER.reverberes, ...QUARTIER.mimes, ...QUARTIER.reverberes.map((r) => r.fiole), ...QUARTIER.coffrets]) {
       expect(QUARTIER.batiments.some((b) => dansRect(lieu.x, lieu.y, b, 14))).toBe(false);
       champ.viser(lieu.x, lieu.y);
       expect(champ.direction(QUARTIER.depart.x, QUARTIER.depart.y, { x: 0, y: 0 })).toBe(true);
@@ -110,7 +112,7 @@ describe('les niveaux', () => {
     const t = p.temps;
     p.avancer(PAS, ARRET);
     expect(p.temps).toBe(t); // la Nuit attend
-    const id = p.choix[0]!;
+    const id = p.choix[0] as IdAmelioration;
     const avant = p.niveaux[id];
     p.choisir(id);
     expect(p.niveaux[id]).toBe(avant + 1);

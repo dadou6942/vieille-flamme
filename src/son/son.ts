@@ -314,12 +314,22 @@ export class Son {
       case 'silence':
         this.souffle('lowpass', 2200, 60, 0.36, 2.4);
         break;
-      case 'veilleur':
+      case 'gardien':
+        if (e.ennemi === 'mere') {
+          // une plainte, à deux voix qui ne s'accordent pas
+          this.note(233.08, 'sawtooth', 0.06, 2.6, 0, 0.8, 0.72);
+          this.note(220, 'triangle', 0.12, 3, 0.18, 0.8, 0.7);
+          this.note(58.27, 'sine', 0.24, 2.4, 0, 0.3, 0.8);
+          break;
+        }
         this.cloche(98, 0.26);
         this.note(49, 'sawtooth', 0.16, 3, 0, 0.5, 0.8);
         break;
       case 'geste':
         if (e.geste === 'creux') this.souffle('bandpass', 260, 1900, 0.34, 2, true);
+        else if (e.geste === 'larmes') this.note(622.25, 'triangle', 0.08, 1, 0, 0.8, 0.6);
+        else if (e.geste === 'voile') this.souffle('bandpass', 700, 180, 0.3, 1.1, true);
+        else if (e.geste === 'filles') [311.13, 293.66, 233.08].forEach((f, i) => this.note(f, 'triangle', 0.07, 0.9, i * 0.17, 0.8));
         else if (e.geste === 'fauche') this.souffle('bandpass', 380, 1500, 0.24, 1, true);
         else this.note(e.geste === 'appel' ? 110 : 164.81, 'sawtooth', 0.08, 1.2, 0, 0.7, 0.7);
         break;
@@ -331,7 +341,63 @@ export class Son {
         this.cloche(116.54, 0.2);
         this.note(58.27, 'sawtooth', 0.12, 2, 0, 0.5, 0.7);
         break;
-      case 'mortVeilleur':
+      case 'glas':
+        // une cloche fêlée, sèche : on doit la reconnaître dans la foule
+        this.cloche(311.13, 0.1);
+        this.note(329.63, 'square', 0.016, 0.7, 0, 0.4);
+        break;
+      case 'tend':
+        this.note(392, 'sawtooth', 0.035, 0.75, 0, 0.3, 2.4);
+        this.note(784, 'sine', 0.05, 0.75, 0, 0.3, 1.6);
+        break;
+      case 'rompu':
+        this.note(1396.91, 'triangle', 0.1, 0.35, 0, 0.6, 0.3);
+        this.souffle('highpass', 3000, 1600, 0.12, 0.08);
+        break;
+      case 'cede':
+        this.souffle('lowpass', 1600, 120, 0.34, 0.35);
+        [92, 69].forEach((f, i) => this.note(f, 'square', 0.05, 0.16, i * 0.09, 0.2, 0.6));
+        break;
+      case 'souffleFeu':
+        this.souffle('lowpass', 420, 1500, 0.13, 0.7);
+        break;
+      case 'morsure':
+        if (t - this.dernierImpact < 0.07) return;
+        this.dernierImpact = t;
+        this.note(246.94, 'triangle', 0.07, 0.09, 0, 0.1, 0.5);
+        this.souffle('bandpass', 1700, 600, 0.1, 0.07);
+        break;
+      case 'etoile':
+        if (t - this.dernierImpact < 0.07) return;
+        this.dernierImpact = t;
+        this.note(GAMME[Math.floor(Math.random() * GAMME.length)]! * 4, 'sine', 0.025, 0.4, 0, 0.6, 0.8);
+        break;
+      case 'tocsin':
+        this.cloche(130.81, 0.14);
+        this.souffle('lowpass', 900, 90, 0.2, 0.5);
+        break;
+      case 'procession':
+        // elles chantonnent, bouche fermée
+        [[146.83, 0], [174.61, 0.9], [164.81, 1.8], [146.83, 2.7]].forEach(([f, r]) => this.note(f!, 'triangle', 0.09, 1.5, r, 0.8));
+        break;
+      case 'cierge':
+        this.note(GAMME[Math.min(e.rang, GAMME.length) - 1]!, 'triangle', 0.1, 1.3, 0, 0.6);
+        break;
+      case 'offrande':
+        [293.66, 440, 587.33].forEach((f, i) => this.note(f, 'triangle', 0.09, 2, i * 0.12, 0.7));
+        break;
+      case 'profanation':
+        [207.65, 220, 233.08].forEach((f) => this.note(f, 'sawtooth', 0.06, 1.4, 0, 0.7, 1.4));
+        this.souffle('bandpass', 500, 2600, 0.3, 0.6, true);
+        break;
+      case 'marchand':
+        [1174.66, 1396.91, 1174.66].forEach((f, i) => this.note(f, 'sine', 0.045, 0.5, i * 0.16, 0.6));
+        break;
+      case 'etal':
+        this.note(1567.98, 'sine', 0.05, 0.35, 0, 0.4);
+        this.note(1174.66, 'sine', 0.05, 0.5, 0.09, 0.4);
+        break;
+      case 'mortGardien':
         this.cloche(146.83, 0.2);
         this.souffle('lowpass', 3000, 60, 0.4, 2.6);
         break;

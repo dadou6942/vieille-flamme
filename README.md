@@ -14,8 +14,8 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 2. La nuit complète | 5 réverbères, le Veilleur Creux, l’aube, 6 armes et leurs évolutions, les Veuves de suie, et déjà un atelier entre les nuits | Validé |
 | 3. Entre les nuits | Équipement à quatre grades et fusion par trois, la cité qui se rallume, ses trois habitants et leurs demandes, les présages | Joué ; l’envie de revenir s’essoufflait, d’où la suite |
 | 4. Finition | Réglages, code de sauvegarde, mesure de fluidité, boîte à musique, effets francs, scènes d’évolution et de coffret | En ligne (0.4) |
-| 5. La nuit s’épaissit | Lampes changeantes, rencontres, nouvelles ombres, nouvelles armes | En cours |
-| 6. Nouveaux quartiers | Les Canaux, la Gare morte, le Champ des cloches, les Hauts Jardins | À venir |
+| 5. La nuit s’épaissit | Lampes changeantes, procession et marchand, quatre ombres nouvelles, deux armes, accords, cartes fêlées | En ligne (0.5) |
+| 6. Nouveaux quartiers | Les Canaux, la Gare morte, le Champ des cloches, les Hauts Jardins | En cours |
 | 7. L’histoire | Vitrail, étoiles, habitants, carnet, dernière nuit | À venir |
 
 ## Jouer
@@ -27,7 +27,18 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 - **Ramasser la cire** : barre pleine, une amélioration à choisir parmi trois. On porte trois armes et trois objets.
 - **Faire évoluer une arme** : au niveau 5, avec l’objet qui lui répond. La carte dit lequel.
 - **Ouvrir les coffrets** : trois par nuit, signalés par une lueur dorée. Chacun renferme une, deux ou trois flammes : autant de cartes à prendre.
+- **Accorder deux armes** : deux armes évoluées, portées ensemble, en réveillent une troisième.
+- **Prendre une carte fêlée**, ou non : un gros avantage, un vrai prix, écrits tous les deux sur la carte.
 - **Marcher sur une fiole d’huile** : tout s’embrase autour. Il y en a une près de chaque réverbère, et les gros ennemis en lâchent.
+
+À partir de la deuxième nuit, les cinq lampes changent de place, et l’on croise du monde :
+
+- **Une procession** mène un coffret à travers la rue. Marcher près d’elle rallume ses cierges un par un, et elle le laisse. Le lui prendre la change en Veuves.
+- **Un marchand** attend sous un porche. Il ne prend que de la vie, et l’on peut toujours passer son chemin.
+- **Le Sonneur** presse les autres à chaque coup de cloche : il faut aller le chercher. Une clochette au bord de l’écran dit où il est.
+- **Les Jumelles** tendent un fil entre elles, puis balaient la rue. En vaincre une le rompt.
+- **Le Porteur** est un cercueil lent et solide. Quand il cède, tout ce qu’il portait en sort.
+- **La Mère des Veuves** vient sous la troisième lampe : le premier grand combat de la nuit. Elle laisse un coffret.
 
 Entre les nuits, tout se gagne en jouant, même une nuit perdue :
 
@@ -65,13 +76,13 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 | Dossier | Rôle |
 |---|---|
 | `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues, quartier. `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts` |
-| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes, `veilleur.ts` pour le boss, `cite.ts` pour ce qui se passe entre les nuits |
+| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs accords, `veilleur.ts` et `mere.ts` pour les grands, `visiteurs.ts` pour le Sonneur et les Jumelles, `rencontres.ts` pour la procession et le marchand, `cite.ts` pour ce qui se passe entre les nuits |
 | `src/rendu/` | Canvas 2D : décor et silhouettes dessinés en code, carte de lumière, particules. `cite.ts` pour le panorama de la ville |
 | `src/son/` | Musique, ambiance et effets synthétisés (WebAudio) |
 | `src/interface/` | Jauges, écrans, choix d’amélioration, atelier, malle, cité, réglages |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
 
-Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la profondeur, l’équipement et le présage : `… cloche 2 3 a1 ailes`.
+Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la profondeur, l’équipement et le présage : `… cloche 2 3 a1 ailes`. `NUITS=5` devant la commande joue une nuit déjà connue, avec ses rencontres et ses ombres nouvelles.
 
 ## Choix de conception
 
@@ -140,6 +151,18 @@ Refaite après l’étape 3, qui la montrait vieillie : une seule police ancienn
 - **Faire évoluer une arme est un moment** : la nuit se tait, l’arme et l’objet se rejoignent, puis un souffle nettoie la rue.
 - **Un coffret peut contenir plusieurs flammes**, tirées au sort (près de deux sur trois n’en ont qu’une, une sur dix en a trois). On garde toujours une carte parmi trois.
 - **La sauvegarde tient dans un texte**, avec une somme de contrôle : un code coupé est refusé, et la partie remplacée reste de côté.
+
+### La nuit s’épaissit
+
+- **La première nuit n’a pas bougé** : mêmes lampes, mêmes ombres, même difficulté. La suite arrive par étapes : les lampes qui changent, les rencontres et le Sonneur à la deuxième nuit, les Jumelles et la Mère à la troisième, le Porteur à la quatrième.
+- **Les nouvelles ombres remplacent, elles ne s’ajoutent pas.** Chacune prend la place d’une partie de la foule : la nuit change, sa dureté non. Le pilote `curieux` voit l’aube aussi souvent qu’avant.
+- **Quinze emplacements pour cinq lampes**, tirés avec un écart minimum entre eux : jamais deux lampes voisines, jamais une lampe au départ.
+- **Tout ce qui frappe s’annonce.** Le fil des Jumelles montre la bande qu’il va couper, le Sonneur lève sa cloche, la Mère marque le sol. Le fil ne balaie jamais qui tient une lampe : ce serait retrouver le défaut du deuxième essai.
+- **Le marchand se paie en vie**, seule monnaie qui compte pendant une nuit. Il ne peut pas tuer : une offre trop chère est grisée, et le dit.
+- **Chaque paire d’armes évoluées a son accord.** Les huit armes ont une voix parmi quatre (feu, airain, main, cire) ; c’est la rencontre des voix qui décide. Aucune paire n’est un mauvais choix.
+- **Une seule carte fêlée à la fois**, trois par nuit au plus, et jamais à la place d’une évolution prête.
+- **Le Chien de cire reste près de toi** : il fond hors du cercle. C’est une arme pour qui avance.
+- **Le Soufflet souffle là où l’on marche**, donc souvent là où l’ombre n’est pas encore. Il laisse un feu bref sur les pavés, pour que ce qui poursuit le traverse ; sans cela, il ne servait qu’à ceux qui foncent.
 
 ### Le reste
 

@@ -25,6 +25,8 @@ const TENUES: Record<string, IdObjet[]> = {
 const tenue = process.argv[8] ?? '-';
 const pieces: Piece[] = (TENUES[tenue[0]!] ?? []).map((id) => ({ id, grade: Number(tenue[1]) as Grade }));
 const presage = (process.argv[9] ?? null) as IdPresage | null;
+/** Nuits déjà vécues (variable NUITS) : 0 pour la toute première, sans rien de nouveau. */
+const nuits = Number(process.env.NUITS ?? 0);
 const LIMITE = 780;
 
 const talents = Object.fromEntries(IDS_TALENTS.map((id) => [id, Math.min(rang, TALENTS[id].prix.length)])) as RangsTalents;
@@ -36,7 +38,7 @@ if (!process.argv[3]) console.log('style      aubes %  durée(v) durée(d) nivea
 for (const style of STYLES) {
   const s = { v: [] as number[], d: [] as number[], niveau: [] as number[], ombres: [] as number[], vie: [] as number[], lampes: [] as number[], max: [] as number[], etinc: [] as number[], combat: [] as number[], reste: [] as number[], arrivee: [] as number[], evo: [] as number[], bilan: [] as BilanNuit[], perte: [[], [], [], [], []] as number[][] };
   for (let n = 0; n < N; n++) {
-    const p = new Partie(DEBUT + n, { arme, talents, profondeur, pieces, presage });
+    const p = new Partie(DEBUT + n, { arme, talents, profondeur, pieces, presage, nuits });
     const pilote = new Pilote(style, n);
     let entree: Entree = { x: 0, y: 0 };
     let somme = 0;
@@ -45,7 +47,10 @@ for (const style of STYLES) {
     let subi = 0; // vie perdue dans le cercle du réverbère en cours
     let arrivee = 0;
     while (p.temps < LIMITE && p.phase !== 'defaite' && p.phase !== 'victoire') {
-      if (p.phase === 'choix') p.choisir(choisirCarte(p, style));
+      if (p.phase === 'choix') {
+        if (p.offrande === 'marchand') p.refuser();
+        else p.choisir(choisirCarte(p, style));
+      }
       if (pas % REACTION[style] === 0) entree = pilote.decider(voir(p));
       p.avancer(PAS, entree);
       somme += Math.max(0, p.vie) / p.stats.vieMax;
@@ -53,7 +58,7 @@ for (const style of STYLES) {
       pas++;
       for (const e of p.relever()) {
         if (e.type === 'touche' && p.reverberes.some((r) => r.enCours)) subi += e.perte;
-        if (e.type === 'veilleur') arrivee = p.temps;
+        if (e.type === 'gardien' && e.ennemi === 'veilleur') arrivee = p.temps;
         if (e.type === 'allume') {
           s.perte[p.nbAllumes - 1]!.push(subi);
           subi = 0;
@@ -65,7 +70,7 @@ for (const style of STYLES) {
     if (arrivee) {
       s.arrivee.push(arrivee);
       if (gagne) s.combat.push(p.temps - arrivee);
-      else s.reste.push((100 * p.veilleur!.e.vie) / p.veilleur!.e.vieMax);
+      else s.reste.push((100 * p.gardien!.e.vie) / p.gardien!.e.vieMax);
     }
     s.bilan.push(p.nuit);
     s.niveau.push(p.niveau);

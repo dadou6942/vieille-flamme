@@ -1,4 +1,4 @@
-export type TypeEnnemi = 'rampant' | 'moucheur' | 'mime' | 'veuve' | 'ancien' | 'veilleur';
+export type TypeEnnemi = 'rampant' | 'moucheur' | 'mime' | 'veuve' | 'ancien' | 'sonneur' | 'jumelle' | 'porteur' | 'mere' | 'veilleur';
 
 export interface FicheEnnemi {
   vie: number;
@@ -14,6 +14,8 @@ export interface FicheEnnemi {
   fiole: number;
   /** Résistance au recul (1 = normal, 0 = immobile). */
   recul: number;
+  /** Un grand : il a sa jauge, ses gestes, et rien ne l'arrête. La lumière d'une lampe allumée le brûle. */
+  grand?: true;
 }
 
 export const ENNEMIS: Record<TypeEnnemi, FicheEnnemi> = {
@@ -22,7 +24,11 @@ export const ENNEMIS: Record<TypeEnnemi, FicheEnnemi> = {
   mime: { vie: 120, vitesse: 86, rayon: 15, morsure: 12, delaiMorsure: 1.1, cire: 10, fiole: 1, recul: 0.15 },
   veuve: { vie: 34, vitesse: 46, rayon: 13, morsure: 6, delaiMorsure: 1, cire: 4, fiole: 0.12, recul: 0.4 },
   ancien: { vie: 190, vitesse: 42, rayon: 25, morsure: 11, delaiMorsure: 1, cire: 14, fiole: 1, recul: 0.08 },
-  veilleur: { vie: 9200, vitesse: 50, rayon: 30, morsure: 14, delaiMorsure: 1.2, cire: 0, fiole: 0, recul: 0 },
+  sonneur: { vie: 95, vitesse: 44, rayon: 14, morsure: 6, delaiMorsure: 1, cire: 10, fiole: 0.4, recul: 0.4 },
+  jumelle: { vie: 60, vitesse: 62, rayon: 12, morsure: 5, delaiMorsure: 1, cire: 5, fiole: 0.2, recul: 0.35 },
+  porteur: { vie: 260, vitesse: 30, rayon: 27, morsure: 10, delaiMorsure: 1.1, cire: 12, fiole: 1, recul: 0.05 },
+  mere: { vie: 5400, vitesse: 44, rayon: 30, morsure: 12, delaiMorsure: 1.2, cire: 30, fiole: 1, recul: 0, grand: true },
+  veilleur: { vie: 9200, vitesse: 50, rayon: 30, morsure: 14, delaiMorsure: 1.2, cire: 0, fiole: 0, recul: 0, grand: true },
 };
 
 /** Le Moucheur : il approche, inspire, puis fonce. Il ne charge jamais qui se tient près d'un réverbère. */
@@ -67,6 +73,75 @@ export const VEUVE = {
 
 /** Un Ancien vient de temps en temps : gros, lent, et bien rempli. */
 export const ANCIEN = { premier: 110, intervalle: 55 } as const;
+
+/**
+ * Le Sonneur : il reste en retrait et sonne. Tout ce que sa cloche atteint accourt plus vite, tant qu'il vit.
+ * Il faut aller le chercher.
+ */
+export const SONNEUR = {
+  /** Il se tient entre ces deux distances. */
+  recule: 190,
+  approche: 290,
+  /** Premier coup après son arrivée, puis entre deux coups ; il lève sa cloche avant (s). */
+  premier: 1.6,
+  delai: 4,
+  preavis: 0.8,
+  portee: 420,
+  /** Vitesse en plus, et durée : un coup manqué, et elles ralentissent. */
+  hate: 0.42,
+  duree: 4.6,
+} as const;
+
+/** Les Jumelles : un fil entre elles. Elles le tendent, puis balaient la rue. En vaincre une le rompt. */
+export const JUMELLES = {
+  /** Écart entre elles quand le fil est tendu. */
+  ecart: 200,
+  /** Distance à laquelle elles tendent le fil, puis préavis, balayage et répit (s). */
+  distance: 250,
+  preavis: 0.9,
+  balayage: 2.6,
+  vitesse: 104,
+  repit: 2.2,
+  degats: 11,
+  /** Épaisseur du fil. */
+  rayon: 4,
+} as const;
+
+/** Le Porteur : un cercueil qui marche. Quand il cède, ce qu'il portait en sort. */
+export const PORTEUR = { contenu: 7, cercle: 46 } as const;
+
+/**
+ * Les visiteurs : Sonneur, Jumelles et Porteur viennent à leur tour, à la place d'une partie de la foule.
+ * La toute première nuit n'en a pas ; ensuite, ils se présentent l'un après l'autre.
+ */
+export const VISITEURS = {
+  premier: 70,
+  intervalle: 30,
+  /** Temps gagné par nuit profonde, et plancher (s). */
+  presse: 3,
+  plancher: 18,
+  /** Ombres ordinaires qui ne viennent pas, pour chacun. */
+  poids: { sonneur: 2, jumelle: 3, porteur: 6 },
+} as const;
+
+/** La Mère des Veuves : elle vient sous la troisième lampe. Vaincue, elle laisse un coffret. */
+export const MERE = {
+  /** La lampe qui l'appelle, et le silence avant elle (s). */
+  lampe: 3,
+  attente: 3,
+  entree: 1.8,
+  distance: 230,
+  /** Débit des ombres ordinaires pendant le combat. */
+  debit: 0.6,
+  colere: 0.55,
+  repos: [1.5, 0.9],
+  /** Un éventail de larmes, lentes. */
+  larmes: { nombre: [6, 8], ouverture: 1.6, preavis: 0.9, salves: [1, 2], intervalle: 0.7 },
+  /** Son voile s'abat tout autour. */
+  voile: { rayon: 165, preavis: 1.5, degats: 17 },
+  /** Elle appelle ses filles. */
+  filles: { nombre: 2, duree: 1.2, maximum: 4 },
+} as const;
 
 /** Endurcissement des ombres : vie × (1 + parMinute × minutes + parReverbere × allumés). */
 export const ENDURCISSEMENT = { parMinute: 0.3, parReverbere: 0.15 } as const;

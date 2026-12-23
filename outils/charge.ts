@@ -17,8 +17,8 @@ const mesurer = (n: number, armes: object = {}, veilleur = false) => page.evalua
   p.ennemis = [];
   // le pire cas : trois armes évoluées, et le Veilleur
   Object.assign(p.niveaux, armes);
-  if (veilleur && !p.veilleur) p.appelerVeilleur();
-  else if (p.veilleur) p.ennemis.push(p.veilleur.e);
+  if (veilleur && !p.gardien) p.appelerGardien();
+  else if (p.gardien) p.ennemis.push(p.gardien.e);
   for (let i = 0; i < n; i++) {
     const a = i * 2.4;
     const d = 60 + (i / n) * 330;

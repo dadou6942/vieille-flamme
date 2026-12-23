@@ -1,18 +1,25 @@
 import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type IdArme } from './armes';
+import { FELEES, type IdFelee } from './felees';
 import { IDS_PASSIFS, PASSIFS, type IdPassif } from './passifs';
+import { OFFRES, type IdOffre } from './rencontres';
 
 /** Tout ce qu'une carte peut proposer quand on monte de niveau. */
 export type IdAmelioration = IdArme | IdPassif;
+/** Tout ce qui peut s'afficher en carte : améliorations, cartes fêlées, et ce que vend le marchand. */
+export type IdCarte = IdAmelioration | IdFelee | IdOffre;
 export type Niveaux = Record<IdAmelioration, number>;
 
 export const IDS_AMELIORATIONS: IdAmelioration[] = [...IDS_ARMES, ...IDS_PASSIFS];
-export const estArme = (id: IdAmelioration): id is IdArme => id in ARMES;
+export const estArme = (id: IdCarte): id is IdArme => id in ARMES;
+export const estFelee = (id: IdCarte): id is IdFelee => id in FELEES;
+export const estOffre = (id: IdCarte): id is IdOffre => id in OFFRES;
+export const estAmelioration = (id: IdCarte): id is IdAmelioration => id in ARMES || id in PASSIFS;
 
 export const niveauxVides = (): Niveaux => Object.fromEntries(IDS_AMELIORATIONS.map((id) => [id, 0])) as Niveaux;
 
 const portes = (ids: readonly IdAmelioration[], n: Niveaux): number => ids.reduce((s, id) => s + (n[id] > 0 ? 1 : 0), 0);
 
-export const peutEvoluer = (id: IdAmelioration, n: Niveaux): boolean =>
+export const peutEvoluer = (id: IdCarte, n: Niveaux): boolean =>
   estArme(id) && n[id] === NIVEAU_MAX_ARME && n[ARMES[id].evolution.avec] > 0;
 
 /** Cette carte peut-elle être proposée ? */
@@ -28,17 +35,27 @@ export function estProposable(id: IdAmelioration, n: Niveaux): boolean {
 export interface TexteCarte {
   nom: string;
   effet: string;
-  genre: 'arme' | 'puissance' | 'lumiere' | 'vie' | 'evolution';
+  genre: 'arme' | 'puissance' | 'lumiere' | 'vie' | 'evolution' | 'felee' | 'offre';
   /** Niveau atteint si on la prend. */
   niveau: number;
   nouvelle: boolean;
   /** Si elle prépare une évolution avec ce qu'on porte déjà. */
   promesse?: string;
   murmure?: string;
+  /** Ce qu'elle coûte : cartes fêlées et marchand. */
+  prix?: string;
 }
 
 /** Ce que la carte dit, selon ce qu'on porte. */
-export function lireCarte(id: IdAmelioration, n: Niveaux): TexteCarte {
+export function lireCarte(id: IdCarte, n: Niveaux): TexteCarte {
+  if (estFelee(id)) {
+    const f = FELEES[id];
+    return { nom: f.nom, effet: f.gain, prix: f.prix, genre: 'felee', niveau: 1, nouvelle: false, murmure: f.texte };
+  }
+  if (estOffre(id)) {
+    const o = OFFRES[id];
+    return { nom: o.nom, effet: o.effet, prix: `${o.prix} de vie${o.toujours ? ', jusqu’à l’aube' : ''}`, genre: 'offre', niveau: 1, nouvelle: false };
+  }
   const niveau = n[id] + 1;
   const nouvelle = n[id] === 0;
   if (estArme(id)) {
@@ -52,11 +69,11 @@ export function lireCarte(id: IdAmelioration, n: Niveaux): TexteCarte {
     };
   }
   const p = PASSIFS[id];
-  const arme = IDS_ARMES.find((k) => ARMES[k].evolution.avec === id && n[k] > 0 && n[k] < NIVEAU_EVOLUE);
+  const armes = IDS_ARMES.filter((k) => ARMES[k].evolution.avec === id && n[k] > 0 && n[k] < NIVEAU_EVOLUE);
   return {
     nom: p.nom, effet: p.effet, genre: p.famille, niveau, nouvelle,
     murmure: nouvelle ? p.texte : undefined,
-    promesse: nouvelle && arme ? `Permet à ton arme d’évoluer : ${ARMES[arme].nom}` : undefined,
+    promesse: nouvelle && armes.length ? `Permet d’évoluer : ${armes.map((k) => ARMES[k].nom).join(', ')}` : undefined,
   };
 }
 

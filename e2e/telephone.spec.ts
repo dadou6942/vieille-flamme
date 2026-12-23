@@ -243,7 +243,7 @@ test('la cinquième lampe fait venir le Veilleur, et sa fin fait venir l’aube'
     const { partie: p } = (window as unknown as Prise).lampiste;
     p.vie = p.stats.vieMax;
     p.cireRecue = 0;
-    if (p.veilleur && !p.veilleur.intouchable) p.blesser(p.veilleur.e, 1e9, true);
+    if (p.gardien && !p.gardien.intouchable) p.blesser(p.gardien.e, 1e9, true);
     return p.phase;
   }), { timeout: 8000 }).toBe('victoire');
   await expect(page.getByRole('heading', { name: 'L’aube' })).toBeVisible({ timeout: 9000 });
@@ -384,4 +384,55 @@ test('le jeu s’ouvre et se joue hors ligne', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
   await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
   expect(await page.evaluate(() => ['italic 20px "IM Fell English"', '20px "IM Fell English SC"', '700 20px "Bricolage Grotesque"'].map((f) => document.fonts.check(f)))).toEqual([true, true, true]);
+});
+
+/** Une nuit déjà connue, sans personne dans la rue : on y pose ce qu'on veut voir. */
+async function nuitCalme(page: Page): Promise<void> {
+  await revenirAvec(page, { nuits: 4, lampes: 8 });
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    Object.assign(p, { peupler: () => undefined });
+    p.ennemis = [];
+    p.rencontres.congedier();
+  });
+}
+
+test('le marchand se paie en vie, ou se laisse sur place', async ({ page }) => {
+  await nuitCalme(page);
+  const aborder = (): Promise<void> => page.evaluate(() => (window as unknown as Prise).lampiste.partie.ouvrirEtal(['plan', 'fioles', 'veille']));
+  await aborder();
+  await expect(page.getByRole('heading', { name: 'Le marchand' })).toBeVisible();
+  await page.waitForTimeout(350);
+  await page.getByRole('button', { name: 'Passer mon chemin' }).tap();
+  await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
+  expect((await lire(page)).vie).toBe(100);
+  await aborder();
+  await page.waitForTimeout(350);
+  await page.getByRole('button', { name: /Un plan à moitié brûlé/ }).tap();
+  await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
+  expect((await lire(page)).vie).toBe(80);
+});
+
+test('deux armes évoluées en réveillent une troisième', async ({ page }) => {
+  await nuitCalme(page);
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    Object.assign(p.niveaux, { lanterne: 6, cloche: 5, manteau: 1, meche: 1, verre: 1 });
+    p.cireRecue = 1000;
+  });
+  await expect(page.locator('.carte')).toHaveCount(3);
+  await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.cireRecue = 0; });
+  await page.waitForTimeout(400);
+  await page.locator('.carte.evolution').first().tap();
+  await expect(page.getByText('Ton arme se souvient')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.locator('.scene').tap();
+  await expect(page.getByText('Deux armes se répondent')).toBeVisible();
+  await expect(page.locator('.scene strong')).toHaveText('Midi');
+  await page.waitForTimeout(1500);
+  await page.locator('.scene').tap();
+  await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await expect(page.locator('.eveils')).toContainText('Midi');
 });

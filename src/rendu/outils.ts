@@ -50,3 +50,7 @@ export function teinter(source: HTMLCanvasElement, couleur: string): HTMLCanvasE
   c.fillRect(0, 0, t.width, t.height);
   return t;
 }
+
+/** Les deux seules lueurs du jeu : la flamme, et la Nuit. */
+export const GLOIRE = lueur(128, [[0, 'rgba(255,236,196,0.95)'], [0.14, 'rgba(255,190,100,0.6)'], [0.45, 'rgba(240,120,40,0.16)'], [1, 'rgba(220,90,20,0)']]);
+export const GLOIRE_FROIDE = lueur(128, [[0, 'rgba(226,236,255,0.95)'], [0.12, 'rgba(150,182,255,0.55)'], [0.5, 'rgba(80,110,220,0.12)'], [1, 'rgba(60,90,220,0)']]);

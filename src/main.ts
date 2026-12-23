@@ -1,10 +1,11 @@
 import './interface/style.css';
-import { IDS_AMELIORATIONS, lireCarte, peutEvoluer, type IdAmelioration } from './donnees/ameliorations';
-import { IDS_ARMES, type IdArme } from './donnees/armes';
+import { accordDe } from './donnees/accords';
+import { IDS_AMELIORATIONS, lireCarte, peutEvoluer, type IdCarte } from './donnees/ameliorations';
+import { IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from './donnees/armes';
 import { COFFRET } from './donnees/lampiste';
 import { REVERBERE } from './donnees/quartier';
 import { prixTalent } from './donnees/talents';
-import { TEXTES } from './donnees/textes';
+import { GRANDS, TEXTES } from './donnees/textes';
 import { Ecran } from './ecran';
 import { Commandes } from './entree';
 import { fermerFeuille, feuilleOuverte } from './interface/feuille';
@@ -90,7 +91,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
   jouer() {
     son.reveiller();
     partie = new Partie(nouvelleGraine(), {
-      arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage,
+      arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage, nuits: save.nuits,
       pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
     });
     rendu.recommencer(partie);
@@ -103,6 +104,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     ui.entrerEnJeu();
     ui.indiquer('marcher');
     ui.indiquer('lueur');
+    if (save.nuits > 0) ui.indiquer('ailleurs');
   },
   pause: suspendre,
   reprendre() {
@@ -115,9 +117,11 @@ const ui = new Interface(document.querySelector('#interface')!, {
   // souffler la mèche ne fait rien perdre : la nuit compte comme une autre
   abandonner: () => conclure(false, 0.01),
   seuil: revenirAuSeuil,
-  choisir(id: IdAmelioration) {
+  choisir(id: IdCarte) {
     const { genre, murmure } = lireCarte(id, partie.niveaux);
+    const connus = partie.accords.length;
     partie.choisir(id);
+    if (genre === 'offre') son.acheter();
     const suite = (): void => {
       if (partie.phase === 'choix') return ui.montrerChoix(partie); // le coffret avait une flamme de plus
       ui.fermer();
@@ -126,8 +130,22 @@ const ui = new Interface(document.querySelector('#interface')!, {
       elan = 0.25;
     };
     if (genre !== 'evolution') return suite();
+    const accords = partie.accords.slice(connus);
+    const reveiller = (): void => {
+      const accord = accords.shift();
+      if (!accord) return suite();
+      const autre = IDS_ARMES.find((k) => k !== id && partie.niveaux[k] >= NIVEAU_EVOLUE && accordDe(k, id as IdArme) === accord)!;
+      son.evoluer();
+      ui.montrerAccord(accord, autre, id as IdArme, reveiller);
+    };
     son.evoluer();
-    ui.montrerEvolution(id as IdArme, suite);
+    ui.montrerEvolution(id as IdArme, reveiller);
+  },
+  refuser() {
+    partie.refuser();
+    ui.fermer();
+    etat = 'jeu';
+    elan = 0.25;
   },
   relancer() {
     if (partie.relancer()) ui.montrerChoix(partie);
@@ -296,9 +314,36 @@ function recevoir(e: Evenement): void {
       if (reste === 1) ui.indiquer('derniere');
       break;
     }
-    case 'veilleur':
-      ui.nommer('', TEXTES.veilleur.entree); // son nom est déjà sur sa jauge
-      ui.indiquer('brulure');
+    case 'gardien':
+      ui.nommer('', GRANDS[e.ennemi]!.entree); // son nom est déjà sur sa jauge
+      ui.indiquer(e.ennemi === 'mere' ? 'mere' : 'brulure');
+      break;
+    case 'mortGardien':
+      if (e.ennemi === 'mere') ui.dire(TEXTES.mereVaincue);
+      gel = 0.12;
+      break;
+    case 'glas':
+      ui.indiquer('sonneur', true);
+      break;
+    case 'tend':
+      ui.indiquer('jumelles', true);
+      break;
+    case 'procession':
+      ui.indiquer('procession');
+      break;
+    case 'offrande':
+      ui.dire(TEXTES.offrande);
+      break;
+    case 'profanation':
+      ui.dire(TEXTES.profanation);
+      break;
+    case 'marchand':
+      ui.indiquer('marchand');
+      break;
+    case 'etal':
+      etat = 'choix';
+      commandes.lacher();
+      ui.montrerChoix(partie);
       break;
     case 'geste':
       ui.indiquer('geste', true);
@@ -337,6 +382,7 @@ function observer(): void {
   if (partie.reverberes.some((r) => !r.allume && !r.enCours && r.progres > 0.05)) ui.indiquer('revenir');
   if (partie.coffrets.some((k) => !k.pris && Math.hypot(k.x - j.x, k.y - j.y) < COFFRET.lueur)) ui.indiquer('coffret');
   if (partie.ennemis.some((e) => e.type === 'ancien' && Math.hypot(e.x - j.x, e.y - j.y) < 260)) ui.indiquer('ancien');
+  if (partie.ennemis.some((e) => e.type === 'porteur' && Math.hypot(e.x - j.x, e.y - j.y) < 260)) ui.indiquer('porteur');
   if (IDS_AMELIORATIONS.some((id) => peutEvoluer(id, partie.niveaux))) ui.indiquer('evolution');
   if (partie.stagnation > 0.1) ui.indiquer('afflux', true);
 }
@@ -360,7 +406,7 @@ function air(): Air {
   if (etat === 'mesure') return 'rien';
   if (partie.phase === 'victoire') return 'aube';
   if (partie.phase === 'defaite' || etat === 'fin') return 'rien';
-  if (partie.veilleur) return 'combat';
+  if (partie.gardien || partie.mere) return 'combat';
   return partie.nbAllumes === partie.reverberes.length ? 'rien' : 'nuit';
 }
 
@@ -414,7 +460,7 @@ function image(maintenant: number): void {
     if (mesure.fini) finirMesure();
   } else rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null, dt);
   son.suivre(partie.vie / partie.stats.vieMax, etat === 'jeu', air(), {
-    lampes: partie.nbAllumes, tenue: partie.reverberes.some((r) => r.enCours), phase: partie.veilleur?.phase ?? 1, loin: etat === 'pause' || etat === 'choix',
+    lampes: partie.nbAllumes, tenue: partie.reverberes.some((r) => r.enCours), phase: (partie.gardien ?? partie.mere)?.phase ?? 1, loin: etat === 'pause' || etat === 'choix',
   });
   requestAnimationFrame(image);
 }

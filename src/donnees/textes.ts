@@ -1,3 +1,5 @@
+import type { TypeEnnemi } from './ennemis';
+
 export const TEXTES = {
   titre: 'Le Dernier Lampiste',
   accroche: ['Le soleil est mort un mardi.', 'Il restait quelqu’un pour allumer les lampes.'],
@@ -16,14 +18,20 @@ export const TEXTES = {
   flammes: ['Une flamme', 'Deux flammes', 'Trois flammes'],
   flammesReste: (n: number): string => (n > 0 ? `Choisis, puis encore ${n === 1 ? 'une' : 'deux'}` : 'La dernière flamme du coffret'),
   evolue: 'Ton arme se souvient',
+  accorde: 'Deux armes se répondent',
+  flamme: 'Une flamme achetée',
+  flammeSous: 'Il l’a sortie de sa poche. Elle est encore chaude.',
+  marchand: { titre: 'Le marchand', sous: 'Il ne prend ni l’or ni les étincelles.', trop: 'Tu n’y survivrais pas', refuser: 'Passer mon chemin' },
   toucher: 'Touche pour reprendre',
-  genres: { arme: 'Arme', puissance: 'Objet · Puissance', lumiere: 'Objet · Lumière', vie: 'Objet · Vie', evolution: 'Évolution' },
+  genres: { arme: 'Arme', puissance: 'Objet · Puissance', lumiere: 'Objet · Lumière', vie: 'Objet · Vie', evolution: 'Évolution', felee: 'Carte fêlée', offre: '' },
   rang: (n: number, sur: number): string => `niveau ${n} sur ${sur}`,
   nouveau: 'Nouveau',
   relancer: 'Changer les cartes',
-  porte: { armes: 'Armes', objets: 'Objets' },
-  veilleur: { nom: 'Le Veilleur Creux', entree: 'Il a gardé la ville si longtemps qu’il n’est plus dedans.' },
+  porte: { armes: 'Armes', objets: 'Objets', eveil: 'Accord', fele: 'Fêlée' },
   silence: 'La Nuit retient son souffle.',
+  mereVaincue: 'Elle laisse un coffret. Elle ne savait plus pour qui.',
+  offrande: 'Elles posent le coffret, et te saluent.',
+  profanation: 'Elles se sont retournées.',
   defaite: {
     titre: 'La mèche fume encore',
     phrases: [
@@ -132,7 +140,8 @@ export const TEXTES = {
 
 export type IdIndice =
   | 'marcher' | 'lueur' | 'cire' | 'fiole' | 'coup' | 'reverbere' | 'revenir' | 'refuge' | 'moucheur' | 'mime' | 'afflux'
-  | 'veuve' | 'ancien' | 'coffret' | 'derniere' | 'geste' | 'brulure' | 'evolution';
+  | 'veuve' | 'ancien' | 'coffret' | 'derniere' | 'geste' | 'brulure' | 'evolution'
+  | 'ailleurs' | 'sonneur' | 'jumelles' | 'porteur' | 'mere' | 'procession' | 'marchand';
 
 /** Indices courts, montrés une seule fois chacun, au moment où ils servent. */
 export const INDICES: Record<IdIndice, string> = {
@@ -154,4 +163,17 @@ export const INDICES: Record<IdIndice, string> = {
   geste: 'Ses coups s’annoncent au sol. Sors de la marque.',
   brulure: 'Attire-le près d’une lampe allumée : sa lumière le brûle.',
   evolution: 'Une arme prête à évoluer paraîtra au prochain niveau.',
+  ailleurs: 'Les lampes éteintes changent de place d’une nuit à l’autre.',
+  sonneur: 'Un Sonneur. Sa cloche presse les autres : va le faire taire.',
+  jumelles: 'Deux Jumelles. Leur fil blesse. En vaincre une le rompt.',
+  porteur: 'Un Porteur. Quand il cède, tout ce qu’il portait en sort.',
+  mere: 'La Mère des Veuves. Écarte-toi des marques, attire-la vers une lampe.',
+  procession: 'Marche près du coffret sans le toucher : elles te le laisseront.',
+  marchand: 'Une lueur dorée au bord de l’écran : un marchand attend.',
+};
+
+/** Les grands : leur nom sur la jauge, et ce qui s'écrit quand ils sortent des pavés. */
+export const GRANDS: Partial<Record<TypeEnnemi, { nom: string; entree: string }>> = {
+  veilleur: { nom: 'Le Veilleur Creux', entree: 'Il a gardé la ville si longtemps qu’il n’est plus dedans.' },
+  mere: { nom: 'La Mère des Veuves', entree: 'Elle a pleuré toute la ville. Il lui reste toi.' },
 };

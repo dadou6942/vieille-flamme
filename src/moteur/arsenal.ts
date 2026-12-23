@@ -1,10 +1,13 @@
-import { CIERGES, CLOCHE, ENCENSOIR, LANTERNE, PERCHE, PHALENES, type IdArme } from '../donnees/armes';
+import { ACCORD, IDS_ACCORDS, type IdAccord } from '../donnees/accords';
+import { CHIEN, CIERGES, CLOCHE, ENCENSOIR, LANTERNE, PERCHE, PHALENES, SOUFFLET, type IdArme } from '../donnees/armes';
 import { ENNEMIS } from '../donnees/ennemis';
-import { dansRect } from './geometrie';
+import { dansRect, sortirDuRect } from './geometrie';
 import type { Partie } from './partie';
-import type { Cierge, Encensoir, Ennemi, Fauche, Phalene, Projectile } from './types';
+import type { Chien, Cierge, Encensoir, Ennemi, Etoile, Fauche, Phalene, Projectile } from './types';
 
 const TOUR = Math.PI * 2;
+/** Temps que met une étoile à tomber (s). */
+export const CHUTE = 0.32;
 
 /** Écart entre deux angles, ramené entre 0 et π. */
 export const ecartAngle = (a: number, b: number): number => Math.abs(((((a - b + Math.PI) % TOUR) + TOUR) % TOUR) - Math.PI);
@@ -16,9 +19,18 @@ export class Arsenal {
   cierges: Cierge[] = [];
   phalenes: Phalene[] = [];
   fauches: Fauche[] = [];
+  chiens: Chien[] = [];
+  etoiles: Etoile[] = [];
+  /** Ce que le Soufflet laisse brûler sur les pavés. */
+  brasiers: Cierge[] = [];
+  /** La bouffée en cours du Soufflet, ou null. */
+  souffle: { angle: number; demi: number; portee: number; t: number; duree: number } | null = null;
 
   /** Temps avant le prochain coup de chaque arme. */
-  private attente: Record<IdArme, number> = { lanterne: 0.4, encensoir: 0, cloche: 0.8, perche: 0.5, cierges: 0.6, phalenes: 0 };
+  private attente: Record<IdArme, number> = { lanterne: 0.4, encensoir: 0, cloche: 0.8, perche: 0.5, cierges: 0.6, phalenes: 0, chien: 0, soufflet: 0.5 };
+  private attenteAccord = Object.fromEntries(IDS_ACCORDS.map((id) => [id, 1.2])) as Record<IdAccord, number>;
+  private ticSouffle = 0;
+  private depot = 0;
   private tour = 0;
   /** Coups de cloche encore à venir. */
   private echos: { t: number; rang: number }[] = [];
@@ -35,14 +47,19 @@ export class Arsenal {
     if (n.perche) this.faucher(n.perche - 1);
     if (n.cierges) this.poser(n.cierges - 1);
     this.voler(dt, n.phalenes - 1);
+    this.souffler(dt, n.soufflet - 1);
+    this.chasser(dt, n.chien - 1);
+    for (const id of this.p.accords) this.accorder(id, dt);
   }
 
   /** Fait vivre ce qui est déjà parti : braises, cierges, gestes. */
   avancer(dt: number): void {
     this.bougerProjectiles(dt);
-    this.bruler(dt);
+    this.cierges = this.bruler(this.cierges, dt);
+    this.brasiers = this.bruler(this.brasiers, dt);
     for (const f of this.fauches) f.t += dt;
     this.fauches = this.fauches.filter((f) => f.t < PERCHE.geste);
+    this.tomber(dt);
   }
 
   vider(): void {
@@ -51,6 +68,10 @@ export class Arsenal {
     this.cierges = [];
     this.phalenes = [];
     this.fauches = [];
+    this.chiens = [];
+    this.etoiles = [];
+    this.brasiers = [];
+    this.souffle = null;
     this.echos = [];
   }
 
@@ -61,7 +82,7 @@ export class Arsenal {
     this.p.grille.autour(j.x, j.y, portee + 30, (i) => {
       const e = ennemis[i]!;
       if (e.mort || !e.eclaire || e.etat === 'feinte') return;
-      const d = Math.hypot(e.x - j.x, e.y - j.y) - (e.type === 'veilleur' ? ENNEMIS.veilleur.rayon : 0);
+      const d = Math.hypot(e.x - j.x, e.y - j.y) - (e.maitre ? ENNEMIS[e.type].rayon : 0);
       if (d < portee) liste.push({ e, d });
     });
     return liste.sort((a, b) => a.d - b.d);
@@ -246,13 +267,18 @@ export class Arsenal {
       y += Math.sin(a) * d;
       if (this.p.murs.some((m) => dansRect(x, y, m, 6))) ({ x, y } = j);
     }
-    this.cierges.push({ x, y, t: 0, duree: C.duree, rayon: C.rayon * stats.zone, brulure: C.brulure * stats.degats, eclat: C.eclat * stats.degats, tic: 0 });
-    if (this.cierges.length > CIERGES.maximum) this.cierges.shift();
+    this.planter(x, y, C.duree, C.rayon, C.brulure, C.eclat);
   }
 
-  private bruler(dt: number): void {
+  private planter(x: number, y: number, duree: number, rayon: number, brulure: number, eclat: number): void {
+    const { stats } = this.p;
+    this.cierges.push({ x, y, t: 0, duree, rayon: rayon * stats.zone, brulure: brulure * stats.degats, eclat: eclat * stats.degats, tic: 0 });
+    if (this.cierges.length > CIERGES.maximum + (this.p.accords.includes('vepres') ? ACCORD.vepres.nombre : 0)) this.cierges.shift();
+  }
+
+  private bruler(liste: Cierge[], dt: number): Cierge[] {
     const { grille, ennemis } = this.p;
-    for (const c of this.cierges) {
+    for (const c of liste) {
       c.t += dt;
       c.tic -= dt;
       if (c.tic <= 0) {
@@ -268,7 +294,7 @@ export class Arsenal {
         this.p.evenements.push({ type: 'cogne', x: c.x, y: c.y });
       }
     }
-    this.cierges = this.cierges.filter((c) => c.t < c.duree);
+    return liste.filter((c) => c.t < c.duree);
   }
 
   // ───────── phalènes ─────────
@@ -326,5 +352,218 @@ export class Arsenal {
       f.repos = PHALENES.repos / stats.cadence;
     }
     if (this.phalenes.length > F.nombre) this.phalenes.length = F.nombre;
+  }
+  // ───────── soufflet ─────────
+
+  private souffler(dt: number, rang: number): void {
+    if (rang < 0) return;
+    const { joueur: j, stats, grille, ennemis } = this.p;
+    const S = SOUFFLET.niveaux[rang]!;
+    const angle = Math.atan2(j.dirY, j.dirX);
+    if (!this.souffle) {
+      // il garde son air tant qu'il n'y a personne devant
+      if (this.attente.soufflet > 0 || !this.presence(S.portee * stats.zone * 1.15)) return;
+      this.souffle = { angle, demi: S.demi, portee: S.portee * stats.zone, t: 0, duree: S.souffle };
+      this.ticSouffle = 0;
+      this.depot = 0.1;
+      this.p.evenements.push({ type: 'souffleFeu', x: j.x, y: j.y });
+    }
+    const o = this.souffle;
+    o.t += dt;
+    o.demi = S.demi;
+    o.portee = S.portee * stats.zone;
+    // la bouffée suit la marche, avec un peu de retard
+    const ecart = ((((angle - o.angle + Math.PI) % TOUR) + TOUR) % TOUR) - Math.PI;
+    o.angle += ecart * Math.min(1, dt * 9);
+    this.ticSouffle -= dt * stats.cadence;
+    if (this.ticSouffle <= 0) {
+      this.ticSouffle += SOUFFLET.tic;
+      grille.autour(j.x, j.y, o.portee + 30, (i) => {
+        const e = ennemis[i]!;
+        if (e.mort || e.etat === 'feinte' || !e.vueLibre) return;
+        const dx = e.x - j.x;
+        const dy = e.y - j.y;
+        const d = Math.hypot(dx, dy);
+        const r = ENNEMIS[e.type].rayon * e.taille;
+        if (d - r > o.portee || (d > 24 && ecartAngle(Math.atan2(dy, dx), o.angle) > o.demi + r / Math.max(40, d))) return;
+        if (S.brulure) this.enflammer(e, S.brulure, SOUFFLET.dureeBrulure);
+        this.p.pousser(e, dx, dy, SOUFFLET.recul);
+        this.p.blesser(e, S.degats * stats.degats, false);
+      });
+    }
+    // la rue garde le feu un instant : qui te suit marche dedans
+    this.depot -= dt * stats.cadence;
+    if (this.depot <= 0) {
+      const { depot, foyer, brule, rayon } = SOUFFLET.sol;
+      this.depot += depot;
+      const x = j.x + Math.cos(o.angle) * o.portee * foyer;
+      const y = j.y + Math.sin(o.angle) * o.portee * foyer;
+      if (!this.p.murs.some((m) => dansRect(x, y, m, 4))) this.brasiers.push({ x, y, t: 0, duree: brule, rayon: rayon * (S.demi / 0.55) ** 0.5 * stats.zone, brulure: S.sol * stats.degats, eclat: 0, tic: 0 });
+    }
+    if (o.t < o.duree) return;
+    this.souffle = null;
+    this.attente.soufflet = S.delai / stats.cadence;
+  }
+
+  private enflammer(e: Ennemi, brulure: number, duree: number): void {
+    e.brulure = Math.max(e.brulureReste > 0 ? e.brulure : 0, brulure * this.p.stats.degats);
+    e.brulureReste = Math.max(e.brulureReste, duree);
+  }
+
+  // ───────── chien de cire ─────────
+
+  private chasser(dt: number, rang: number): void {
+    if (rang < 0) {
+      this.chiens.length = 0;
+      return;
+    }
+    const { joueur: j, stats, alea, murs, grille, ennemis } = this.p;
+    const C = CHIEN.niveaux[rang]!;
+    while (this.chiens.length < C.chiens) {
+      this.chiens.push({ x: j.x, y: j.y, ox: j.x, oy: j.y, vx: 0, vy: 0, cible: null, reste: C.morsures, repos: 0.4, cire: 1, fondu: false, phase: alea.entre(0, TOUR) });
+    }
+    let proies: Ennemi[] | null = null;
+    for (const [k, c] of this.chiens.entries()) {
+      c.ox = c.x;
+      c.oy = c.y;
+      c.repos -= dt;
+      if (c.fondu) {
+        if (c.repos > 0) continue;
+        // il se refait dans la main du Lampiste
+        Object.assign(c, { fondu: false, cire: 1, x: j.x, y: j.y, ox: j.x, oy: j.y, vx: 0, vy: 0, cible: null, reste: C.morsures });
+      }
+      const loin = Math.hypot(c.x - j.x, c.y - j.y);
+      c.cire = Math.min(1, c.cire + (loin > stats.halo * CHIEN.laisse ? -dt / CHIEN.fonte : dt * 1.5));
+      if (c.cire <= 0) {
+        c.fondu = true;
+        c.repos = CHIEN.refaire;
+        c.cible = null;
+        this.p.evenements.push({ type: 'cogne', x: c.x, y: c.y });
+        continue;
+      }
+      if (c.cible && (c.cible.mort || !c.cible.eclaire)) c.cible = null;
+      if (!c.cible && c.reste > 0 && c.repos <= 0) {
+        proies ??= this.cibles(stats.halo).map((q) => q.e);
+        // la plus proche de lui, parmi celles du cercle ; à plusieurs, ils se partagent la rue
+        const prises = new Set(this.chiens.map((q) => q.cible));
+        const libres = proies.filter((e) => !prises.has(e));
+        c.cible = (libres.length ? libres : proies).reduce<Ennemi | null>((m, e) => (!m || Math.hypot(e.x - c.x, e.y - c.y) < Math.hypot(m.x - c.x, m.y - c.y) ? e : m), null);
+        if (!c.cible) c.repos = 0.12;
+      }
+      // sans proie, il trotte à côté
+      const a = c.phase + k * 1.9;
+      const bx = c.cible ? c.cible.x : j.x + Math.cos(a) * 34 + j.dirX * 26;
+      const by = c.cible ? c.cible.y : j.y + Math.sin(a) * 24 + j.dirY * 26;
+      const dx = bx - c.x;
+      const dy = by - c.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const v = c.cible ? CHIEN.vitesse * stats.cadence : Math.min(CHIEN.vitesse, Math.max(0, d - 6) * 5);
+      const vire = Math.min(1, dt * 12);
+      c.vx += ((dx / d) * v - c.vx) * vire;
+      c.vy += ((dy / d) * v - c.vy) * vire;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      for (const m of murs) sortirDuRect(c, 8, m);
+      const e = c.cible;
+      if (!e) {
+        if (c.reste <= 0 && loin < 70) {
+          c.reste = C.morsures;
+          c.repos = CHIEN.repos / stats.cadence;
+        }
+        continue;
+      }
+      if (Math.hypot(e.x - c.x, e.y - c.y) > ENNEMIS[e.type].rayon * e.taille + 12) continue;
+      const gueule = C.gueule * stats.zone;
+      grille.autour(c.x, c.y, gueule + 26, (i) => {
+        const o = ennemis[i]!;
+        if (o.mort || o.etat === 'feinte' || Math.hypot(o.x - c.x, o.y - c.y) > gueule + ENNEMIS[o.type].rayon * o.taille * 0.6) return;
+        if (C.brulure) this.enflammer(o, C.brulure, CHIEN.dureeBrulure);
+        this.p.pousser(o, o.x - j.x, o.y - j.y, CHIEN.recul);
+        this.p.blesser(o, C.degats * stats.degats, true);
+      });
+      this.p.evenements.push({ type: 'morsure', x: e.x, y: e.y });
+      c.cible = null;
+      c.reste--;
+      c.repos = 0.1;
+    }
+    if (this.chiens.length > C.chiens) this.chiens.length = C.chiens;
+  }
+
+  // ───────── accords ─────────
+
+  private accorder(id: IdAccord, dt: number): void {
+    const { joueur: j, stats, alea } = this.p;
+    if (id === 'unisson' || id === 'follets') return; // l'un est dans les statistiques, l'autre dans la mort des ombres
+    this.attenteAccord[id] -= dt * stats.cadence;
+    if (this.attenteAccord[id] > 0) return;
+    if (!this.presence(stats.halo * 1.2)) {
+      this.attenteAccord[id] = 0.1;
+      return;
+    }
+    this.attenteAccord[id] = ACCORD[id].delai;
+    switch (id) {
+      case 'midi': {
+        const M = ACCORD.midi;
+        const base = alea.entre(0, TOUR);
+        for (let i = 0; i < M.braises; i++) {
+          const a = base + (i / M.braises) * TOUR;
+          this.projectiles.push({
+            x: j.x, y: j.y, ox: j.x, oy: j.y, vx: Math.cos(a) * LANTERNE.vitesse, vy: Math.sin(a) * LANTERNE.vitesse,
+            reste: stats.halo * 1.25 + 40, degats: M.degats * stats.degats, perces: undefined,
+          });
+        }
+        this.p.evenements.push({ type: 'salve', x: j.x, y: j.y });
+        break;
+      }
+      case 'moisson': {
+        const M = ACCORD.moisson;
+        this.p.ondes.push({ x: j.x, y: j.y, r: 10, rMax: M.rayon * stats.zone, degats: M.degats * stats.degats, recul: M.recul, touches: new Set(), type: 'moisson' });
+        this.p.evenements.push({ type: 'fauche', x: j.x, y: j.y });
+        break;
+      }
+      case 'tocsin': {
+        const K = ACCORD.tocsin;
+        const r = K.rayon * stats.zone;
+        this.p.ondes.push({ x: j.x, y: j.y, r: 10, rMax: r, degats: K.degats * stats.degats, recul: 60, touches: new Set(), fige: K.fige, type: 'cloche' });
+        this.p.evenements.push({ type: 'tocsin', x: j.x, y: j.y, r });
+        break;
+      }
+      case 'vepres': {
+        const V = ACCORD.vepres;
+        for (let i = 0; i < V.nombre; i++) {
+          const a = (i / V.nombre) * TOUR;
+          const q = { x: j.x + Math.cos(a) * V.orbite * stats.zone, y: j.y + Math.sin(a) * V.orbite * stats.zone };
+          if (this.p.murs.some((m) => dansRect(q.x, q.y, m, 6))) continue;
+          this.planter(q.x, q.y, V.duree, V.rayon, V.brulure, 0);
+        }
+        break;
+      }
+      case 'lactee': {
+        const proies = this.cibles(stats.halo * 1.15);
+        const c = proies[alea.entier(proies.length)];
+        if (c) this.etoiles.push({ x: c.e.x, y: c.e.y, t: 0 });
+        break;
+      }
+    }
+  }
+
+  /** Les étoiles mettent un instant à tomber, puis frappent tout ce qui est dessous. */
+  private tomber(dt: number): void {
+    const { grille, ennemis, stats, evenements } = this.p;
+    const L = ACCORD.lactee;
+    for (const o of this.etoiles) {
+      const avant = o.t;
+      o.t += dt;
+      if (avant >= CHUTE || o.t < CHUTE) continue;
+      const r = L.rayon * stats.zone;
+      grille.autour(o.x, o.y, r + 26, (i) => {
+        const e = ennemis[i]!;
+        if (e.mort || e.etat === 'feinte' || Math.hypot(e.x - o.x, e.y - o.y) > r + ENNEMIS[e.type].rayon * 0.5) return;
+        this.p.pousser(e, e.x - o.x, e.y - o.y, 80);
+        this.p.blesser(e, L.degats * stats.degats, true);
+      });
+      evenements.push({ type: 'etoile', x: o.x, y: o.y });
+    }
+    this.etoiles = this.etoiles.filter((o) => o.t < CHUTE + 0.25);
   }
 }

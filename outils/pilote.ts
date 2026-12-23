@@ -1,6 +1,7 @@
 import { ARMES, IDS_ARMES } from '../src/donnees/armes';
-import type { IdAmelioration } from '../src/donnees/ameliorations';
-import { QUARTIER, REVERBERE } from '../src/donnees/quartier';
+import { estFelee, estOffre, type IdCarte } from '../src/donnees/ameliorations';
+import { FELEES } from '../src/donnees/felees';
+import { QUARTIERS, REVERBERE, type Quartier } from '../src/donnees/quartier';
 import { Champ } from '../src/moteur/champ';
 import type { Danger, Entree, Larme } from '../src/moteur/types';
 import type { Partie } from '../src/moteur/partie';
@@ -21,13 +22,18 @@ export interface Vue extends Point {
   coffrets: (Point & { pris: boolean })[];
   larmes: Pick<Larme, 'x' | 'y' | 'vx' | 'vy'>[];
   dangers: Danger[];
+  /** Le gardien, ou la Mère. */
   veilleur: Point | null;
+  /** Les fils des Jumelles qui balaient la rue. */
+  fils: { x1: number; y1: number; x2: number; y2: number; vx: number; vy: number }[];
 }
 
 export const voir = (p: Partie): Vue => ({
   x: p.joueur.x, y: p.joueur.y, vie: p.vie / p.stats.vieMax, niveau: p.niveau, temps: p.temps,
   ennemis: p.ennemis, cires: p.cires, fioles: p.fioles, reverberes: p.reverberes,
-  coffrets: p.coffrets, larmes: p.larmes, dangers: p.dangers, veilleur: p.veilleur?.e ?? null,
+  coffrets: p.coffrets, larmes: p.larmes, dangers: p.dangers, veilleur: (p.gardien ?? p.mere)?.e ?? null,
+  fils: p.ennemis.filter((e) => e.lien && e.id < e.lien.id && (e.etat === 'balaie' || e.etat === 'tend'))
+    .map((e) => ({ x1: e.x, y1: e.y, x2: e.lien!.x, y2: e.lien!.y, vx: e.viseX, vy: e.viseY })),
 });
 
 /**
@@ -50,10 +56,12 @@ const DETOURS: Point[] = [
 ];
 
 /** Choix d'une carte par quelqu'un qui sait où il va : évoluer d'abord, puis garder ses armes à niveau. */
-export function choisirCarte(p: Pick<Partie, 'choix' | 'niveaux'>, style: Style): IdAmelioration {
+export function choisirCarte(p: Pick<Partie, 'choix' | 'niveaux'>, style: Style): IdCarte {
   if (style === 'novice' || style === 'promeneur') return p.choix[0]!;
   const n = p.niveaux;
-  const note = (id: IdAmelioration): number => {
+  const note = (id: IdCarte): number => {
+    if (estFelee(id)) return FELEES[id].effets.degats === 0.5 || FELEES[id].effets.cadence ? 11 : FELEES[id].niveaux ? 9 : 4;
+    if (estOffre(id)) return 0;
     if (id in ARMES) return n[id] >= 5 ? 100 : n[id] > 0 ? 10 + n[id] : IDS_ARMES.filter((a) => n[a] > 0).length < 2 ? 9 : 5;
     return IDS_ARMES.some((a) => n[a] > 0 && ARMES[a].evolution.avec === id) && n[id] === 0 ? 12 : n[id] > 0 ? 8 : 6;
   };
@@ -63,14 +71,18 @@ const ARRET: Entree = { x: 0, y: 0 };
 
 /** Joueur automatique : sert à régler l'équilibrage et à jouer la vraie version dans le navigateur. */
 export class Pilote {
-  private readonly champ = new Champ(QUARTIER.largeur, QUARTIER.hauteur, QUARTIER.batiments, 40, 14);
+  private readonly champ: Champ;
+  private readonly detours: Point[];
 
   /** `detour` : par où commence la promenade. */
-  constructor(private readonly style: Style, private detour = 0) {}
+  constructor(private readonly style: Style, private detour = 0, private readonly q: Quartier = QUARTIERS.cendres) {
+    this.champ = new Champ(q.largeur, q.hauteur, q.batiments, 40, 14);
+    this.detours = q.id === 'cendres' ? DETOURS : [q.depart, ...q.reverberes, ...q.porches];
+  }
 
   decider(v: Vue): Entree {
     if (this.style === 'promeneur' || this.style === 'curieux') {
-      const but = DETOURS[this.detour % DETOURS.length]!;
+      const but = this.detours[this.detour % this.detours.length]!;
       if (Math.hypot(but.x - v.x, but.y - v.y) < 60) this.detour += 3;
       const flane = v.temps < (PROMENADE[v.reverberes.filter((r) => r.allume).length] ?? 0);
       if (flane) return this.viser({ ...v, reverberes: [{ ...but, allume: false, progres: 0, reserve: 0 }] });
@@ -95,6 +107,17 @@ export class Pilote {
         fx += -Math.sin(d.angle) * s + (dx / n) * 0.35;
         fy += Math.cos(d.angle) * s + (dy / n) * 0.35;
       }
+    }
+    for (const f of v.fils) {
+      // courir le long du fil, vers le bout le plus proche
+      const px = -f.vy;
+      const py = f.vx;
+      const lat = (v.x - (f.x1 + f.x2) / 2) * px + (v.y - (f.y1 + f.y2) / 2) * py;
+      const devant = (v.x - (f.x1 + f.x2) / 2) * f.vx + (v.y - (f.y1 + f.y2) / 2) * f.vy;
+      if (Math.abs(lat) > 125 || devant < -14 || devant > 230) continue;
+      const s = lat >= 0 ? 1 : -1;
+      fx += px * s + f.vx * 0.5;
+      fy += py * s + f.vy * 0.5;
     }
     return fx || fy ? this.norme(fx, fy) : null;
   }
@@ -163,7 +186,7 @@ export class Pilote {
     }
     if (this.style === 'fuyard') {
       // tourner en rond dans le quartier, loin des lampes
-      const a = Math.atan2(v.y - QUARTIER.hauteur / 2, v.x - QUARTIER.largeur / 2);
+      const a = Math.atan2(v.y - this.q.hauteur / 2, v.x - this.q.largeur / 2);
       return this.norme(fx - Math.sin(a) * 1.4, fy + Math.cos(a) * 1.4);
     }
     return this.vers(cible, v, fx, fy, dc < 240 ? 3 : 1.5);
@@ -183,7 +206,7 @@ export class Pilote {
       const ex = v.x - e.x;
       const ey = v.y - e.y;
       const n = Math.hypot(ex, ey) || 1;
-      if (e.type === 'veilleur' || e.etat === 'feinte' || n > 80) continue;
+      if (e.type === 'veilleur' || e.type === 'mere' || e.etat === 'feinte' || n > 80) continue;
       fx += (ex / n) * 0.7;
       fy += (ey / n) * 0.7;
     }

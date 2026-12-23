@@ -1,3 +1,4 @@
+import type { IdAccord } from '../donnees/accords';
 import type { TypeEnnemi } from '../donnees/ennemis';
 import type { FicheReverbere } from '../donnees/quartier';
 
@@ -14,7 +15,23 @@ export type EtatEnnemi =
   | 'inspire' | 'fonce' | 'essouffle' // Moucheur
   | 'feinte' | 'reveil' // Mime
   | 'pleure' // Veuve
-  | 'geste'; // Veilleur Creux
+  | 'sonne' // Sonneur : il lève sa cloche
+  | 'tend' | 'balaie' // Jumelles
+  | 'geste'; // les grands
+
+/** Un grand : le gardien d'un quartier, ou la Mère des Veuves. Il décide de ses gestes, le moteur le porte. */
+export interface Grand {
+  readonly e: Ennemi;
+  readonly geste: string;
+  /** Temps écoulé dans le geste, et durée du geste. */
+  readonly t: number;
+  readonly duree: number;
+  readonly phase: number;
+  /** Il sort des pavés : rien ne l'atteint encore. */
+  readonly intouchable: boolean;
+  /** Renvoie vrai s'il reste planté pendant ce pas. */
+  avancer(dt: number, dx: number, dy: number, d: number): boolean;
+}
 
 export interface Ennemi {
   id: number;
@@ -56,6 +73,14 @@ export interface Ennemi {
   phase: number;
   taille: number;
   mort: boolean;
+  /** Temps restant sous l'effet d'une cloche de Sonneur (s) : elle va plus vite. */
+  hate: number;
+  /** Temps avant son prochain geste (s) : Sonneur, Jumelles. */
+  repos: number;
+  /** L'autre bout du fil, tant qu'il tient. */
+  lien: Ennemi | null;
+  /** Qui la mène, si c'est un grand. */
+  maitre: Grand | null;
 }
 
 export interface Projectile {
@@ -92,7 +117,7 @@ export interface Onde {
   touches: Set<number>;
   /** Temps où les ombres touchées restent figées (s). */
   fige?: number;
-  type: 'fiole' | 'cloche' | 'cierge' | 'reverbere' | 'souffle' | 'montre';
+  type: 'fiole' | 'cloche' | 'cierge' | 'reverbere' | 'souffle' | 'montre' | 'moisson' | 'follet';
 }
 
 /** Un encensoir en orbite, situé par rapport au Lampiste. */
@@ -132,6 +157,31 @@ export interface Fauche {
   angle: number;
   demi: number;
   portee: number;
+  t: number;
+}
+
+/** Un Chien de cire. */
+export interface Chien {
+  x: number;
+  y: number;
+  ox: number;
+  oy: number;
+  vx: number;
+  vy: number;
+  cible: Ennemi | null;
+  /** Morsures avant de revenir. */
+  reste: number;
+  repos: number;
+  /** 1 = entier, 0 = fondu. */
+  cire: number;
+  fondu: boolean;
+  phase: number;
+}
+
+/** Une étoile qui tombe : elle frappe à la fin de sa chute. */
+export interface Etoile {
+  x: number;
+  y: number;
   t: number;
 }
 
@@ -201,13 +251,27 @@ export type Evenement =
   | { type: 'larme'; x: number; y: number }
   | { type: 'coffret'; x: number; y: number }
   | { type: 'silence' }
-  | { type: 'veilleur'; x: number; y: number }
-  | { type: 'geste'; geste: 'fauche' | 'suie' | 'creux' | 'appel'; x: number; y: number }
+  | { type: 'gardien'; ennemi: TypeEnnemi; x: number; y: number }
+  | { type: 'geste'; geste: string; x: number; y: number }
   | { type: 'fracas'; x: number; y: number; r: number }
   | { type: 'phase'; phase: number; x: number; y: number }
-  | { type: 'mortVeilleur'; x: number; y: number }
+  | { type: 'mortGardien'; ennemi: TypeEnnemi; x: number; y: number }
+  | { type: 'glas'; x: number; y: number; r: number }
+  | { type: 'tend'; x: number; y: number }
+  | { type: 'rompu'; x: number; y: number; x2: number; y2: number }
+  | { type: 'cede'; x: number; y: number }
+  | { type: 'souffleFeu'; x: number; y: number }
+  | { type: 'morsure'; x: number; y: number }
+  | { type: 'etoile'; x: number; y: number }
+  | { type: 'tocsin'; x: number; y: number; r: number }
+  | { type: 'procession'; x: number; y: number }
+  | { type: 'cierge'; rang: number; x: number; y: number }
+  | { type: 'offrande'; x: number; y: number }
+  | { type: 'profanation'; x: number; y: number }
+  | { type: 'marchand'; x: number; y: number }
+  | { type: 'etal' }
   | { type: 'renaissance'; x: number; y: number }
-  | { type: 'evolution'; x: number; y: number }
+  | { type: 'evolution'; x: number; y: number; accords: IdAccord[] }
   | { type: 'fioleTombee'; x: number; y: number }
   | { type: 'sursaut'; indice: number }
   | { type: 'debutTenue'; indice: number }

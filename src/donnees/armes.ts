@@ -1,6 +1,6 @@
 import type { IdPassif } from './passifs';
 
-export type IdArme = 'lanterne' | 'encensoir' | 'cloche' | 'perche' | 'cierges' | 'phalenes';
+export type IdArme = 'lanterne' | 'encensoir' | 'cloche' | 'perche' | 'cierges' | 'phalenes' | 'chien' | 'soufflet';
 
 /** Au-delà du dernier niveau, une arme évolue si l'on porte l'objet qui lui répond. */
 export const NIVEAU_MAX_ARME = 5;
@@ -99,9 +99,37 @@ export const ARMES: Record<IdArme, FicheArme> = {
       avec: 'gant',
     },
   },
+  soufflet: {
+    nom: 'Soufflet',
+    texte: 'Il ranimait la forge. Il ne sait pas qu’elle est morte.',
+    effet: 'Souffle le feu là où tu marches, et les pavés brûlent un instant',
+    progres: ['Son souffle porte plus loin', 'Il brûle 60 % plus fort', 'Son souffle s’élargit', 'Il souffle plus longtemps, et 40 % plus fort'],
+    evolution: {
+      nom: 'La Gueule du Four',
+      texte: 'On y fondait des cloches. On y fondra la Nuit.',
+      effet: 'Un souffle immense, qui ne s’arrête plus et laisse tout en flammes',
+      avec: 'huile',
+    },
+    depart: 18,
+  },
+  chien: {
+    nom: 'Chien de cire',
+    texte: 'Blanche l’a coulé sans patron. Il s’est assis tout seul.',
+    effet: 'Court devant, mord les ombres, et revient. Loin de toi, il fond',
+    progres: ['Il mord cinq fois avant de revenir', 'Il mord 60 % plus fort', 'Un deuxième chien', 'Ils mordent plus large, et 35 % plus fort'],
+    evolution: {
+      nom: 'La Meute de Toussaint',
+      texte: 'Un par absent. Ils connaissent encore les adresses.',
+      effet: 'Quatre chiens, et chaque morsure laisse une brûlure',
+      avec: 'gant',
+    },
+    depart: 26,
+  },
 };
 
 export const IDS_ARMES = Object.keys(ARMES) as IdArme[];
+/** Celles qu'on ne trouve pas en chemin la toute première nuit. */
+export const ARMES_TARDIVES: readonly IdArme[] = ['soufflet', 'chien'];
 
 /* Tables de réglage : une ligne par niveau, la sixième est l'évolution.
    Dégâts, délais et rayons sont ensuite modulés par ce que porte le Lampiste. */
@@ -192,5 +220,45 @@ export const PHALENES = {
     { nombre: 5, degats: 13.5, brulure: 0 },
     { nombre: 6, degats: 18, brulure: 0 },
     { nombre: 11, degats: 22, brulure: 10 },
+  ],
+} as const;
+
+/** Le Soufflet : des bouffées dans la direction de la marche, la dernière connue si l'on s'arrête. */
+export const SOUFFLET = {
+  /** Fréquence des brûlures (s). */
+  tic: 0.15,
+  recul: 34,
+  /** Temps pendant lequel la braise continue de ronger, une fois évolué (s). */
+  dureeBrulure: 2.5,
+  /** Le feu laissé au sol : fréquence, place le long du souffle, durée (s), rayon. */
+  sol: { depot: 0.4, foyer: 0.5, brule: 2.4, rayon: 44 },
+  /** `sol` : ce que brûle un foyer, par seconde. */
+  niveaux: [
+    { portee: 132, demi: 0.55, degats: 7, sol: 18, souffle: 1.1, delai: 0.8, brulure: 0 },
+    { portee: 164, demi: 0.55, degats: 7, sol: 20, souffle: 1.1, delai: 0.8, brulure: 0 },
+    { portee: 164, demi: 0.58, degats: 11, sol: 32, souffle: 1.1, delai: 0.8, brulure: 0 },
+    { portee: 166, demi: 0.9, degats: 13, sol: 42, souffle: 1.1, delai: 0.7, brulure: 0 },
+    { portee: 172, demi: 0.95, degats: 18, sol: 60, souffle: 1.8, delai: 0.6, brulure: 0 },
+    { portee: 215, demi: 1.3, degats: 30, sol: 105, souffle: 9, delai: 0, brulure: 30 },
+  ],
+} as const;
+
+/** Le Chien de cire : il chasse dans le cercle, revient souffler, et fond s'il s'éloigne. */
+export const CHIEN = {
+  vitesse: 330,
+  /** Au-delà de cette part du cercle, sa cire coule : il tient `fonte` secondes, puis se refait près de toi. */
+  laisse: 1.12,
+  fonte: 0.8,
+  refaire: 1.4,
+  repos: 0.55,
+  recul: 130,
+  dureeBrulure: 2,
+  niveaux: [
+    { chiens: 1, degats: 15, morsures: 3, gueule: 28, brulure: 0 },
+    { chiens: 1, degats: 15, morsures: 5, gueule: 28, brulure: 0 },
+    { chiens: 1, degats: 24, morsures: 5, gueule: 30, brulure: 0 },
+    { chiens: 2, degats: 24, morsures: 5, gueule: 30, brulure: 0 },
+    { chiens: 2, degats: 33, morsures: 6, gueule: 37, brulure: 0 },
+    { chiens: 4, degats: 48, morsures: 8, gueule: 44, brulure: 14 },
   ],
 } as const;

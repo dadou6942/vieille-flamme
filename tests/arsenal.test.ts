@@ -200,13 +200,13 @@ describe('le Veilleur Creux', () => {
   const combat = (prep: Preparatifs = {}): Partie => {
     const p = nuitVide(prep);
     Object.assign(p, { tirer: () => undefined });
-    p.appelerVeilleur();
+    p.appelerGardien();
     return p;
   };
 
   it('ne prend aucun coup pendant son entrée, puis marche vers le Lampiste', () => {
     const p = combat();
-    const { e } = p.veilleur!;
+    const { e } = p.gardien!;
     p.blesser(e, 500, true);
     expect(e.vie).toBe(e.vieMax);
     laisser(p, VEILLEUR.entree + 0.3);
@@ -216,7 +216,7 @@ describe('le Veilleur Creux', () => {
 
   it('annonce tous ses coups : rien ne blesse qui n’ait d’abord été marqué au sol', () => {
     const p = combat();
-    const { e } = p.veilleur!;
+    const { e } = p.gardien!;
     p.stats.vieMax = p.vie = 1e6;
     let coups = 0;
     for (let t = 0; t < 45; t += PAS) {
@@ -234,7 +234,7 @@ describe('le Veilleur Creux', () => {
 
   it('change de phase en se vidant', () => {
     const p = combat();
-    const v = p.veilleur!;
+    const v = p.gardien!;
     laisser(p, VEILLEUR.entree + 0.2);
     const phases = [0.9, 0.5, 0.2].map((part) => {
       v.e.vie = v.e.vieMax * part;
@@ -245,7 +245,7 @@ describe('le Veilleur Creux', () => {
 
   it('perd plus de vie près d’une lampe allumée', () => {
     const p = combat();
-    const { e } = p.veilleur!;
+    const { e } = p.gardien!;
     laisser(p, VEILLEUR.entree + 0.1);
     const r = p.reverberes[0]!;
     Object.assign(r, { allume: true, reserve: 5 });
@@ -260,10 +260,10 @@ describe('le Veilleur Creux', () => {
   it('vaincu, il laisse venir l’aube', () => {
     const p = combat();
     laisser(p, VEILLEUR.entree + 0.1);
-    p.blesser(p.veilleur!.e, 1e9, true);
+    p.blesser(p.gardien!.e, 1e9, true);
     p.avancer(PAS, ARRET);
     expect(p.phase).toBe('victoire');
-    expect(p.relever().map((e) => e.type)).toEqual(expect.arrayContaining(['mortVeilleur', 'victoire']));
+    expect(p.relever().map((e) => e.type)).toEqual(expect.arrayContaining(['mortGardien', 'victoire']));
   });
 
   it('une marque ne touche que ce qu’elle couvre', () => {

@@ -1,6 +1,7 @@
+import { ACCORDS, type IdAccord } from '../donnees/accords';
 import { ARMES, type IdArme } from '../donnees/armes';
 import { TEXTES } from '../donnees/textes';
-import { COFFRE, FLAMMECHE, ICONES, ICONES_EVOLUES } from './icones';
+import { COFFRE, FLAMMECHE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES } from './icones';
 import { el } from './outils';
 
 const RAYONS = `<svg class="rayons" viewBox="-100 -100 200 200" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<path d="M0-${i % 2 ? 58 : 52}L${i % 2 ? 2.4 : 5}-${i % 2 ? 84 : 98}H-${i % 2 ? 2.4 : 5}z" transform="rotate(${i * 22.5})" fill="currentColor"/>`).join('')}</svg>`;
@@ -19,24 +20,44 @@ function jouer(e: HTMLElement, attente: number, seule: number | null, suite: () 
   return e;
 }
 
-/** L'arme et l'objet qui lui répond se rejoignent. Ce qui en sort a un autre nom. */
-export function sceneEvolution(id: IdArme, calme: boolean, suite: () => void): HTMLElement {
-  const v = ARMES[id].evolution;
+interface Fusion {
+  de: string;
+  avec: string;
+  vers: string;
+  annonce: string;
+  nom: string;
+  effet: string;
+  texte: string;
+}
+
+/** Deux choses se rejoignent. Ce qui en sort a un autre nom. */
+function fusion(f: Fusion, calme: boolean, suite: () => void): HTMLElement {
   return jouer(el(`
     <button class="ecran scene evolution">
       <span class="foyer">
         ${RAYONS}
         <span class="onde"></span>
-        <span class="tuile de">${ICONES[id]}</span>
-        <span class="tuile avec">${ICONES[v.avec]}</span>
-        <span class="tuile vers">${ICONES_EVOLUES[id]}</span>
+        <span class="tuile de">${f.de}</span>
+        <span class="tuile avec">${f.avec}</span>
+        <span class="tuile vers">${f.vers}</span>
       </span>
-      <small>${TEXTES.evolue}</small>
-      <strong>${v.nom}</strong>
-      <span class="effet">${v.effet}</span>
-      <em>${v.texte}</em>
+      <small>${f.annonce}</small>
+      <strong>${f.nom}</strong>
+      <span class="effet">${f.effet}</span>
+      <em>${f.texte}</em>
       <span class="suite">${TEXTES.toucher}</span>
     </button>`), calme ? 0.4 : 1.3, null, suite);
+}
+
+/** L'arme et l'objet qui lui répond. */
+export function sceneEvolution(id: IdArme, calme: boolean, suite: () => void): HTMLElement {
+  const v = ARMES[id].evolution;
+  return fusion({ ...v, de: ICONES[id], avec: ICONES[v.avec], vers: ICONES_EVOLUES[id], annonce: TEXTES.evolue }, calme, suite);
+}
+
+/** Deux armes évoluées, et celle qu'elles réveillent. */
+export function sceneAccord(id: IdAccord, a: IdArme, b: IdArme, calme: boolean, suite: () => void): HTMLElement {
+  return fusion({ ...ACCORDS[id], de: ICONES_EVOLUES[a], avec: ICONES_EVOLUES[b], vers: ICONES_ACCORDS[id], annonce: TEXTES.accorde }, calme, suite);
 }
 
 /** Le coffret tremble, s'ouvre, et compte ses flammes. */

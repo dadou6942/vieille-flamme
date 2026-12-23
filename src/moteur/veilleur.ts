@@ -1,12 +1,12 @@
 import { ENNEMIS, VEILLEUR } from '../donnees/ennemis';
 import { ecartAngle } from './arsenal';
 import type { Partie } from './partie';
-import type { Danger, Ennemi } from './types';
+import type { Danger, Ennemi, Grand } from './types';
 
 export type Geste = 'entree' | 'marche' | 'fauche' | 'suie' | 'creux' | 'appel';
 
 /** Le Veilleur Creux : une ronde lente, et quatre gestes qui s'annoncent tous au sol. */
-export class Veilleur {
+export class Veilleur implements Grand {
   geste: Geste = 'entree';
   /** Temps écoulé dans le geste, et durée du geste. */
   t = 0;

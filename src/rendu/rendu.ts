@@ -1,24 +1,22 @@
 import { NIVEAU_EVOLUE, PERCHE } from '../donnees/armes';
 import { ENNEMIS, MIME, MOUCHEUR, VEUVE, type TypeEnnemi } from '../donnees/ennemis';
+import { MARCHAND, PROCESSION } from '../donnees/rencontres';
 import { COFFRET, JOUEUR } from '../donnees/lampiste';
-import { QUARTIER, REVERBERE } from '../donnees/quartier';
+import { QUARTIERS, REVERBERE, type Quartier } from '../donnees/quartier';
 import { APPARITION } from '../donnees/vagues';
 import { borner, melanger } from '../moteur/geometrie';
 import type { Partie } from '../moteur/partie';
 import type { Ennemi, Evenement } from '../moteur/types';
 import { DALLE, Decor } from './decor';
 import { Eclats } from './eclats';
+import { dessinerBrasiers, dessinerCortege, dessinerEtoiles, dessinerFils, dessinerFlammesDeQueue, dessinerSouffle, type Regard } from './effets';
 import { dessinerLampiste, lanterne, type Pose } from './lampiste';
 import { Lumiere, type Fanal } from './lumiere';
-import { AMBRE, AMBRE_CLAIR, ENCRE, FROID, lueur, SANG, type Pinceau } from './outils';
+import { AMBRE, AMBRE_CLAIR, ENCRE, FROID, GLOIRE, GLOIRE_FROIDE, SANG, type Pinceau } from './outils';
 import { Particules } from './particules';
 import { Silhouettes, type Image } from './silhouettes';
 
 const T = Math.PI * 2;
-const MURS = QUARTIER.batiments;
-
-const GLOIRE = lueur(128, [[0, 'rgba(255,236,196,0.95)'], [0.14, 'rgba(255,190,100,0.6)'], [0.45, 'rgba(240,120,40,0.16)'], [1, 'rgba(220,90,20,0)']]);
-const GLOIRE_FROIDE = lueur(128, [[0, 'rgba(226,236,255,0.95)'], [0.12, 'rgba(150,182,255,0.55)'], [0.5, 'rgba(80,110,220,0.12)'], [1, 'rgba(60,90,220,0)']]);
 
 /** Clignement du Mime : deux battements rapprochés. Les vraies lueurs, elles, ne cillent pas. */
 export function paupiereMime(temps: number, phase: number): number {
@@ -30,13 +28,21 @@ export function paupiereMime(temps: number, phase: number): number {
   return 1;
 }
 
+const CLOCHETTE = new Path2D('M0 -8 C-5 -7 -4.6 -1 -6 3 L-8 5.4 L8 5.4 L6 3 C4.6 -1 5 -7 0 -8 Z M0 9.6 a2 2 0 1 0 .1 0 Z');
+
 /** Hauteur des jauges sous la barre d'état. */
 export const JAUGES = 84;
 
 /** Place que prend chaque ombre à l'écran : demi-largeur et hauteur. */
 const GABARIT: Record<TypeEnnemi, { l: number; h: number }> = {
   rampant: { l: 45, h: 60 }, moucheur: { l: 45, h: 80 }, mime: { l: 45, h: 95 },
-  veuve: { l: 45, h: 80 }, ancien: { l: 60, h: 80 }, veilleur: { l: 90, h: 215 },
+  veuve: { l: 45, h: 80 }, ancien: { l: 60, h: 80 }, sonneur: { l: 50, h: 125 }, jumelle: { l: 40, h: 70 },
+  porteur: { l: 65, h: 85 }, mere: { l: 95, h: 180 }, veilleur: { l: 90, h: 215 },
+};
+
+/** Le poids de sa chute : particules, tache, secousse. */
+const POIDS: Record<TypeEnnemi, number> = {
+  rampant: 1, moucheur: 1.6, veuve: 1.8, jumelle: 1.5, sonneur: 2.2, mime: 2.6, ancien: 3, porteur: 3.2, mere: 5, veilleur: 5,
 };
 
 /** Couleur de la nuit, multipliée sur les pierres. */
@@ -52,7 +58,8 @@ export interface Pouce {
 
 export class Rendu {
   private readonly ctx: Pinceau;
-  private readonly decor = new Decor();
+  private quartier: Quartier = QUARTIERS.cendres;
+  private decor = new Decor(this.quartier);
   private readonly sil = new Silhouettes();
   private readonly lumiere = new Lumiere();
   readonly particules = new Particules();
@@ -66,8 +73,8 @@ export class Rendu {
   echelle = 1;
   vl = 400;
   vh = 800;
-  private cx = QUARTIER.depart.x;
-  private cy = QUARTIER.depart.y;
+  private cx = this.quartier.depart.x;
+  private cy = this.quartier.depart.y;
   private gx = 0;
   private gy = 0;
   private secousse = 0;
@@ -87,8 +94,8 @@ export class Rendu {
   /** 0 → 1 : le quartier se rallume après la victoire. */
   private aube = 0;
   private extinction = 0;
-  /** Le Veilleur vaincu, le temps qu'il s'efface. */
-  private spectre: { x: number; y: number; t: number } | null = null;
+  /** Un grand vaincu, le temps qu'il s'efface. */
+  private spectre: { type: TypeEnnemi; x: number; y: number; t: number } | null = null;
   /** Ni secousse, ni éclat, ni éclair. */
   private calme = false;
   /** Contours nets : un trait clair autour des ombres, une ligne de portée plus forte. */
@@ -146,6 +153,10 @@ export class Rendu {
 
   /** Nouvelle nuit. */
   recommencer(p: Partie): void {
+    if (p.quartier !== this.quartier) {
+      this.quartier = p.quartier;
+      this.decor = new Decor(p.quartier);
+    }
     this.fanaux.clear();
     this.particules.vider();
     this.eclats.vider();
@@ -167,7 +178,7 @@ export class Rendu {
     const j = p.joueur;
     switch (e.type) {
       case 'mort': {
-        const gros = { rampant: 1, moucheur: 1.6, veuve: 1.8, mime: 2.6, ancien: 3, veilleur: 5 }[e.ennemi];
+        const gros = POIDS[e.ennemi];
         P.gerbe('encre', e.x, e.y - 8 * gros, 5 * gros, 60 * gros, 0.65, 11 * gros * e.taille);
         P.gerbe('braise', e.x, e.y - 8, 3 * gros, 80, 0.5, 3.4);
         E.tacher(e.x, e.y, 13 + 8 * gros);
@@ -235,7 +246,7 @@ export class Rendu {
         this.illuminer(0.8);
         this.secouer(6);
         break;
-      case 'veilleur':
+      case 'gardien':
         P.gerbe('encre', e.x, e.y - 10, 40, 160, 1.4, 26);
         P.gerbe('froid', e.x, e.y - 60, 40, 240, 1.3, 6);
         this.secouer(11);
@@ -251,13 +262,53 @@ export class Rendu {
         this.bousculer(j.x - e.x, j.y - e.y, e.r > 100 ? 4 : 2);
         this.secouer(e.r > 100 ? 7 : 3);
         break;
-      case 'mortVeilleur':
-        this.spectre = { x: e.x, y: e.y, t: 0 };
+      case 'mortGardien':
+        this.spectre = { type: e.ennemi, x: e.x, y: e.y, t: 0 };
         P.gerbe('braise', e.x, e.y - 80, 120, 380, 2.2, 7);
         for (const [r, t] of [[160, 0.7], [360, 1.2], [620, 1.9]] as const) E.naitre('anneau', e.x, e.y - 50, r, t);
         E.naitre('rayons', e.x, e.y - 80, 420, 1.2);
         this.illuminer(1);
         this.secouer(12);
+        break;
+      case 'glas':
+        for (const [k, t] of [[1, 1], [0.72, 0.75], [0.4, 0.5]] as const) E.naitre('anneau', e.x, e.y - 40, e.r * k, t, 'froid');
+        P.gerbe('froid', e.x, e.y - 72, 12, 130, 0.6, 4);
+        break;
+      case 'rompu':
+        // le fil cède sur toute sa longueur
+        for (let i = 0; i <= 12; i++) P.gerbe('froid', melanger(e.x, e.x2, i / 12), melanger(e.y, e.y2, i / 12) - 22, 2, 90, 0.5, 4);
+        break;
+      case 'cede':
+        P.gerbe('encre', e.x, e.y - 14, 26, 190, 0.9, 20);
+        P.gerbe('froid', e.x, e.y - 24, 14, 170, 0.7, 5);
+        this.secouer(6);
+        break;
+      case 'morsure':
+        P.gerbe('braise', e.x, e.y - 10, 5, 130, 0.35, 4);
+        E.naitre('etoile', e.x, e.y - 10, 24, 0.15);
+        break;
+      case 'etoile':
+        P.gerbe('braise', e.x, e.y - 6, 9, 170, 0.45, 4.4);
+        E.naitre('etoile', e.x, e.y - 8, 40, 0.2);
+        E.naitre('anneau', e.x, e.y, 46, 0.3);
+        break;
+      case 'tocsin':
+        E.naitre('anneau', e.x, e.y, e.r, 0.7);
+        E.naitre('rayons', e.x, e.y - 10, e.r * 0.8, 0.5);
+        this.illuminer(0.35);
+        this.secouer(4);
+        break;
+      case 'cierge':
+        P.gerbe('braise', e.x, e.y - 30, 8, 60, 0.7, 3.6);
+        E.naitre('anneau', e.x, e.y, PROCESSION.escorte, 0.6);
+        break;
+      case 'offrande':
+        P.gerbe('braise', e.x, e.y - 14, 36, 160, 1.2, 5);
+        E.naitre('colonne', e.x, e.y, 24, 1.1);
+        break;
+      case 'profanation':
+        P.gerbe('froid', e.x, e.y - 24, 40, 260, 0.9, 6);
+        this.secouer(5);
         break;
       case 'fioleTombee':
         P.gerbe('braise', e.x, e.y - 8, 10, 90, 0.5, 4);
@@ -298,7 +349,7 @@ export class Rendu {
     const jy = melanger(j.oy, j.y, alpha);
     this.animer(p, dt, jx, jy);
 
-    const v = p.veilleur;
+    const v = p.gardien ?? p.mere;
     this.entree = v?.intouchable ? 0.06 + 0.94 * borner(v.t / (v.duree * 0.75), 0, 1) ** 0.6 : 1;
 
     // ── cadre
@@ -335,6 +386,7 @@ export class Rendu {
     this.dessinerLueurs(c, p);
     this.dessinerYeux(c, p, alpha);
     this.dessinerFeux(c, p, alpha, jx, jy);
+    this.dessinerRencontres(c, p);
     this.particules.dessinerFeux(c);
     this.eclats.dessiner(c);
     c.globalCompositeOperation = 'source-over';
@@ -397,8 +449,8 @@ export class Rendu {
 
     const suivi = Math.min(1, dt * 5);
     this.cx += (jx + j.vx * 0.22 - this.cx) * suivi;
-    // face au Veilleur, le regard se partage : il est grand, et doit tenir à l'écran
-    const v = p.veilleur && p.phase === 'jeu' ? p.veilleur.e : null;
+    // face à un grand, le regard se partage : il est haut, et doit tenir à l'écran
+    const v = p.phase === 'jeu' ? ((p.gardien ?? p.mere)?.e ?? null) : null;
     const partage = v ? borner((v.y - 70 - jy) * 0.42, -95, 60) : 0;
     this.cy += (jy + this.vh * this.cadrage + j.vy * 0.22 + partage - this.cy) * suivi;
 
@@ -408,9 +460,10 @@ export class Rendu {
     for (const e of p.ennemis) {
       if (e.brulureReste > 0 && Math.random() < dt * 7) P.naitre('braise', e.x + (Math.random() - 0.5) * 12, e.y - 10, 0, -30, 0.4, 3);
     }
-    if (p.veilleur && !p.veilleur.intouchable && Math.random() < dt * 40 && p.refugeDe(p.veilleur.e.x, p.veilleur.e.y)) {
+    const grand = p.gardien ?? p.mere;
+    if (grand && !grand.intouchable && Math.random() < dt * 40 && p.refugeDe(grand.e.x, grand.e.y)) {
       // la lampe le brûle : cela doit se voir
-      P.naitre('braise', p.veilleur.e.x + (Math.random() - 0.5) * 54, p.veilleur.e.y - Math.random() * 120, (Math.random() - 0.5) * 30, -50, 0.8, 5);
+      P.naitre('braise', grand.e.x + (Math.random() - 0.5) * 54, grand.e.y - Math.random() * 120, (Math.random() - 0.5) * 30, -50, 0.8, 5);
     }
     if (Math.random() < dt * 7) {
       const l = lanterne(this.pose);
@@ -433,7 +486,7 @@ export class Rendu {
   }
 
   private dessinerSol(c: Pinceau): void {
-    if (this.gx < 0 || this.gy < 0 || this.gx + this.vl > QUARTIER.largeur || this.gy + this.vh > QUARTIER.hauteur) {
+    if (this.gx < 0 || this.gy < 0 || this.gx + this.vl > this.quartier.largeur || this.gy + this.vh > this.quartier.hauteur) {
       const derive = (this.horloge * 5) % 240;
       for (let y = Math.floor(this.gy / 240) * 240; y < this.gy + this.vh; y += 240) {
         for (let x = Math.floor((this.gx - derive) / 240) * 240 + derive; x < this.gx + this.vl; x += 240) c.drawImage(this.decor.eau, x, y, 240.6, 240.6);
@@ -443,20 +496,20 @@ export class Rendu {
     const y0 = Math.max(0, Math.floor(this.gy / DALLE)) * DALLE;
     c.save();
     c.beginPath();
-    c.rect(0, 0, QUARTIER.largeur, QUARTIER.hauteur);
+    c.rect(0, 0, this.quartier.largeur, this.quartier.hauteur);
     c.clip();
-    for (let y = y0; y < Math.min(this.gy + this.vh, QUARTIER.hauteur); y += DALLE) {
-      for (let x = x0; x < Math.min(this.gx + this.vl, QUARTIER.largeur); x += DALLE) c.drawImage(this.decor.paves, x, y, DALLE + 0.6, DALLE + 0.6);
+    for (let y = y0; y < Math.min(this.gy + this.vh, this.quartier.hauteur); y += DALLE) {
+      for (let x = x0; x < Math.min(this.gx + this.vl, this.quartier.largeur); x += DALLE) c.drawImage(this.decor.paves, x, y, DALLE + 0.6, DALLE + 0.6);
     }
     c.restore();
     for (const t of this.decor.taches) if (this.visible(t.x, t.y, t.l, t.h)) c.drawImage(t.toile, t.x, t.y, t.l, t.h);
     // le quai : au-delà, l'eau noire
     c.strokeStyle = '#05070f';
     c.lineWidth = 10;
-    c.strokeRect(2, 2, QUARTIER.largeur - 4, QUARTIER.hauteur - 4);
+    c.strokeRect(2, 2, this.quartier.largeur - 4, this.quartier.hauteur - 4);
     c.strokeStyle = '#6a7592';
     c.lineWidth = 2;
-    c.strokeRect(10, 10, QUARTIER.largeur - 20, QUARTIER.hauteur - 20);
+    c.strokeRect(10, 10, this.quartier.largeur - 20, this.quartier.hauteur - 20);
   }
 
   private dessinerBatiments(c: Pinceau): void {
@@ -491,8 +544,8 @@ export class Rendu {
       const x = melanger(e.ox, e.x, alpha);
       const y = melanger(e.oy, e.y, alpha);
       if (e.etat === 'feinte' || !this.visible(x - 70, y - 70, 140, 140)) continue;
-      const rampe = e.type === 'rampant' || e.type === 'ancien';
-      if (this.qualite > 0 && e.lum > 0.1) eventail(x, y, ENNEMIS[e.type].rayon * e.taille * (rampe ? 0.75 : 0.5), e.type === 'veilleur' ? 110 : rampe ? 26 : 60, e.lum);
+      const rampe = e.type === 'rampant' || e.type === 'ancien' || e.type === 'porteur';
+      if (this.qualite > 0 && e.lum > 0.1) eventail(x, y, ENNEMIS[e.type].rayon * e.taille * (rampe ? 0.75 : 0.5), e.maitre ? 110 : rampe ? 26 : 60, e.lum);
       if (e.etat !== 'emerge') continue;
       // la flaque d'où elle sort
       const g = 1.5 - 0.5 * (e.t / APPARITION.emergence);
@@ -502,7 +555,7 @@ export class Rendu {
       c.fill();
     }
     for (const r of p.reverberes) eventail(r.x, r.y, 3.4, 90, 1);
-    for (const r of QUARTIER.ronds) eventail(r.x, r.y, r.type === 'puits' ? 22 : 5, 90, 1);
+    for (const r of this.quartier.ronds) eventail(r.x, r.y, r.type === 'puits' ? 22 : 5, 90, 1);
     c.globalAlpha = 1;
     // l'ombre du Lampiste, à ses pieds
     c.beginPath();
@@ -513,8 +566,8 @@ export class Rendu {
   private dessinerDebout(c: Pinceau, p: Partie, alpha: number, jx: number, jy: number): void {
     type Piece = { y: number; f: () => void };
     const pieces: Piece[] = [];
-    for (let i = 0; i < QUARTIER.ronds.length; i++) {
-      const r = QUARTIER.ronds[i]!;
+    for (let i = 0; i < this.quartier.ronds.length; i++) {
+      const r = this.quartier.ronds[i]!;
       if (!this.visible(r.x - 60, r.y - 122, 120, 140)) continue;
       pieces.push({
         y: r.y + (r.type === 'puits' ? 10 : 0),
@@ -536,6 +589,41 @@ export class Rendu {
     }
     for (const q of p.coffrets) {
       if (!q.pris && this.visible(q.x - 20, q.y - 30, 40, 40)) pieces.push({ y: q.y, f: () => c.drawImage(this.sil.coffret, q.x - 20, q.y - 30, 40, 34) });
+    }
+    const { procession, marchand } = p.rencontres;
+    if (procession) procession.file.forEach((m, i) => {
+      const x = melanger(m.ox, m.x, alpha);
+      const y = melanger(m.oy, m.y, alpha);
+      if (!m.la || !this.visible(x - 30, y - 66, 60, 76)) return;
+      const porte = i === PROCESSION.rang;
+      const serie = porte ? this.sil.civiere : this.sil.pleureuse;
+      const im = serie[Math.floor(((this.horloge * 0.8 + i * 0.37) % 1) * serie.length)]!;
+      pieces.push({ y, f: () => {
+        c.globalAlpha = 1 - procession.efface;
+        this.poser(c, im, x, y + Math.sin(this.horloge * 3 + i) * 0.8, procession.sensX, 1, 1, 0, -1, 0, 1, false);
+        c.globalAlpha = 1;
+        if (porte && procession.coffret) c.drawImage(this.sil.coffret, x - 18, y - 48, 36, 31);
+      } });
+    });
+    if (marchand && this.visible(marchand.x - 40, marchand.y - 84, 80, 94)) {
+      const im = this.sil.marchand[Math.floor(((this.horloge * 0.4) % 1) * this.sil.marchand.length)]!;
+      const d = Math.hypot(jx - marchand.x, jy - marchand.y) || 1;
+      pieces.push({ y: marchand.y, f: () => this.poser(c, im, marchand.x, marchand.y, jx < marchand.x ? -1 : 1, 1, 1.4, (jx - marchand.x) / d, (jy - marchand.y) / d) });
+    }
+    for (const k of p.arsenal.chiens) {
+      const x = melanger(k.ox, k.x, alpha);
+      const y = melanger(k.oy, k.y, alpha);
+      if (k.fondu || !this.visible(x - 32, y - 42, 64, 50)) continue;
+      const vif = Math.hypot(k.vx, k.vy);
+      const im = this.sil.chien[vif < 25 ? 0 : Math.floor(((this.horloge * (1.2 + vif / 130) + k.phase) % 1) * this.sil.chien.length)]!;
+      pieces.push({ y, f: () => {
+        c.save();
+        c.translate(x, y);
+        // il fond par les pattes
+        c.scale(k.vx < -5 ? -1 : 1, 0.35 + 0.65 * k.cire);
+        c.drawImage(im, -24, -34, 50, 38.3);
+        c.restore();
+      } });
     }
     for (const q of p.arsenal.cierges) {
       if (this.visible(q.x - 10, q.y - 24, 20, 26)) pieces.push({ y: q.y, f: () => c.drawImage(this.sil.cierge, q.x - 10, q.y - 24, 20, 26) });
@@ -570,10 +658,19 @@ export class Rendu {
       return s[Math.floor(((t * 0.7 + e.phase) % 1) * s.length)]!;
     }
     if (e.type === 'ancien') return this.sil.ancien[Math.floor(((t * 0.8 + e.phase) % 1) * this.sil.ancien.length)]!;
-    if (e.type === 'veilleur') {
-      const s = e.etat === 'geste' ? this.sil.veilleurArme : this.sil.veilleur;
+    if (e.type === 'veilleur' || e.type === 'mere') {
+      const s = this.sil.grand(e.type, e.etat === 'geste');
       return s[Math.floor(((t * 0.6) % 1) * s.length)]!;
     }
+    if (e.type === 'sonneur') {
+      const s = e.etat === 'sonne' ? this.sil.sonneurLeve : this.sil.sonneur;
+      return s[Math.floor(((t * (e.etat === 'sonne' ? 2.6 : 0.8) + e.phase) % 1) * s.length)]!;
+    }
+    if (e.type === 'jumelle') {
+      const s = e.etat === 'marche' || e.etat === 'emerge' ? this.sil.jumelle : this.sil.jumelleTendue;
+      return s[Math.floor(((t * 1.3 + e.phase) % 1) * s.length)]!;
+    }
+    if (e.type === 'porteur') return this.sil.porteur[Math.floor(((t * 0.7 + e.phase) % 1) * this.sil.porteur.length)]!;
     if (e.etat === 'feinte') return this.sil.reverbere;
     if (e.etat === 'reveil') return this.sil.mimeEveil[Math.min(2, Math.floor((e.t / MIME.dureeReveil) * 3))]!;
     return this.sil.mime[Math.floor(((t * 1.4 + e.phase) % 1) * this.sil.mime.length)]!;
@@ -592,7 +689,7 @@ export class Rendu {
     }
     const d = Math.hypot(jx - x, jy - y) || 1;
     if (e.type === 'veuve') dy = Math.sin(this.horloge * 1.8 + e.phase) * 2 - 2;
-    const entree = e.type === 'veilleur' ? this.entree : 1;
+    const entree = e.maitre ? this.entree : 1;
     const leve = e.etat === 'emerge' ? 0.15 + 0.85 * Math.min(1, e.t / APPARITION.emergence) : entree;
     // dans le halo, le liseré est d'ambre et tourné vers la flamme ; au-dehors, c'est la lune
     // figée par la Montre ou la Clé, l'ambre la quitte
@@ -668,7 +765,7 @@ export class Rendu {
     const vacille = 1 + (Math.sin(this.horloge * 9.1) * 0.5 + Math.sin(this.horloge * 23.7) * 0.3 + Math.sin(this.horloge * 4.3) * 0.4) * 0.012;
     const l = lanterne(this.pose);
     // la source reste au sol, sous la lanterne : le halo dessiné est la portée exacte de l'arme
-    if (mort > 0.01) L.halo(jx + l.x * 0.4, jy, p.stats.halo * vacille * mort * 1.05, MURS, 0.3 + 0.7 * mort);
+    if (mort > 0.01) L.halo(jx + l.x * 0.4, jy, p.stats.halo * vacille * mort * 1.05, p.murs, 0.3 + 0.7 * mort);
 
     // la lueur froide se noie dans l'ambre : la règle est la même pour un réverbère et pour un Mime
     const horsHalo = (x: number, y: number): number => borner((Math.hypot(x - jx, y - jy) - p.stats.halo * 0.75) / 70, 0, 1);
@@ -677,7 +774,7 @@ export class Rendu {
       if (q.allume) {
         let f = this.fanaux.get(i);
         if (!f) {
-          f = Lumiere.fanal(q.x, q.y, REVERBERE.refuge.rayon * 1.45, MURS);
+          f = Lumiere.fanal(q.x, q.y, REVERBERE.refuge.rayon * 1.45, p.murs);
           this.fanaux.set(i, f);
         }
         const naissance = Math.min(1, q.allumeDepuis * 2.5 + a);
@@ -692,6 +789,15 @@ export class Rendu {
       if (e.etat === 'feinte') L.point(e.x, e.y - 30, 62, 0.75 * horsHalo(e.x, e.y) * paupiereMime(p.temps, e.phase), true);
     }
     for (const q of p.arsenal.cierges) L.point(q.x, q.y, q.rayon * 1.3, 0.85 * borner((q.duree - q.t) * 2, 0, 1));
+    for (const q of p.arsenal.brasiers) L.point(q.x, q.y, q.rayon * 1.5, 0.8 * borner((q.duree - q.t) * 2, 0, 1));
+    const S = p.arsenal.souffle;
+    if (S) for (const k of [0.3, 0.65]) L.point(jx + Math.cos(S.angle) * S.portee * k, jy + Math.sin(S.angle) * S.portee * k, S.portee * (0.4 + k * 0.4), 0.8 * borner(Math.min(S.t, S.duree - S.t) * 8, 0, 1));
+    for (const k of p.arsenal.chiens) if (!k.fondu) L.point(melanger(k.ox, k.x, alpha), melanger(k.oy, k.y, alpha) - 10, 46, 0.8);
+    const { procession, marchand } = p.rencontres;
+    if (marchand) L.point(marchand.x, marchand.y - 14, 74, 0.8);
+    if (procession) procession.file.forEach((m, i) => {
+      if (m.la) L.point(m.x, m.y - 24, i === PROCESSION.rang ? 60 : 44, 0.8 * (1 - procession.efface), i !== PROCESSION.rang && Math.floor(procession.cierges * PROCESSION.pleureuses) <= (i > PROCESSION.rang ? i - 1 : i));
+    });
     for (const o of p.arsenal.encensoirs) L.point(jx + o.dx, jy + o.dy, 42, 0.8);
     for (const f of p.arsenal.phalenes) L.point(melanger(f.ox, f.x, alpha), melanger(f.oy, f.y, alpha) + 10, 30, 0.7);
     for (const q of p.coffrets) if (!q.pris) L.point(q.x, q.y - 8, 60, 0.8);
@@ -782,12 +888,18 @@ export class Rendu {
       if (e.type === 'mime') taille *= 1.5;
       if (e.type === 'ancien') taille *= 1.9;
       if (e.type === 'veuve') taille *= e.etat === 'pleure' ? 1.7 : 1.15;
-      if (e.type === 'veilleur') {
+      if (e.type === 'jumelle') taille *= 0.9;
+      if (e.type === 'sonneur') taille *= e.etat === 'sonne' ? 1.7 : 1.1;
+      if (e.type === 'porteur') taille *= 1.25;
+      // la cloche les presse : leurs yeux s'agrandissent
+      if (e.hate > 0) taille *= 1.35;
+      if (e.maitre) {
         // le vide, sous le manteau, luit
         c.globalAlpha = (0.32 + 0.1 * Math.sin(this.horloge * 2.3)) * this.entree;
-        c.drawImage(GLOIRE_FROIDE, x - 46, y - 128, 92, 124);
-        taille = 2.6 * this.entree;
-        if (p.veilleur?.geste === 'creux') taille *= 1.4;
+        if (e.type === 'mere') c.drawImage(GLOIRE_FROIDE, x - 34, y - 92, 68, 90);
+        else c.drawImage(GLOIRE_FROIDE, x - 46, y - 128, 92, 124);
+        taille = (e.type === 'mere' ? 1.8 : 2.6) * this.entree;
+        if (e.maitre.geste === 'creux' || e.maitre.geste === 'voile') taille *= 1.4;
       }
       c.globalAlpha = 1 - e.lum * 0.35;
       const l = 26 * taille;
@@ -838,6 +950,11 @@ export class Rendu {
       c.globalCompositeOperation = 'lighter';
     }
     this.dessinerArmes(c, p, alpha, jx, jy);
+    const R: Regard = { c, p, alpha, t: this.horloge, jx, jy, visible: (x, y, r) => this.visible(x - r, y - r, r * 2, r * 2) };
+    dessinerBrasiers(R);
+    dessinerSouffle(R);
+    dessinerFlammesDeQueue(R);
+    dessinerEtoiles(R);
     // braises lancées
     for (const t of p.arsenal.projectiles) {
       const x = melanger(t.ox, t.x, alpha);
@@ -1072,7 +1189,7 @@ export class Rendu {
       this.spectre = null;
       return;
     }
-    const im = this.sil.veilleur[0]!;
+    const im = this.sil.grand(s.type, false)[0]!;
     c.globalAlpha = 1 - t;
     c.drawImage(im.encre, s.x - im.ax, s.y - im.ay - t * 18, im.l, im.h);
     c.globalAlpha = (1 - t) * Math.min(1, t * 5);
@@ -1176,6 +1293,16 @@ export class Rendu {
     }
   }
 
+  /** Les fils des Jumelles, les cierges de la procession, l'étal du marchand. */
+  private dessinerRencontres(c: Pinceau, p: Partie): void {
+    const j = p.joueur;
+    const R: Regard = { c, p, alpha: 1, t: this.horloge, jx: j.x, jy: j.y, visible: (x, y, r) => this.visible(x - r, y - r, r * 2, r * 2) };
+    dessinerFils(R);
+    dessinerCortege(R);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'lighter';
+  }
+
   // ───────────────────────── présages ─────────────────────────
 
   private dessinerPresages(c: Pinceau, p: Partie, jx: number, jy: number): void {
@@ -1223,9 +1350,9 @@ export class Rendu {
       }
       c.stroke();
     }
-    // Lueurs au bord de l'écran : réverbères éteints, Veilleur, coffrets proches (en ambre)… et Mimes.
+    // Lueurs au bord de l'écran : réverbères éteints, gardien, coffrets proches (en ambre)… et Mimes.
     const marge = 28;
-    const guide = (x: number, y: number, force: number, ambre = false): void => {
+    const guide = (x: number, y: number, force: number, ambre = false, cloche = false): void => {
       const haut = this.gy + this.hautLibre / this.echelle;
       if (x > this.gx + 8 && x < this.gx + this.vl - 8 && y - 60 > haut - 40 && y - 60 < this.gy + this.vh - 8) return;
       // point où la direction du réverbère coupe le bord de l'écran
@@ -1248,7 +1375,15 @@ export class Rendu {
       c.fill();
       c.globalCompositeOperation = 'lighter';
       c.globalAlpha = f;
-      c.drawImage(ambre ? GLOIRE : GLOIRE_FROIDE, ex - r, ey - r, r * 2, r * 2);
+      if (cloche) {
+        // une cloche qui se balance : le Sonneur est par là
+        c.save();
+        c.translate(ex, ey);
+        c.rotate(Math.sin(this.horloge * 7) * 0.35);
+        c.fillStyle = '#dbe6ff';
+        c.fill(CLOCHETTE);
+        c.restore();
+      } else c.drawImage(ambre ? GLOIRE : GLOIRE_FROIDE, ex - r, ey - r, r * 2, r * 2);
       // une aiguille gravée donne la direction exacte
       const a = Math.atan2(y - jy, x - jx);
       c.strokeStyle = ambre ? AMBRE_CLAIR : FROID;
@@ -1261,8 +1396,14 @@ export class Rendu {
     // la lampe la plus proche se voit d'abord ; les deux suivantes restent en retrait
     const eteints = p.reverberes.filter((r) => !r.allume).sort((a, b) => Math.hypot(a.x - jx, a.y - jy) - Math.hypot(b.x - jx, b.y - jy));
     eteints.slice(0, 3).forEach((r, i) => guide(r.x, r.y, i ? 0.42 : 1));
-    for (const q of p.coffrets) if (!q.pris && Math.hypot(q.x - jx, q.y - jy) < COFFRET.lueur) guide(q.x, q.y, 0.75, true);
-    if (p.veilleur && !p.veilleur.e.mort) guide(p.veilleur.e.x, p.veilleur.e.y, 1);
+    for (const q of p.coffrets) if (!q.pris && (p.plan || Math.hypot(q.x - jx, q.y - jy) < COFFRET.lueur)) guide(q.x, q.y, 0.75, true);
+    const { procession, marchand } = p.rencontres;
+    if (marchand && Math.hypot(marchand.x - jx, marchand.y - jy) < MARCHAND.lueur) guide(marchand.x, marchand.y, 0.75, true);
+    const porte = procession?.coffret ? procession.file[PROCESSION.rang]! : null;
+    if (porte?.la && !procession!.efface && Math.hypot(porte.x - jx, porte.y - jy) < MARCHAND.lueur) guide(porte.x, porte.y, 0.75, true);
+    const grand = p.gardien ?? p.mere;
+    if (grand && !grand.e.mort) guide(grand.e.x, grand.e.y, 1);
+    for (const e of p.ennemis) if (e.type === 'sonneur' && e.etat !== 'emerge' && Math.hypot(e.x - jx, e.y - jy) < 640) guide(e.x, e.y - 30, 0.9, false, true);
     for (const e of p.ennemis) {
       if (e.etat === 'feinte' && eteints.length && Math.hypot(e.x - jx, e.y - jy) < MIME.distanceLeurre) guide(e.x, e.y, 0.9 * paupiereMime(p.temps, e.phase));
     }

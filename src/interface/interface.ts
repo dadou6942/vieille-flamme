@@ -1,20 +1,22 @@
-import { estArme, lireCarte, nomPorte, type IdAmelioration } from '../donnees/ameliorations';
+import { ACCORDS, type IdAccord } from '../donnees/accords';
+import { estAmelioration, estArme, estFelee, estOffre, lireCarte, nomPorte, type IdAmelioration, type IdCarte } from '../donnees/ameliorations';
 import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type IdArme } from '../donnees/armes';
+import { FELEES } from '../donnees/felees';
 import { JOUEUR } from '../donnees/lampiste';
 import { IDS_PASSIFS, PASSIFS } from '../donnees/passifs';
 import { IDS_TALENTS, prixTalent, TALENTS, type IdTalent } from '../donnees/talents';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type IdHabitant } from '../donnees/cite';
 import { EMPLACEMENTS_OBJETS, GRADES, IDS_EMPLACEMENTS, OBJETS, type Piece } from '../donnees/objets';
 import { PRESAGES } from '../donnees/presages';
-import { INDICES, TEXTES, type IdIndice } from '../donnees/textes';
+import { GRANDS, INDICES, TEXTES, type IdIndice } from '../donnees/textes';
 import { armeOuverte, citeAppelle, demandeDe, demandePrete, estRevenu, malleAppelle, monumentsPrets, prochainMonument, quiConfie } from '../moteur/cite';
 import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
 import { ecranCite, ecranMalle, vignette, type ActionsCite } from './cite';
 import { fermerFeuille, ouvrirFeuille } from './feuille';
 import { copierDepuis, ouvrirReglages, type ActionsReglages } from './reglages';
-import { sceneCoffret, sceneEvolution } from './scenes';
-import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_EVOLUES, ICONES_TALENTS, LAMPE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI } from './icones';
+import { sceneAccord, sceneCoffret, sceneEvolution } from './scenes';
+import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
 
 /** Les armes que des lampes rallumées ouvrent, dans l'ordre. */
@@ -54,7 +56,9 @@ export interface Actions extends ActionsCite, Pick<ActionsReglages, 'regler' | '
   reprendre(): void;
   abandonner(): void;
   seuil(): void;
-  choisir(id: IdAmelioration): void;
+  choisir(id: IdCarte): void;
+  /** Passer son chemin devant le marchand. */
+  refuser(): void;
   relancer(): void;
   /** Ce qu'on prépare au seuil. */
   prendreArme(id: IdArme): void;
@@ -105,7 +109,7 @@ export class Interface {
           <div class="sous"><span class="lampes"></span><span class="minuteur"></span></div>
         </div>
         <button class="rond" data-pause aria-label="Pause">${PAUSE}</button>
-        <div class="gardien" role="meter" aria-label="Vie du Veilleur Creux, en pour cent" aria-valuemin="0" aria-valuemax="100" hidden><b>${TEXTES.veilleur.nom}</b><div><i></i></div></div>
+        <div class="gardien" role="meter" aria-valuemin="0" aria-valuemax="100" hidden><b></b><div><i></i></div></div>
       </div>`);
     this.medaille = this.hud.querySelector('.medaille')!;
     this.vie = this.hud.querySelector('.vie')!;
@@ -374,6 +378,17 @@ export class Interface {
     return `<div class="porte">${rangee(IDS_ARMES, EMPLACEMENTS.armes, TEXTES.porte.armes)}${rangee(IDS_PASSIFS, EMPLACEMENTS.passifs, TEXTES.porte.objets)}</div>`;
   }
 
+  /** Les accords réveillés et les cartes fêlées acceptées : ce qui ne tient pas dans une case. */
+  private eveils(p: Partie): string {
+    const ligne = (classe: string, icone: string, nom: string, effet: string): string =>
+      `<li class="${classe}"><span class="tuile">${icone}</span><p><b>${nom}</b>${effet}</p></li>`;
+    const lignes = [
+      ...p.accords.map((id) => ligne('accord', ICONES_ACCORDS[id], ACCORDS[id].nom, ACCORDS[id].effet)),
+      ...p.felees.map((id) => ligne('felee', ICONES_FELEES[id], FELEES[id].nom, `${FELEES[id].gain}. ${FELEES[id].prix}.`)),
+    ];
+    return lignes.length ? `<ul class="eveils">${lignes.join('')}</ul>` : '';
+  }
+
   /** Ce que les habitants attendent, à relire pendant une pause. */
   private demandesEnCours(): string {
     const lignes = IDS_HABITANTS.flatMap((id) => {
@@ -390,6 +405,7 @@ export class Interface {
         <div class="panneau">
           <header class="tete"><h2>${TEXTES.pause}</h2>${this.boutonSon()}</header>
           ${this.porte(p)}
+          ${this.eveils(p)}
           ${this.demandesEnCours()}
           <div class="actions">
             <button class="principal" data-reprendre>${TEXTES.reprendre}</button>
@@ -402,30 +418,41 @@ export class Interface {
     this.montrer(e);
   }
 
+  private carte(id: IdCarte, p: Partie): string {
+    const a = lireCarte(id, p.niveaux);
+    const icone = estFelee(id) ? ICONES_FELEES[id] : estOffre(id) ? ICONES_OFFRES[id] : a.genre === 'evolution' ? ICONES_EVOLUES[id as IdArme] : ICONES[id];
+    const max = estArme(id) ? NIVEAU_MAX_ARME : estAmelioration(id) ? PASSIFS[id].niveauMax : 0;
+    const rang = !max || a.genre === 'evolution' ? ''
+      : `<span class="rangs" role="img" aria-label="${TEXTES.rang(a.niveau, max)}">${Array.from({ length: max }, (_, i) => `<i class="${i + 1 < a.niveau ? 'pris' : i + 1 === a.niveau ? 'gagne' : ''}"></i>`).join('')}</span>`;
+    const trop = estOffre(id) && !p.peutPayer(id);
+    return `
+      <button class="carte ${a.genre}" data-id="${id}" ${trop ? 'aria-disabled="true"' : ''}>
+        <span class="tuile">${icone}</span>
+        <span class="texte">
+          ${TEXTES.genres[a.genre] ? `<span class="ligne"><small class="famille">${TEXTES.genres[a.genre]}</small>${a.nouvelle ? `<small class="nouveau">${TEXTES.nouveau}</small>` : ''}${rang}</span>` : ''}
+          <strong>${a.nom}</strong>
+          <span class="effet">${a.effet}</span>
+          ${a.prix ? `<span class="prix-vie">${COEUR}${trop ? TEXTES.marchand.trop : a.prix}</span>` : ''}
+          ${a.promesse ? `<span class="promesse">${ETINCELLE}${a.promesse}</span>` : ''}
+        </span>
+      </button>`;
+  }
+
   montrerChoix(p: Partie): void {
-    const cartes = p.choix.map((id) => {
-      const a = lireCarte(id, p.niveaux);
-      const max = estArme(id) ? NIVEAU_MAX_ARME : PASSIFS[id].niveauMax;
-      const rang = a.genre === 'evolution' ? ''
-        : `<span class="rangs" role="img" aria-label="${TEXTES.rang(a.niveau, max)}">${Array.from({ length: max }, (_, i) => `<i class="${i + 1 < a.niveau ? 'pris' : i + 1 === a.niveau ? 'gagne' : ''}"></i>`).join('')}</span>`;
-      return `
-        <button class="carte ${a.genre}" data-id="${id}">
-          <span class="tuile">${a.genre === 'evolution' ? ICONES_EVOLUES[id as IdArme] : ICONES[id]}</span>
-          <span class="texte">
-            <span class="ligne"><small class="famille">${TEXTES.genres[a.genre]}</small>${a.nouvelle ? `<small class="nouveau">${TEXTES.nouveau}</small>` : ''}${rang}</span>
-            <strong>${a.nom}</strong>
-            <span class="effet">${a.effet}</span>
-            ${a.promesse ? `<span class="promesse">${ETINCELLE}${a.promesse}</span>` : ''}
-          </span>
-        </button>`;
-    });
-    const coffret = p.offrande === 'coffret';
-    if (!coffret) this.flammesPrises = 0;
+    const { offrande } = p;
+    if (offrande !== 'coffret') this.flammesPrises = 0;
+    const [titre, sous] = {
+      niveau: [`${TEXTES.niveau} <span class="chiffre">${p.niveau}</span>`, TEXTES.niveauSous],
+      coffret: [TEXTES.coffret, p.flammes > 0 || this.flammesPrises > 0 ? TEXTES.flammesReste(p.flammes) : TEXTES.coffretSous],
+      marchand: [TEXTES.marchand.titre, TEXTES.marchand.sous],
+      flamme: [TEXTES.flamme, TEXTES.flammeSous],
+    }[offrande] as [string, string];
     const e = el(`
       <section class="ecran choix">
-        <header><h2>${coffret ? TEXTES.coffret : `${TEXTES.niveau} <span class="chiffre">${p.niveau}</span>`}</h2><p>${!coffret ? TEXTES.niveauSous : p.flammes > 0 || this.flammesPrises > 0 ? TEXTES.flammesReste(p.flammes) : TEXTES.coffretSous}</p></header>
-        <div class="cartes">${cartes.join('')}</div>
-        ${p.relances > 0 ? `<button class="second relancer" data-relancer>${CHANGER}${TEXTES.relancer}<b>${p.relances}</b></button>` : ''}
+        <header><h2>${titre}</h2><p>${sous}</p></header>
+        <div class="cartes">${p.choix.map((id) => this.carte(id, p)).join('')}</div>
+        ${offrande === 'marchand' ? `<button class="second refuser" data-refuser>${TEXTES.marchand.refuser}</button>`
+          : p.relances > 0 ? `<button class="second relancer" data-relancer>${CHANGER}${TEXTES.relancer}<b>${p.relances}</b></button>` : ''}
         ${this.porte(p)}
       </section>`);
     // le pouce était en train de jouer : on n'accepte rien pendant un battement
@@ -434,10 +461,11 @@ export class Interface {
       const carte = (ev.target as Element).closest<HTMLElement>('.carte');
       if (performance.now() - ouvert < 320) return;
       if (carte) {
+        if (carte.hasAttribute('aria-disabled')) return;
         this.flammesPrises++;
-        this.actions.choisir(carte.dataset.id as IdAmelioration);
-      }
-      else if ((ev.target as Element).closest('[data-relancer]')) this.actions.relancer();
+        this.actions.choisir(carte.dataset.id as IdCarte);
+      } else if ((ev.target as Element).closest('[data-relancer]')) this.actions.relancer();
+      else if ((ev.target as Element).closest('[data-refuser]')) this.actions.refuser();
     });
     this.montrer(e);
   }
@@ -450,6 +478,11 @@ export class Interface {
 
   montrerEvolution(id: IdArme, suite: () => void): void {
     this.montrer(sceneEvolution(id, this.save.reglages.calme, suite));
+  }
+
+  /** Deux armes évoluées en ont réveillé une troisième. */
+  montrerAccord(id: IdAccord, a: IdArme, b: IdArme, suite: () => void): void {
+    this.montrer(sceneAccord(id, a, b, this.save.reglages.calme, suite));
   }
 
   // ───────── la mesure ─────────
@@ -579,8 +612,14 @@ export class Interface {
       d.t = t;
       this.minuteur.textContent = duree(t);
     }
-    const g = p.veilleur ? Math.max(0, Math.ceil((100 * p.veilleur.e.vie) / p.veilleur.e.vieMax)) : -1;
+    const grand = p.gardien ?? p.mere;
+    const g = grand ? Math.max(0, Math.ceil((100 * grand.e.vie) / grand.e.vieMax)) : -1;
     if (g !== d.g) {
+      if (grand && d.g < 0) {
+        const { nom } = GRANDS[grand.e.type]!;
+        this.gardien.querySelector('b')!.textContent = nom;
+        this.gardien.setAttribute('aria-label', `Vie restante : ${nom}, en pour cent`);
+      }
       d.g = g;
       this.gardien.hidden = g < 0;
       this.gardien.style.setProperty('--p', String(g / 100));
