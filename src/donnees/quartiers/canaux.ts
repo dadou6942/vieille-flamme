@@ -36,7 +36,7 @@ export const CANAUX: Quartier = {
   danger: 'L’eau monte, et des mains en sortent',
   gardien: 'passeur',
   ouverture: 20,
-  nuit: [122, 170, 214],
+  nuit: [66, 140, 214],
   largeur: 2700,
   hauteur: 2500,
   depart: { x: 640, y: 2230 },

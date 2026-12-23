@@ -3,6 +3,7 @@ import type { Quartier, Voie } from '../donnees/quartier';
 import { Alea } from '../moteur/alea';
 import type { Regard } from './effets';
 import { forme, trait } from './encre';
+import { PIERRE_CLAIRE, teindre } from './couleurs';
 import type { Lieu } from './lieu';
 import { calque, ENCRE, GLOIRE_FROIDE, type Pinceau } from './outils';
 
@@ -81,7 +82,7 @@ function voieDessinee(morte: boolean): HTMLCanvasElement {
   c.fillStyle = ENCRE;
   c.fillRect(0, 0, MOTIF, 2);
   c.fillRect(0, h - 2, MOTIF, 2);
-  return k.toile;
+  return teindre(k.toile, PIERRE_CLAIRE);
 }
 
 /** Le train, de profil, l'avant à droite. Une locomotive, son tender, quatre voitures. */

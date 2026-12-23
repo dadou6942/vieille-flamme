@@ -12,7 +12,7 @@ export const PLACE: Quartier = {
   danger: 'La dernière nuit',
   gardien: 'veilleur',
   ouverture: 115,
-  nuit: [152, 160, 222],
+  nuit: [96, 126, 236],
   largeur: 2600,
   hauteur: 2500,
   depart: { x: 1300, y: 2225 },

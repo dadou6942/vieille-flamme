@@ -11,7 +11,7 @@ export const CENDRES: Quartier = {
   danger: 'Rien que la Nuit',
   gardien: 'veilleur',
   ouverture: 0,
-  nuit: [140, 164, 226],
+  nuit: [88, 122, 230],
   largeur: 2900,
   hauteur: 2600,
   depart: { x: 1100, y: 2270 },

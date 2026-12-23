@@ -1,6 +1,6 @@
 import type { Danger } from '../moteur/types';
 import { borner } from '../moteur/geometrie';
-import { ENCRE, FROID, type Pinceau } from './outils';
+import { ENCRE, NUIT, NUIT_CLAIRE, type Pinceau } from './outils';
 
 const T = Math.PI * 2;
 
@@ -31,7 +31,7 @@ function contour(c: Pinceau, d: Danger, t: number): void {
   } else c.arc(d.x, d.y, d.r * t, 0, T);
 }
 
-/** Les coups annoncés : une marque sombre bordée de froid, qui se remplit. Pleine, elle frappe. */
+/** Les coups annoncés : une marque sombre, violette comme leurs yeux, qui se remplit. Pleine, elle frappe. */
 export function dessinerDangers(c: Pinceau, dangers: readonly Danger[], horloge: number, visible: (x: number, y: number, r: number) => boolean): void {
   for (const d of dangers) {
     if (d.t < 0) continue;
@@ -40,7 +40,7 @@ export function dessinerDangers(c: Pinceau, dangers: readonly Danger[], horloge:
     const t = borner(d.t / d.delai, 0, 1);
     if (d.frappe) {
       c.globalAlpha = 0.55 * (1 - borner((d.t - d.delai) / 0.35, 0, 1));
-      c.fillStyle = '#e6eeff';
+      c.fillStyle = NUIT_CLAIRE;
       contour(c, d, 1);
       c.fill('evenodd');
       if (d.genre === 'ronce') epines(c, d, 1);
@@ -50,14 +50,14 @@ export function dessinerDangers(c: Pinceau, dangers: readonly Danger[], horloge:
     c.fillStyle = ENCRE;
     contour(c, d, 1);
     c.fill('evenodd');
-    c.globalAlpha = 0.36 + 0.2 * t;
-    c.fillStyle = FROID;
+    c.globalAlpha = 0.42 + 0.2 * t;
+    c.fillStyle = NUIT;
     contour(c, d, t);
     c.fill('evenodd');
     if (d.genre === 'rail') rails(c, d);
     if (d.genre === 'ronce') epines(c, d, t * 0.6);
     c.globalAlpha = 0.95;
-    c.strokeStyle = '#eef3ff';
+    c.strokeStyle = NUIT_CLAIRE;
     c.lineWidth = 2.2;
     if (d.genre === 'main') {
       // des ronds dans l'eau, plus serrés à mesure qu'elle approche
@@ -77,7 +77,7 @@ function rails(c: Pinceau, d: Danger): void {
   c.translate(d.x, d.y);
   c.rotate(d.angle);
   c.globalAlpha = 0.5;
-  c.strokeStyle = '#eef3ff';
+  c.strokeStyle = NUIT_CLAIRE;
   c.lineWidth = 1.6;
   c.beginPath();
   for (const s of [-1, 1]) {

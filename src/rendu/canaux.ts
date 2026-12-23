@@ -10,7 +10,7 @@ import { calque, ENCRE, GLOIRE_FROIDE, type Pinceau } from './outils';
 
 const T = Math.PI * 2;
 const RES = 1.6;
-const PIERRE = '#6a7592';
+const PIERRE = '#cbbcb4';
 
 const agrandir = (b: Bande, m: number): Bande => ({ x: b.x - m, y: b.y - m, l: b.l + m * 2, h: b.h + m * 2 });
 
@@ -40,7 +40,7 @@ function batirPont(p: Pont, graine: number): PontDessine {
   c.fillStyle = ENCRE;
   c.fillRect(-4, -4, p.l + 8, p.h + 8);
   if (enX) {
-    c.fillStyle = '#2a3147';
+    c.fillStyle = '#6d6278';
     c.fillRect(0, p.h - 2, p.l, 13);
     c.fillStyle = '#0a0f1f';
     c.beginPath();
@@ -48,7 +48,7 @@ function batirPont(p: Pont, graine: number): PontDessine {
     c.fill();
   }
   // le tablier : des dalles en travers
-  c.fillStyle = '#59637e';
+  c.fillStyle = '#b0a09e';
   c.fillRect(0, 0, p.l, p.h);
   const long = enX ? p.l : p.h;
   const large = enX ? p.h : p.l;
@@ -57,8 +57,8 @@ function batirPont(p: Pont, graine: number): PontDessine {
     let v = 5;
     while (v < large - 5) {
       const q = Math.min(large - 5 - v, a.entre(16, 30));
-      const t = 124 + a.entier(34) + Math.sin((u / long) * Math.PI) * 16;
-      c.fillStyle = `rgb(${t | 0},${(t + 4) | 0},${(t + 16) | 0})`;
+      const t = 178 + a.entier(34) + Math.sin((u / long) * Math.PI) * 16;
+      c.fillStyle = `rgb(${t | 0},${(t - 9) | 0},${(t - 16) | 0})`;
       if (enX) c.fillRect(u + 0.8, v + 0.8, pas - 1.6, q - 1.6);
       else c.fillRect(v + 0.8, u + 0.8, q - 1.6, pas - 1.6);
       if (a.suivant() < 0.4) {
@@ -77,19 +77,19 @@ function batirPont(p: Pont, graine: number): PontDessine {
   const parapet = (q: Pinceau, x: number, y: number, pl: number, ph: number): void => {
     q.fillStyle = ENCRE;
     q.fillRect(x - 1.5, y - 1.5, pl + 3, ph + 4);
-    q.fillStyle = '#39425a';
+    q.fillStyle = '#7a6e7e';
     q.fillRect(x, y, pl, ph);
     q.fillStyle = PIERRE;
     q.fillRect(x, y, pl, enX ? 3 : ph);
     if (!enX) {
-      q.fillStyle = '#39425a';
+      q.fillStyle = '#7a6e7e';
       q.fillRect(x + 3, y, pl - 3, ph);
     }
   };
   const borne = (q: Pinceau, x: number, y: number): void => {
     q.fillStyle = ENCRE;
     q.fillRect(x - 6.5, y - 14, 13, 18);
-    q.fillStyle = '#4a546e';
+    q.fillStyle = '#a3948f';
     q.fillRect(x - 5, y - 12, 10, 14);
     q.fillStyle = PIERRE;
     q.fillRect(x - 6, y - 14, 12, 3.4);
@@ -129,7 +129,7 @@ const barque = (graine: number): HTMLCanvasElement => {
   c.translate(48, 20);
   c.fillStyle = ENCRE;
   forme(c, 'M-44 -3 C-30 -14 26 -15 42 -6 C46 -3 46 3 42 6 C26 15 -30 14 -44 3 Z');
-  c.fillStyle = '#2f3850';
+  c.fillStyle = '#8a5f4c';
   forme(c, 'M-37 -2 C-26 -9 22 -10 36 -4 C39 -2 39 2 36 4 C22 10 -26 9 -37 2 Z');
   c.fillStyle = ENCRE;
   for (const x of graine % 2 ? [-18, 2, 20] : [-14, 14]) c.fillRect(x, -9, 5, 18);
@@ -214,7 +214,7 @@ export class Canaux implements Lieu {
     const { c, p, t, visible } = R;
     const eaux = (this.q.eaux ?? []).filter((e) => visible(e.x + e.l / 2, e.y + e.h / 2, Math.max(e.l, e.h) / 2 + 90));
     // le quai de pierre, puis son ombre
-    for (const [m, couleur] of [[13, ENCRE], [11, PIERRE], [7, '#333b52'], [2.4, ENCRE]] as const) {
+    for (const [m, couleur] of [[13, ENCRE], [11, PIERRE], [7, '#6f6472'], [2.4, ENCRE]] as const) {
       c.fillStyle = couleur;
       for (const e of eaux) {
         const b = agrandir(e, m);

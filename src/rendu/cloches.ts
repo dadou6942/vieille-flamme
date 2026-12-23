@@ -1,7 +1,8 @@
 import { BOURDONS } from '../donnees/fleaux';
 import type { Regard } from './effets';
+import { BRONZE, teindre } from './couleurs';
 import type { Lieu } from './lieu';
-import { calque, ENCRE, GLOIRE_FROIDE, type Pinceau } from './outils';
+import { calque, ENCRE, GLOIRE_NUIT, type Pinceau } from './outils';
 
 const T = Math.PI * 2;
 const PIERRE = '#6a7592';
@@ -125,7 +126,7 @@ function clocheTombee(penche: number, modele: number): HTMLCanvasElement {
     c.lineTo(x + ((i * 5) % 5) - 2, 4 - ((i * 3) % 4));
   }
   c.stroke();
-  return k.toile;
+  return teindre(k.toile, BRONZE);
 }
 
 /** Le Champ des cloches : elles frémissent, puis elles répondent. */
@@ -171,7 +172,7 @@ export class Champs implements Lieu {
     for (const k of p.bourdons?.cloches ?? []) {
       if (k.vibre <= 0.02 || !visible(k.x, k.y, 110)) continue;
       c.globalAlpha = 0.5 * k.vibre;
-      c.drawImage(GLOIRE_FROIDE, k.x - 80, k.y - 110, 160, 160);
+      c.drawImage(GLOIRE_NUIT, k.x - 80, k.y - 110, 160, 160);
     }
     c.globalAlpha = 1;
   }

@@ -2,6 +2,9 @@ export const ENCRE = '#05070f';
 export const AMBRE = '#ffae4a';
 export const AMBRE_CLAIR = '#ffe2ab';
 export const FROID = '#a9c4ff';
+/** Ce que la Nuit prépare : yeux, coups annoncés. Jamais un réverbère, jamais la lune. */
+export const NUIT = '#a964ff';
+export const NUIT_CLAIRE = '#eadcff';
 /** La vie : seul rouge du jeu, pour qu'on ne la confonde jamais avec la flamme. */
 export const SANG = '#ee5a72';
 
@@ -51,6 +54,7 @@ export function teinter(source: HTMLCanvasElement, couleur: string): HTMLCanvasE
   return t;
 }
 
-/** Les deux seules lueurs du jeu : la flamme, et la Nuit. */
+/** Les trois lueurs du jeu : la flamme, la lampe qui attend, et la Nuit. */
 export const GLOIRE = lueur(128, [[0, 'rgba(255,236,196,0.95)'], [0.14, 'rgba(255,190,100,0.6)'], [0.45, 'rgba(240,120,40,0.16)'], [1, 'rgba(220,90,20,0)']]);
 export const GLOIRE_FROIDE = lueur(128, [[0, 'rgba(226,236,255,0.95)'], [0.12, 'rgba(150,182,255,0.55)'], [0.5, 'rgba(80,110,220,0.12)'], [1, 'rgba(60,90,220,0)']]);
+export const GLOIRE_NUIT = lueur(128, [[0, 'rgba(240,228,255,0.95)'], [0.12, 'rgba(180,120,255,0.6)'], [0.5, 'rgba(120,50,230,0.16)'], [1, 'rgba(90,40,220,0)']]);

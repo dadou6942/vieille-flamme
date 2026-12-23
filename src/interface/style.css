@@ -236,8 +236,8 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .gardien { grid-column: 1 / -1; justify-self: center; width: min(100%, 560px); margin-top: 12px; }
 .gardien[hidden] { display: none; }
 .gardien b { display: block; font: 400 calc(22px * var(--t))/1 var(--titre); text-align: center; text-shadow: 0 0 4px var(--encre), 0 1px 4px var(--encre); }
-.gardien > div { position: relative; height: 16px; margin-top: 4px; border-radius: 8px; overflow: hidden; background: rgba(7, 11, 26, 0.86); box-shadow: 0 0 0 2px rgba(190, 210, 255, 0.6); }
-.gardien i { position: absolute; inset: 0; border-radius: 8px; translate: calc((var(--p, 1) - 1) * 100%); background: linear-gradient(#f4f8ff, #a9c4ff 50%, #6d8bd2); transition: translate 0.14s linear; }
+.gardien > div { position: relative; height: 16px; margin-top: 4px; border-radius: 8px; overflow: hidden; background: rgba(7, 11, 26, 0.86); box-shadow: 0 0 0 2px rgba(214, 186, 255, 0.6); }
+.gardien i { position: absolute; inset: 0; border-radius: 8px; translate: calc((var(--p, 1) - 1) * 100%); background: linear-gradient(#efe2ff, #b67cff 46%, #7a3ede); transition: translate 0.14s linear; }
 
 .indice, .lieu {
   position: absolute;

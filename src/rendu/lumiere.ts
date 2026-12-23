@@ -6,11 +6,12 @@ const K = 0.5;
 const RAYON_MAX = 340;
 
 const HALO = lueur(256, [
-  [0, 'rgba(255,222,164,1)'], [0.3, 'rgba(255,200,130,0.96)'], [0.6, 'rgba(250,172,102,0.86)'], [0.84, 'rgba(236,150,92,0.6)'],
-  [0.95, 'rgba(220,144,100,0.3)'], [1, 'rgba(200,140,110,0)'],
+  // au pied de la flamme, presque blanc : c'est là que les choses ont leur vraie couleur
+  [0, 'rgba(255,248,226,1)'], [0.13, 'rgba(255,232,186,1)'], [0.34, 'rgba(255,202,118,0.98)'], [0.62, 'rgba(255,166,78,0.92)'],
+  [0.83, 'rgba(238,122,74,0.7)'], [0.95, 'rgba(176,86,116,0.34)'], [1, 'rgba(120,80,160,0)'],
 ]);
-const POINT = lueur(64, [[0, 'rgba(255,196,112,1)'], [0.45, 'rgba(250,160,84,0.5)'], [1, 'rgba(230,140,80,0)']]);
-const POINT_FROID = lueur(64, [[0, 'rgba(206,222,255,1)'], [0.45, 'rgba(160,188,255,0.45)'], [1, 'rgba(130,160,240,0)']]);
+const POINT = lueur(64, [[0, 'rgba(255,204,120,1)'], [0.45, 'rgba(255,156,70,0.55)'], [1, 'rgba(226,104,80,0)']]);
+const POINT_FROID = lueur(64, [[0, 'rgba(214,240,255,1)'], [0.45, 'rgba(140,204,255,0.5)'], [1, 'rgba(90,150,250,0)']]);
 
 /** Trace l'ombre portée d'un rectangle, vue depuis (lx, ly). */
 function ombre(c: Pinceau, r: Rect, lx: number, ly: number): void {

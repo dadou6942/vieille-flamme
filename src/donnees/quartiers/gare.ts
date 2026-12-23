@@ -13,7 +13,7 @@ export const GARE: Quartier = {
   danger: 'Des trains passent encore, à l’heure',
   gardien: 'chef',
   ouverture: 45,
-  nuit: [146, 158, 208],
+  nuit: [96, 108, 226],
   largeur: 2800,
   hauteur: 2560,
   depart: { x: 1400, y: 2350 },

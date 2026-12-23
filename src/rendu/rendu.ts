@@ -21,7 +21,7 @@ import { Gare } from './gare';
 import { Jardins } from './jardins';
 import type { Lieu } from './lieu';
 import { Lumiere, type Fanal } from './lumiere';
-import { AMBRE, AMBRE_CLAIR, ENCRE, FROID, GLOIRE, GLOIRE_FROIDE, SANG, type Pinceau } from './outils';
+import { AMBRE, AMBRE_CLAIR, ENCRE, FROID, GLOIRE, GLOIRE_FROIDE, GLOIRE_NUIT, NUIT, SANG, type Pinceau } from './outils';
 import { Particules } from './particules';
 import { Place } from './place';
 import { Silhouettes, type Image } from './silhouettes';
@@ -562,12 +562,13 @@ export class Rendu {
       for (let x = x0; x < Math.min(this.gx + this.vl, this.quartier.largeur); x += DALLE) c.drawImage(this.decor.paves, x, y, DALLE + 0.6, DALLE + 0.6);
     }
     c.restore();
+    c.drawImage(this.decor.lavis, 0, 0, this.quartier.largeur, this.quartier.hauteur);
     for (const t of this.decor.taches) if (this.visible(t.x, t.y, t.l, t.h)) c.drawImage(t.toile, t.x, t.y, t.l, t.h);
     // le quai : au-delà, l'eau noire
     c.strokeStyle = '#05070f';
     c.lineWidth = 10;
     c.strokeRect(2, 2, this.quartier.largeur - 4, this.quartier.hauteur - 4);
-    c.strokeStyle = '#6a7592';
+    c.strokeStyle = '#cbbcb4';
     c.lineWidth = 2;
     c.strokeRect(10, 10, this.quartier.largeur - 20, this.quartier.hauteur - 20);
   }
@@ -583,7 +584,7 @@ export class Rendu {
 
   /** Les ombres longues qui s'ouvrent en éventail autour de la lanterne. */
   private dessinerOmbresPortees(c: Pinceau, p: Partie, alpha: number, jx: number, jy: number): void {
-    c.fillStyle = 'rgba(4,5,12,0.62)';
+    c.fillStyle = 'rgba(24,8,46,0.5)';
     const eventail = (x: number, y: number, demi: number, longueur: number, force: number): void => {
       const dx = x - jx;
       const dy = y - jy;
@@ -1004,7 +1005,7 @@ export class Rendu {
         if (this.entree <= 0.02 || e.maitre.altitude) continue;
         c.globalAlpha = (0.32 + 0.1 * Math.sin(this.horloge * 2.3)) * this.entree;
         const V = VIDE[e.type] ?? [46, 128, 124];
-        c.drawImage(GLOIRE_FROIDE, x - V[0], y - V[1], V[0] * 2, V[2]);
+        c.drawImage(GLOIRE_NUIT, x - V[0], y - V[1], V[0] * 2, V[2]);
         taille = (e.type === 'veilleur' ? 2.6 : 1.8) * this.entree;
         if (e.etat === 'geste') taille *= 1.3;
       }
@@ -1237,7 +1238,7 @@ export class Rendu {
       const y = melanger(l.oy, l.y, alpha);
       if (!this.visible(x - 24, y - 24, 48, 48)) continue;
       c.globalAlpha = 0.95;
-      c.drawImage(GLOIRE_FROIDE, x - 24, y - 24, 48, 48);
+      c.drawImage(GLOIRE_NUIT, x - 24, y - 24, 48, 48);
       const a = Math.atan2(l.vy, l.vx);
       c.fillStyle = '#f2f6ff';
       c.beginPath();
@@ -1391,7 +1392,7 @@ export class Rendu {
       const t = e.t / MOUCHEUR.inspiration;
       const verrou = e.t > MOUCHEUR.inspiration - MOUCHEUR.verrou;
       const y0 = e.y - 24;
-      c.strokeStyle = FROID;
+      c.strokeStyle = NUIT;
       c.lineWidth = 1.1;
       c.globalAlpha = 0.6 * t;
       c.beginPath();
@@ -1408,8 +1409,8 @@ export class Rendu {
       const px = -e.viseY;
       const py = e.viseX;
       const pt = (long: number, large: number): [number, number] => [e.x + e.viseX * long + px * large, e.y - 6 + e.viseY * long + py * large];
-      c.globalAlpha = verrou ? 0.22 : 0.1 * t;
-      c.fillStyle = FROID;
+      c.globalAlpha = verrou ? 0.3 : 0.16 * t;
+      c.fillStyle = NUIT;
       c.beginPath();
       c.moveTo(...pt(8, demi));
       c.lineTo(...pt(L, demi));

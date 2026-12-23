@@ -3,7 +3,7 @@ import { PROCESSION } from '../donnees/rencontres';
 import { CHUTE } from '../moteur/arsenal';
 import { borner, melanger, vueLibre } from '../moteur/geometrie';
 import type { Partie } from '../moteur/partie';
-import { AMBRE, AMBRE_CLAIR, FROID, GLOIRE, GLOIRE_FROIDE, type Pinceau } from './outils';
+import { AMBRE, AMBRE_CLAIR, GLOIRE, GLOIRE_FROIDE, NUIT, NUIT_CLAIRE, type Pinceau } from './outils';
 
 const T = Math.PI * 2;
 
@@ -144,7 +144,7 @@ export function dessinerFils({ c, p, t, visible }: Regard): void {
       const long = JUMELLES.vitesse * JUMELLES.balayage * reste;
       const px = (b.x - a.x) / (L || 1);
       const py = (b.y - a.y) / (L || 1);
-      c.fillStyle = FROID;
+      c.fillStyle = NUIT;
       c.globalAlpha = 0.09 * tension;
       c.beginPath();
       c.moveTo(a.x, a.y);
@@ -152,7 +152,7 @@ export function dessinerFils({ c, p, t, visible }: Regard): void {
       c.lineTo(b.x + a.viseX * long, b.y + a.viseY * long);
       c.lineTo(a.x + a.viseX * long, a.y + a.viseY * long);
       c.fill();
-      c.strokeStyle = FROID;
+      c.strokeStyle = NUIT;
       c.lineWidth = 1.6;
       c.globalAlpha = 0.5 * tension;
       c.beginPath();
@@ -183,12 +183,12 @@ export function dessinerFils({ c, p, t, visible }: Regard): void {
       c.stroke();
     };
     if (tension > 0) {
-      c.strokeStyle = FROID;
+      c.strokeStyle = NUIT;
       c.globalAlpha = 0.4 * tension;
       c.lineWidth = 8;
       trace();
     }
-    c.strokeStyle = tension > 0 ? '#f2f6ff' : FROID;
+    c.strokeStyle = tension > 0 ? NUIT_CLAIRE : NUIT;
     c.globalAlpha = 0.5 + 0.5 * tension;
     c.lineWidth = 1.1 + 1.5 * tension;
     trace();

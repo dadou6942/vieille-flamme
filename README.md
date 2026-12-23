@@ -18,6 +18,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 6. Nouveaux quartiers | Les Canaux, la Gare morte, le Champ des cloches, les Hauts Jardins, chacun avec son danger et son gardien | En ligne (0.6) |
 | 7. Entre les nuits | Vitrail, trente étoiles, carnet des ombres, deux habitants de plus, nuit blanche | En ligne (0.7) |
 | 8. L’histoire | La dernière nuit, sur la Grand-Place, et une vraie fin | En ligne (1.0) |
+| 9. Les couleurs | Une rue qui n’est plus grise : la pierre, les toits et la lumière repeints, une teinte par quartier | En ligne (1.1) |
 
 ## Jouer
 
@@ -161,6 +162,15 @@ Refaite après l’étape 3, qui la montrait vieillie : une seule police ancienn
 - **En jeu, tout part de la médaille du niveau** : la vie et la cire s’y accrochent. Un conseil est une étiquette ; une phrase du récit reste gravée sur la rue.
 - **La taille de l’écran se relit à chaque image** (`src/ecran.ts`). Sur iPhone, Safari annonce une rotation avant d’en connaître le résultat, et peut mesurer la page trop courte de la hauteur de la barre d’état : l’image s’étirait, avec une bande vide en bas. Un test joue ce scénario. Et comme rien ne se dessine hors de la page, la racine fait `100vh` quand le jeu est installé : la page grandit alors à tout l’écran une demi-seconde après l’ouverture ([mesures et explication](https://github.com/LivingSparks10/ios-pwa-status-bar-gap)).
 - **Ce qui a été regardé** : l’organisation des écrans de jeux de téléphone récents (Survivor.io, Archero 2, Bonfire Survivors, Pokémon JCC Pocket, mo.co) et la sobriété de *Hollow Knight: Silksong* et de *Warhammer Survivors*. Des principes seulement : aucun visuel, icône, texte ou nom n’en vient.
+
+### Les couleurs
+
+La rue paraissait grise et fade. Mesuré sur des captures, l’accueil avait moitié plus de couleur que le jeu. Trois causes : les pierres étaient peintes déjà bleues, et l’ambre multiplié par du bleu donne du taupe, pas de l’or ; le sol, les murs et les toits avaient la même teinte et la même clarté ; le pavé avait partout le même contraste, ce qui faisait un bruit gris.
+
+- **Les choses sont peintes de leurs vraies couleurs, et la lumière fait le reste** (`src/rendu/couleurs.ts`). Pierre blonde, tuiles, cuivre, herbe : la nuit les noie dans son bleu, la lanterne les leur rend. La flamme est claire au pied, dorée, puis terre cuite au bord.
+- **Chaque quartier a sa teinte de nuit et ses toits** : outremer aux Cendres, bleu canard aux Canaux, indigo à la Gare, vert d’eau au Champ des cloches, lavande aux Hauts Jardins.
+- **Le violet est à la Nuit.** Les yeux, les coups annoncés, la vie d’un gardien. Le bleu pâle ne dit plus qu’une chose : une lampe attend. L’ambre reste la seule couleur chaude.
+- **La rue n’est pas plus sombre qu’avant** : la clarté moyenne est la même, c’est la couleur qui monte, de 0,14 à 0,24 environ. Et le calcul est le même : une image de plus à poser au sol.
 
 ### La finition
 

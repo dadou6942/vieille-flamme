@@ -1,6 +1,7 @@
 import type { Batiment, Quartier } from '../donnees/quartier';
 import { Alea } from '../moteur/alea';
 import { beffroi, gare, haie, muret, serre, wagon } from './batisses';
+import { BUIS, GRAVIER, HERBE, lavis, PALETTES, PIERRE_CLAIRE, teindre, type Palette } from './couleurs';
 import { calque, ENCRE, type Pinceau } from './outils';
 
 const RES = 1.6;
@@ -39,10 +40,10 @@ function gravure(c: Pinceau, a: Alea, x0: number, y0: number, x1: number, y1: nu
 export const DALLE = 480;
 
 /** Pavés gravés en queue de paon, raccordés sur les quatre bords. */
-export function dalleDePaves(): HTMLCanvasElement {
+export function dalleDePaves({ pierres, joint }: Palette): HTMLCanvasElement {
   const k = calque(DALLE, DALLE, RES);
   const c = k.c;
-  c.fillStyle = '#1d2233';
+  c.fillStyle = joint;
   c.fillRect(0, 0, DALLE, DALLE);
   const L = 96;
   const H = 40;
@@ -55,7 +56,7 @@ export function dalleDePaves(): HTMLCanvasElement {
       const cy = r * H;
       // même éventail de part et d'autre du raccord
       const a = new Alea(7000 + ((r + rangs) % rangs) * 97 + ((i + colonnes) % colonnes) * 13);
-      c.fillStyle = '#1d2233';
+      c.fillStyle = joint;
       c.beginPath();
       c.arc(cx, cy, R, 0, T);
       c.fill();
@@ -67,10 +68,11 @@ export function dalleDePaves(): HTMLCanvasElement {
           const jeu = 0.9 / r1;
           const a0 = Math.PI + (m / n) * Math.PI + jeu + a.entre(0, 0.5) / r1;
           const a1 = Math.PI + ((m + 1) / n) * Math.PI - jeu - a.entre(0, 0.5) / r1;
-          const v = 132 + a.entier(40) - q * 3;
+          const [vr, vv, vb] = pierres[a.entier(pierres.length)]!;
+          const v = 0.9 + a.suivant() * 0.16 - q * 0.012;
           const e0 = r0 + a.entre(0, 1.2);
           const e1 = r1 - a.entre(0, 1.4);
-          c.fillStyle = `rgb(${v},${v + 3},${v + 14})`;
+          c.fillStyle = `rgb(${vr * v},${vv * v},${vb * v})`;
           c.beginPath();
           c.arc(cx, cy, e1, a0 + 0.8 / e1, a1 - 0.8 / e1);
           c.lineTo(cx + Math.cos(a1) * (e1 - 1.6), cy + Math.sin(a1) * (e1 - 1.6));
@@ -80,7 +82,7 @@ export function dalleDePaves(): HTMLCanvasElement {
           c.lineTo(cx + Math.cos(a0) * (e1 - 1.6), cy + Math.sin(a0) * (e1 - 1.6));
           c.fill();
           // hachures du côté de l'ombre
-          c.strokeStyle = 'rgba(14,17,32,0.55)';
+          c.strokeStyle = 'rgba(52,38,70,0.34)';
           c.lineWidth = 0.65;
           const tailles = 2 + a.entier(3);
           c.beginPath();
@@ -203,13 +205,13 @@ function fenetreGothique(c: Pinceau, x: number, y: number, l: number, h: number)
 }
 
 function dessinerFenetre(c: Pinceau, f: Fenetre): void {
-  c.fillStyle = '#5a647f';
+  c.fillStyle = '#b3a4a2';
   fenetreGothique(c, f.x - 1.8, f.y - 2.4, f.l + 3.6, f.h + 3.6);
   c.fill();
   c.fillStyle = ENCRE;
   fenetreGothique(c, f.x, f.y, f.l, f.h);
   c.fill();
-  c.strokeStyle = '#39415a';
+  c.strokeStyle = '#6d6278';
   c.lineWidth = 0.8;
   c.beginPath();
   c.moveTo(f.x + f.l / 2, f.y + 1);
@@ -259,9 +261,9 @@ function cheminee(c: Pinceau, a: Alea, x: number, y: number): void {
   c.lineTo(x + 25, y + 24);
   c.lineTo(x, y + 18);
   c.fill();
-  c.fillStyle = '#333b52';
+  c.fillStyle = '#6f6472';
   c.fillRect(x, y + 5, 14, 13);
-  c.fillStyle = '#59637e';
+  c.fillStyle = '#b0a09e';
   c.fillRect(x - 1.5, y, 17, 6);
   c.fillStyle = ENCRE;
   c.fillRect(x + 2, y + 1.6, 4, 2.6);
@@ -272,7 +274,7 @@ function cheminee(c: Pinceau, a: Alea, x: number, y: number): void {
   c.strokeRect(x, y + 5, 14, 13);
 }
 
-function batir(b: Batiment, graine: number): BatimentDessine {
+function batir(b: Batiment, graine: number, palette: Palette): BatimentDessine {
   const marge = 6;
   const k = calque(b.l + marge * 2, b.h + marge * 2, RES);
   const c = k.c;
@@ -285,6 +287,7 @@ function batir(b: Batiment, graine: number): BatimentDessine {
   const propre = { gare, wagon, beffroi, muret, serre, haie, maison: null, halle: null, eglise: null }[b.type];
   if (propre) {
     propre(c, a, b, fenetres);
+    teindre(k.toile, b.type === 'haie' ? BUIS : PIERRE_CLAIRE);
     return { b, toile: k.toile, marge, fenetres };
   }
 
@@ -293,8 +296,10 @@ function batir(b: Batiment, graine: number): BatimentDessine {
 
   // toit : versant nord, versant sud
   const faite = toit * 0.4;
-  tuiles(c, a, 0, 0, b.l, faite, '#2b3247', 'rgba(5,7,15,0.75)');
-  tuiles(c, a, 0, faite, b.l, toit - faite, '#465069', 'rgba(8,10,22,0.7)');
+  const [ombre, soleil] = palette.toits[graine % palette.toits.length]!;
+  const mur = palette.murs[graine % palette.murs.length]!;
+  tuiles(c, a, 0, 0, b.l, faite, ombre, 'rgba(16,8,34,0.6)');
+  tuiles(c, a, 0, faite, b.l, toit - faite, soleil, 'rgba(24,12,44,0.55)');
   c.fillStyle = ENCRE;
   c.fillRect(0, faite - 1.6, b.l, 3.4);
   c.strokeStyle = ENCRE;
@@ -306,7 +311,7 @@ function batir(b: Batiment, graine: number): BatimentDessine {
     c.lineTo(x + 3, faite);
     c.fill();
   }
-  c.strokeStyle = 'rgba(150,164,200,0.45)';
+  c.strokeStyle = 'rgba(255,244,230,0.5)';
   c.lineWidth = 0.8;
   gravure(c, a, 2, faite + 3, b.l - 2, faite + 3, 0.3);
 
@@ -324,7 +329,7 @@ function batir(b: Batiment, graine: number): BatimentDessine {
       c.lineTo(x + 11, y - 9);
       c.lineTo(x + 27, y + 9);
       c.fill();
-      c.fillStyle = '#39425a';
+      c.fillStyle = mur;
       c.fillRect(x, y + 6, 22, 20);
       const f = { x: x + 7, y: y + 8, l: 8, h: 14, rang: a.suivant() };
       dessinerFenetre(c, f);
@@ -333,7 +338,7 @@ function batir(b: Batiment, graine: number): BatimentDessine {
   }
 
   // façade
-  c.fillStyle = '#2a3147';
+  c.fillStyle = mur;
   c.fillRect(0, toit, b.l, facade);
   c.strokeStyle = 'rgba(5,7,15,0.55)';
   c.lineWidth = 0.8;
@@ -349,7 +354,7 @@ function batir(b: Batiment, graine: number): BatimentDessine {
   // corniche et son ombre
   c.fillStyle = 'rgba(5,7,15,0.6)';
   c.fillRect(0, toit, b.l, 7);
-  c.fillStyle = '#6a7592';
+  c.fillStyle = '#cbbcb4';
   c.fillRect(-2, toit - 2.5, b.l + 4, 3.4);
   c.fillStyle = ENCRE;
   c.fillRect(-2, toit + 0.9, b.l + 4, 1.4);
@@ -359,7 +364,7 @@ function batir(b: Batiment, graine: number): BatimentDessine {
     // clocher en saillie
     c.fillStyle = ENCRE;
     c.fillRect(m - 50, 8, 100, b.h - 8);
-    tuiles(c, a, m - 47, 10, 94, toit - 26, '#39425a', 'rgba(5,7,15,0.8)');
+    tuiles(c, a, m - 47, 10, 94, toit - 26, ombre, 'rgba(16,8,34,0.7)');
     c.strokeStyle = ENCRE;
     c.lineWidth = 2;
     c.beginPath();
@@ -370,13 +375,13 @@ function batir(b: Batiment, graine: number): BatimentDessine {
     c.lineTo(m, toit * 0.42);
     c.lineTo(m + 47, toit - 16);
     c.stroke();
-    c.fillStyle = '#343c55';
+    c.fillStyle = mur;
     c.fillRect(m - 47, toit - 16, 94, facade + 16);
     c.strokeStyle = 'rgba(5,7,15,0.55)';
     c.lineWidth = 0.8;
     for (let y = toit - 8; y < b.h; y += 8) gravure(c, a, m - 47, y, m + 47, y, 0.4);
     // rosace
-    c.fillStyle = '#6a7592';
+    c.fillStyle = '#cbbcb4';
     c.beginPath();
     c.arc(m, toit + 14, 21, 0, T);
     c.fill();
@@ -384,7 +389,7 @@ function batir(b: Batiment, graine: number): BatimentDessine {
     c.beginPath();
     c.arc(m, toit + 14, 18.5, 0, T);
     c.fill();
-    c.strokeStyle = '#5a647f';
+    c.strokeStyle = '#b3a4a2';
     c.lineWidth = 1.2;
     for (let i = 0; i < 12; i++) {
       c.beginPath();
@@ -398,7 +403,7 @@ function batir(b: Batiment, graine: number): BatimentDessine {
     fenetres.push({ x: m - 15, y: toit - 1, l: 30, h: 30, rang: 0.9, ronde: true });
     // portail
     for (let i = 3; i >= 0; i--) {
-      c.fillStyle = i % 2 ? '#5a647f' : ENCRE;
+      c.fillStyle = i % 2 ? '#b3a4a2' : ENCRE;
       fenetreGothique(c, m - 13 - i * 2.4, b.h - 42 - i * 2.6, 26 + i * 4.8, 42 + i * 2.6);
       c.fill();
     }
@@ -409,7 +414,7 @@ function batir(b: Batiment, graine: number): BatimentDessine {
         const f = { x: x - 7, y: toit + 16, l: 14, h: 48, rang: a.entre(0.2, 1) };
         dessinerFenetre(c, f);
         fenetres.push(f);
-        c.fillStyle = '#4a546e';
+        c.fillStyle = '#8f7f86';
         c.fillRect(x + s * 22 - 4, toit + 4, 8, facade - 4);
         c.fillStyle = ENCRE;
         c.fillRect(x + s * 22 + 2.4, toit + 4, 1.8, facade - 4);
@@ -429,20 +434,20 @@ function batir(b: Batiment, graine: number): BatimentDessine {
     for (let i = 0; i < n; i++) {
       const x = ((i + 0.5) * b.l) / n;
       if (i === porte) {
-        c.fillStyle = '#5a647f';
+        c.fillStyle = '#b3a4a2';
         fenetreGothique(c, x - 11, b.h - 36, 22, 36);
         c.fill();
         c.fillStyle = '#0d111e';
         fenetreGothique(c, x - 9, b.h - 33.5, 18, 33.5);
         c.fill();
-        c.strokeStyle = '#2a3147';
+        c.strokeStyle = '#54495e';
         c.lineWidth = 0.8;
         for (const d of [-4, 0, 4]) gravure(c, a, x + d, b.h - 26, x + d, b.h, 0.2);
         continue;
       }
       if (a.suivant() < 0.16) {
         // fenêtre condamnée
-        c.fillStyle = '#4a546e';
+        c.fillStyle = '#8f7f86';
         c.fillRect(x - 7, toit + 15, 14, 23);
         c.strokeStyle = ENCRE;
         c.lineWidth = 1.2;
@@ -488,7 +493,7 @@ function taches(q: Quartier): Tache[] {
         else c.lineTo(x, y);
       }
       c.closePath();
-      c.fillStyle = 'rgba(16,20,38,0.88)';
+      c.fillStyle = 'rgba(58,54,104,0.86)';
       c.fill();
       c.save();
       c.clip();
@@ -528,7 +533,7 @@ function taches(q: Quartier): Tache[] {
       const c = k.c;
       c.fillStyle = '#0c1020';
       c.fillRect(1, 1, 28, 20);
-      c.fillStyle = '#5d6782';
+      c.fillStyle = '#b0a4a6';
       for (let i = 0; i < 6; i++) c.fillRect(3 + i * 4.4, 3, 2, 16);
       return k;
     })()],
@@ -604,7 +609,7 @@ export function puits(): HTMLCanvasElement {
   c.beginPath();
   c.ellipse(0, 2, 31, 25, 0, 0, T);
   c.fill();
-  c.fillStyle = '#59637e';
+  c.fillStyle = '#b0a09e';
   c.beginPath();
   c.ellipse(0, -4, 28, 21, 0, 0, T);
   c.fill();
@@ -644,12 +649,16 @@ export class Decor {
   readonly batiments: ReturnType<typeof batir>[];
   readonly taches: Tache[];
   readonly arbres = [1, 2, 3, 4].map((g) => arbreMort(g * 31));
-  readonly puits = puits();
+  readonly puits = teindre(puits(), PIERRE_CLAIRE);
   readonly eau = eauNoire();
+  /** Les grandes nuances du sol, d'un bout à l'autre du quartier. */
+  readonly lavis: HTMLCanvasElement;
 
   constructor(readonly quartier: Quartier) {
-    this.paves = quartier.sol === 'pre' ? dalleDePre() : quartier.sol === 'gravier' ? dalleDeGravier() : dalleDePaves();
-    this.batiments = quartier.batiments.map((b, i) => batir(b, 900 + i * 17));
+    const palette = PALETTES[quartier.id];
+    this.paves = quartier.sol === 'pre' ? teindre(dalleDePre(), HERBE) : quartier.sol === 'gravier' ? teindre(dalleDeGravier(), GRAVIER) : dalleDePaves(palette);
+    this.batiments = quartier.batiments.map((b, i) => batir(b, 900 + i * 17, palette));
+    this.lavis = lavis(quartier, new Alea(77));
     this.taches = taches(quartier);
   }
 }
@@ -658,14 +667,14 @@ export class Decor {
 function eauNoire(): HTMLCanvasElement {
   const k = calque(240, 240, RES);
   const a = new Alea(12);
-  k.c.fillStyle = '#39456b';
+  k.c.fillStyle = '#4f8296';
   k.c.fillRect(0, 0, 240, 240);
   k.c.lineWidth = 1.2;
   for (let i = 0; i < 34; i++) {
     const x = a.entre(6, 180);
     const y = a.entre(6, 234);
     const l = a.entre(14, 52);
-    k.c.strokeStyle = `rgba(176,194,240,${a.entre(0.3, 0.7)})`;
+    k.c.strokeStyle = `rgba(206,244,248,${a.entre(0.3, 0.75)})`;
     k.c.beginPath();
     k.c.moveTo(x, y);
     k.c.quadraticCurveTo(x + l / 2, y - 3, x + l, y);

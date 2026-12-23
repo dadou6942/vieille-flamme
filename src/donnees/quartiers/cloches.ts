@@ -18,7 +18,7 @@ export const CLOCHES: Quartier = {
   danger: 'Les cloches tombées répondent aux combats',
   gardien: 'bourdon',
   ouverture: 75,
-  nuit: [142, 178, 204],
+  nuit: [76, 144, 204],
   sol: 'pre',
   largeur: 2800,
   hauteur: 2600,

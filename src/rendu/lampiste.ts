@@ -54,7 +54,7 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string, libre
 
   // manteau
   // un bleu de drap, pas de l'encre : on ne le confond jamais avec une ombre
-  c.fillStyle = '#35447a';
+  c.fillStyle = '#4a64d2';
   c.beginPath();
   c.moveTo(-5, -30);
   c.quadraticCurveTo(-10, -18, -11.5 - traine, -4 + m);
@@ -85,7 +85,7 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string, libre
   // bras et perche
   const l = lanterne({ ...p, sens: 1 });
   const py = -l.y > 22 ? -43 : l.y - 9;
-  c.strokeStyle = '#2a3663';
+  c.strokeStyle = '#33479b';
   c.lineWidth = 3;
   c.beginPath();
   c.moveTo(3, -25);
@@ -118,7 +118,7 @@ export function dessinerLampiste(c: Pinceau, p: Pose, lueurFlamme: string, libre
   c.quadraticCurveTo(4.6, -27, 1, -26.4);
   c.quadraticCurveTo(-3, -26.8, -4, -30.6);
   c.fill();
-  c.fillStyle = '#232d54';
+  c.fillStyle = '#2f43a0';
   c.beginPath();
   c.ellipse(0.4, -35.4, 9.4, 2.3, 0.06, 0, T);
   c.fill();

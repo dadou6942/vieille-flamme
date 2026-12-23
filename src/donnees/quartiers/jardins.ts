@@ -17,7 +17,7 @@ export const JARDINS: Quartier = {
   danger: 'Des statues bougent, hors de ta lumière',
   gardien: 'tailleuse',
   ouverture: 110,
-  nuit: [160, 166, 210],
+  nuit: [114, 116, 226],
   sol: 'gravier',
   largeur: 2800,
   hauteur: 2600,

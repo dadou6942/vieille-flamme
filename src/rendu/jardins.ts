@@ -2,8 +2,9 @@ import type { Quartier } from '../donnees/quartier';
 import { Alea } from '../moteur/alea';
 import { melanger } from '../moteur/geometrie';
 import type { Regard } from './effets';
+import { BUIS, MARBRE, PIERRE_CLAIRE, teindre } from './couleurs';
 import type { Lieu } from './lieu';
-import { calque, ENCRE, GLOIRE_FROIDE, type Pinceau } from './outils';
+import { calque, ENCRE, GLOIRE_NUIT, type Pinceau } from './outils';
 
 const T = Math.PI * 2;
 const L = 92;
@@ -123,7 +124,7 @@ function figure(modele: number, leve: number): HTMLCanvasElement {
   c.lineTo(1, -58);
   c.lineTo(6, -48);
   c.stroke();
-  return k.toile;
+  return teindre(k.toile, MARBRE);
 }
 
 /** Le grand bassin : une vasque, et une nymphe qui n'a plus d'eau à verser. */
@@ -182,7 +183,7 @@ function fontaine(): HTMLCanvasElement {
   c.ellipse(0, -47, 25, 7.5, 0, 0, T);
   c.fill();
   c.drawImage(figure(1, 0), -23, -112, 46, 64);
-  return k.toile;
+  return teindre(k.toile, PIERRE_CLAIRE);
 }
 
 /** Une pelouse : le pré, coupé ras, ses bandes de tonte et sa bordure de buis. */
@@ -239,7 +240,7 @@ function pelouse(l: number, h: number, graine: number): HTMLCanvasElement {
       c.fill();
     }
   }
-  return k.toile;
+  return teindre(k.toile, BUIS);
 }
 
 function socle(): HTMLCanvasElement {
@@ -264,7 +265,7 @@ function socle(): HTMLCanvasElement {
   c.moveTo(-9, 10);
   c.lineTo(9, 10);
   c.stroke();
-  return k.toile;
+  return teindre(k.toile, PIERRE_CLAIRE);
 }
 
 /** Les Hauts Jardins : pelouses, bassin, socles, et celles qui en descendent. */
@@ -313,7 +314,7 @@ export class Jardins implements Lieu {
     for (const s of p.statues?.statues ?? []) {
       if (s.geste <= 0 || !visible(s.x, s.y - 50, 60)) continue;
       c.globalAlpha = 0.5 + 0.3 * Math.sin(t * 20);
-      c.drawImage(GLOIRE_FROIDE, s.x - 24, s.y - 102, 48, 48);
+      c.drawImage(GLOIRE_NUIT, s.x - 24, s.y - 102, 48, 48);
     }
     c.globalAlpha = 1;
   }

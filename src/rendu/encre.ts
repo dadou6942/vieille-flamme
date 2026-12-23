@@ -1,4 +1,4 @@
-import { calque, ENCRE, FROID, lueur, teinter, type Pinceau } from './outils';
+import { calque, ENCRE, lueur, NUIT, teinter, type Pinceau } from './outils';
 
 /** Pixels par unité des silhouettes cuites d'avance. */
 export const RES = 2.2;
@@ -34,7 +34,7 @@ export function cuire(l: number, h: number, ax: number, ay: number, dessin: (c: 
     c.save();
     if (c === lune.c) c.translate(ax, ay);
     else c.globalCompositeOperation = 'destination-over';
-    c.fillStyle = 'rgba(4,5,12,0.62)';
+    c.fillStyle = 'rgba(20,6,40,0.55)';
     c.beginPath();
     c.ellipse(0, 0, sol, sol * 0.38, 0, 0, T);
     c.fill();
@@ -63,10 +63,10 @@ export function yeux(dessin: (c: Pinceau) => void): HTMLCanvasElement {
   const k = calque(26, 16, 3);
   k.c.translate(13, 8);
   k.c.globalAlpha = 0.5;
-  k.c.drawImage(lueur(64, [[0, 'rgba(120,160,255,0.75)'], [0.4, 'rgba(90,130,240,0.22)'], [1, 'rgba(60,90,200,0)']]), -12, -8, 24, 16);
+  k.c.drawImage(lueur(64, [[0, 'rgba(172,110,255,0.85)'], [0.4, 'rgba(140,70,240,0.28)'], [1, 'rgba(90,40,200,0)']]), -12, -8, 24, 16);
   k.c.globalAlpha = 1;
-  k.c.fillStyle = '#e8f0ff';
-  k.c.shadowColor = FROID;
+  k.c.fillStyle = '#f3eaff';
+  k.c.shadowColor = NUIT;
   k.c.shadowBlur = 6;
   dessin(k.c);
   return k.toile;
