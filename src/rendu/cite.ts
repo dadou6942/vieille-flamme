@@ -2,6 +2,8 @@ import type { IdHabitant, IdMonument } from '../donnees/cite';
 import { CONSTELLATIONS } from '../donnees/etoiles';
 import { Alea } from '../moteur/alea';
 import { borner, melanger } from '../moteur/geometrie';
+import type { Panorama } from './gl/moteur';
+import { PinceauGL } from './gl/pinceau';
 import { dessinerLampiste, lanterne, type Pose } from './lampiste';
 import { calque, ENCRE, lueur, type Calque, type Pinceau } from './outils';
 
@@ -76,8 +78,11 @@ export class VueCite {
     this.montre = lampes;
   }
 
-  /** `eau` : hauteur de l'eau à l'écran (0 = haut, 1 = bas) ; `haut` : pixels à laisser au-dessus des flèches. */
-  dessiner(c: Pinceau, l: number, h: number, dpr: number, dt: number, e: EtatCite, eau: number, haut: number): void {
+  /**
+   * `eau` : hauteur de l'eau à l'écran (0 = haut, 1 = bas) ; `haut` : pixels à laisser au-dessus des flèches.
+   * `refleter` : la carte graphique peint le ciel et l'eau elle-même.
+   */
+  dessiner(c: Pinceau, l: number, h: number, dpr: number, dt: number, e: EtatCite, eau: number, haut: number, refleter?: (v: Panorama) => Pinceau): void {
     this.horloge += dt;
     this.pas = dt;
     const s0 = Math.min(l / LARGE, h / 640);
@@ -102,14 +107,20 @@ export class VueCite {
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.peindreCiel(c, l, h, ox, oy, s, e);
+    this.peindreCiel(c, l, h, ox, oy, s, e, !!refleter);
     c.setTransform(dpr * s, 0, 0, dpr * s, ox * dpr, oy * dpr);
     const f = this.fond!;
     c.drawImage(f.toile, -f.l / 2, -HAUT, f.l, f.h);
     this.prolonger(c, l / s / 2);
     if (e.jour) this.dorer(c, e.jour, l / s / 2);
     this.eclairer(c, e);
-    this.peindreEau(c, l / s, (h - oy) / s, e);
+    if (refleter) {
+      c = refleter({
+        eau: (oy + 4 * s) * dpr, unite: s * dpr, soleil: [(ox + 34 * s) * dpr, (oy - 372 * s) * dpr, 78 * s * dpr],
+        chaud: Math.max(borner(e.aubes / 6, 0, 1), e.jour ?? 0), jour: e.jour ?? 0, eclat: this.cuites / Math.max(1, this.fenetres.length),
+      });
+      c.setTransform(dpr * s, 0, 0, dpr * s, ox * dpr, oy * dpr);
+    } else this.peindreEau(c, l / s, (h - oy) / s, e);
     this.peindreQuai(c, l / s, (h - oy) / s, e.jour ?? 0, e.libre ?? false);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.peindreCendres(c, l, h);
@@ -681,10 +692,20 @@ export class VueCite {
   private eclairer(c: Pinceau, e: EtatCite): void {
     const t = this.horloge;
     const n = this.nombre(Math.floor(this.montre));
-    if (n !== this.cuites) this.cuireFenetres(n);
+    const direct = c instanceof PinceauGL;
+    if (direct) this.cuites = n;
+    else if (n !== this.cuites) this.cuireFenetres(n);
     const poser = (k: Calque): void => c.drawImage(k.toile, -k.l / 2, -k.h, k.l, k.h);
     c.globalAlpha = 1;
-    poser(this.vitres!);
+    if (direct) {
+      // la carte graphique peut les peindre une à une : chacune a sa bougie
+      for (let i = 0; i < n; i++) {
+        const f = this.fenetres[i]!;
+        c.fillStyle = TEINTES_FENETRE[i % TEINTES_FENETRE.length]!;
+        this.baie(c, f.x, f.y, f.l, f.h, f.arc);
+        c.fill();
+      }
+    } else poser(this.vitres!);
     // une fenêtre sur neuf vacille : quelqu'un marche devant une bougie
     c.fillStyle = '#2a1c1c';
     for (let i = 0; i < n; i += 9) {
@@ -776,7 +797,10 @@ export class VueCite {
       c.fillStyle = g;
       c.fillRect(-260, -340, 520, 340);
     }
-    poser(this.halos!);
+    if (direct) for (let i = 0; i < n; i += 2) {
+      const f = this.fenetres[i]!;
+      this.feu(c, f.x + f.l / 2, f.y + f.h / 2, 9 + f.l * 2.4, 0.4 + 0.05 * Math.sin(t * 3 + f.phase * 7));
+    } else poser(this.halos!);
     // les dernières allumées se remarquent
     if (e.lampes > this.montre) for (let i = Math.max(0, n - 4); i < n; i++) {
       const f = this.fenetres[i]!;
@@ -934,7 +958,19 @@ export class VueCite {
     c.restore();
   }
 
-  private peindreCiel(c: Pinceau, l: number, h: number, ox: number, oy: number, s: number, e: EtatCite): void {
+  private peindreCiel(c: Pinceau, l: number, h: number, ox: number, oy: number, s: number, e: EtatCite, nu = false): void {
+    const x = ox + 34 * s;
+    const y = oy - 372 * s;
+    const r = 78 * s;
+    const jour = e.jour ?? 0;
+    if (!nu) this.peindreFondDuCiel(c, l, h, ox, oy, s, e);
+    if (jour > 0) this.leverSoleil(c, x, y, r, jour);
+    c.globalAlpha = 1;
+    if (jour < 1) this.peindreEtoiles(c, ox, oy, s, e.etoiles, 1 - jour);
+    c.globalAlpha = 1;
+  }
+
+  private peindreFondDuCiel(c: Pinceau, l: number, h: number, ox: number, oy: number, s: number, e: EtatCite): void {
     const g = c.createLinearGradient(0, 0, 0, oy);
     g.addColorStop(0, '#080c1d');
     g.addColorStop(0.45, '#1b2750');
@@ -980,10 +1016,6 @@ export class VueCite {
       c.lineTo(x - w * 0.97 + (w * w * 0.5) / r, y + i);
     }
     c.stroke();
-    if (jour > 0) this.leverSoleil(c, x, y, r, jour);
-    c.globalAlpha = 1;
-    if (jour < 1) this.peindreEtoiles(c, ox, oy, s, e.etoiles, 1 - jour);
-    c.globalAlpha = 1;
     // nuages gravés
     c.strokeStyle = 'rgba(150,176,240,0.17)';
     c.lineWidth = 1.1 * s;
@@ -1101,6 +1133,9 @@ export class VueCite {
     c.globalAlpha = 1;
   }
 }
+
+/** Chaque bougie a sa couleur, à peine différente. */
+const TEINTES_FENETRE = ['#ffb551', '#ffc370', '#ffa63e', '#ffbc60', '#ffae49'];
 
 /** Becs de gaz du quai : un de plus toutes les deux lampes. */
 const BECS = [-24, 60, 158, 206, -64];

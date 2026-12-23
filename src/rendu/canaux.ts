@@ -6,6 +6,8 @@ import { borner } from '../moteur/geometrie';
 import { cuire, forme, serie, trait, type Image } from './encre';
 import type { Regard } from './effets';
 import type { Lieu } from './lieu';
+import { declarer } from './gl/matiere';
+import { PinceauGL } from './gl/pinceau';
 import { calque, ENCRE, GLOIRE_FROIDE, type Pinceau } from './outils';
 
 const T = Math.PI * 2;
@@ -110,7 +112,7 @@ function batirPont(p: Pont, graine: number): PontDessine {
     parapet(d.c, -8, -6, p.l + 16, 9);
     borne(d.c, -8, 3);
     borne(d.c, p.l + 8, 3);
-    devant = d.toile;
+    devant = declarer(d.toile, { genre: 'pierre', echelle: RES, lustre: 0.7 });
   } else {
     parapet(c, -4, -8, 7, p.h + 16);
     parapet(c, p.l - 3, -8, 7, p.h + 16);
@@ -119,6 +121,7 @@ function batirPont(p: Pont, graine: number): PontDessine {
   const lanternes = enX
     ? [{ x: p.x - 8, y: p.y - 18 }, { x: p.x + p.l + 8, y: p.y - 18 }, { x: p.x - 8, y: p.y + p.h - 20 }, { x: p.x + p.l + 8, y: p.y + p.h - 20 }]
     : [{ x: p.x - 1, y: p.y - 26 }, { x: p.x + p.l + 1, y: p.y - 26 }, { x: p.x - 1, y: p.y + p.h - 10 }, { x: p.x + p.l + 1, y: p.y + p.h - 10 }];
+  declarer(k.toile, { genre: 'pierre', echelle: RES, lustre: 0.9 });
   return { toile: k.toile, x: p.x - marge, y: p.y - marge, l, h, devant, bas: p.y + p.h, lanternes };
 }
 
@@ -145,7 +148,7 @@ const barque = (graine: number): HTMLCanvasElement => {
   c.moveTo(-22, 8);
   c.lineTo(24, -15);
   c.stroke();
-  return k.toile;
+  return declarer(k.toile, { genre: 'pierre', echelle: 2, lustre: 0.8, force: 4 });
 };
 
 /** Une main qui sort de l'eau. `f` : 0 elle affleure, 1 elle se referme. */
@@ -199,6 +202,11 @@ export class Canaux implements Lieu {
     c.beginPath();
     for (const e of vues) c.rect(e.x, e.y, e.l, e.h);
     c.clip();
+    if (c instanceof PinceauGL) {
+      c.eau(R.jx - 560, R.jy - 900, 1120, 1800, alpha);
+      c.restore();
+      return;
+    }
     c.globalAlpha = alpha;
     const derive = (t * 9) % 240;
     const x0 = Math.floor((R.jx - 560) / 240) * 240;

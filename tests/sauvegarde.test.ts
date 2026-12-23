@@ -94,7 +94,7 @@ describe('les réglages', () => {
   it('arrivent avec leurs valeurs de base, et refusent les impossibles', () => {
     expect(decoder('{"version":5,"nuits":2}').reglages).toEqual(reglagesDeBase());
     const r = decoder(JSON.stringify({ version: VERSION, reglages: { musique: 0, effets: 7, calme: true, grandsTextes: 'oui' } })).reglages;
-    expect(r).toEqual({ musique: 0, effets: 1, calme: true, grandsTextes: false, contours: false });
+    expect(r).toEqual({ musique: 0, effets: 1, calme: true, grandsTextes: false, contours: false, leger: false });
   });
 });
 

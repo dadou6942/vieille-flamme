@@ -184,6 +184,7 @@ export const TEXTES = {
     grandsTextes: { nom: 'Grands textes', effet: 'Tous les mots un peu plus gros' },
     calme: { nom: 'Effets calmes', effet: 'Ni secousses ni éclats' },
     contours: { nom: 'Contours nets', effet: 'Un trait clair autour des ombres' },
+    leger: { nom: 'Image allégée', effet: 'Si le téléphone chauffe ou ralentit' },
     partie: {
       titre: 'Ta partie',
       sous: 'Elle vit sur ce téléphone. Garde ce code dans tes notes : il la rend entière, ici ou ailleurs.',

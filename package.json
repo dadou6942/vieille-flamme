@@ -1,6 +1,6 @@
 {
   "name": "noctambre",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "Jeu de survie en 2D : rallumer les lampes d’une ville noyée dans la Nuit, jusqu’à l’aube.",
@@ -24,6 +24,7 @@
   "dependencies": {
     "@fontsource/bricolage-grotesque": "^5.3.2",
     "@fontsource/im-fell-english": "^5.3.1",
-    "@fontsource/im-fell-english-sc": "^5.3.1"
+    "@fontsource/im-fell-english-sc": "^5.3.1",
+    "earcut": "^3.3.0"
   }
 }

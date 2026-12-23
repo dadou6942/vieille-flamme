@@ -8,11 +8,15 @@ export const NUIT_CLAIRE = '#eadcff';
 /** La vie : seul rouge du jeu, pour qu'on ne la confonde jamais avec la flamme. */
 export const SANG = '#ee5a72';
 
-export type Pinceau = CanvasRenderingContext2D;
+/** Ce dont le jeu se sert pour dessiner. Le canevas le fournit, et le pinceau de la carte graphique aussi. */
+export type Pinceau = Pick<CanvasRenderingContext2D,
+  | 'save' | 'restore' | 'setTransform' | 'translate' | 'scale' | 'rotate' | 'beginPath' | 'moveTo' | 'lineTo' | 'closePath' | 'quadraticCurveTo' | 'bezierCurveTo'
+  | 'arc' | 'ellipse' | 'rect' | 'roundRect' | 'clip' | 'fill' | 'stroke' | 'fillRect' | 'strokeRect' | 'drawImage' | 'setLineDash' | 'createLinearGradient' | 'createRadialGradient'
+  | 'fillStyle' | 'strokeStyle' | 'globalAlpha' | 'lineWidth' | 'lineCap' | 'lineJoin' | 'lineDashOffset' | 'globalCompositeOperation'>;
 
 export interface Calque {
   toile: HTMLCanvasElement;
-  c: Pinceau;
+  c: CanvasRenderingContext2D;
   /** Taille en unités du monde. */
   l: number;
   h: number;

@@ -2,9 +2,11 @@ import type { Batiment, Quartier } from '../donnees/quartier';
 import { Alea } from '../moteur/alea';
 import { beffroi, gare, haie, muret, serre, wagon } from './batisses';
 import { BUIS, GRAVIER, HERBE, lavis, PALETTES, PIERRE_CLAIRE, teindre, type Palette } from './couleurs';
+import { CARTE, declarer, type Pan } from './gl/matiere';
 import { calque, ENCRE, type Pinceau } from './outils';
 
-const RES = 1.6;
+/** Pixels par unité. La carte graphique porte plus fin sans peiner. */
+let RES = 1.6;
 const T = Math.PI * 2;
 
 export interface Fenetre {
@@ -288,6 +290,7 @@ function batir(b: Batiment, graine: number, palette: Palette): BatimentDessine {
   if (propre) {
     propre(c, a, b, fenetres);
     teindre(k.toile, b.type === 'haie' ? BUIS : PIERRE_CLAIRE);
+    declarer(k.toile, { genre: 'pierre', echelle: RES, lustre: b.type === 'serre' || b.type === 'wagon' ? 1 : b.type === 'haie' ? 0.2 : 0.45, force: 4 });
     return { b, toile: k.toile, marge, fenetres };
   }
 
@@ -464,6 +467,13 @@ function batir(b: Batiment, graine: number, palette: Palette): BatimentDessine {
   c.strokeStyle = ENCRE;
   c.lineWidth = 2.6;
   c.strokeRect(-1, -1, b.l + 2, b.h + 2);
+  // deux versants et une façade : chacun regarde ailleurs, et la lumière le sait
+  const pan = (x0: number, y0: number, x1: number, y1: number, px: number, py: number, lustre: number): Pan =>
+    ({ x0: (x0 + marge) / k.l, y0: (y0 + marge) / k.h, x1: (x1 + marge) / k.l, y1: (y1 + marge) / k.h, px, py, lustre });
+  declarer(k.toile, {
+    genre: 'pierre', echelle: RES, force: 3.6, lustre: 0.4,
+    pans: [pan(0, 0, b.l, faite, 0, -0.42, 1), pan(0, faite, b.l, toit, 0, 0.3, 1), pan(0, toit, b.l, b.h, 0, 0.5, 0.35)],
+  });
   return { b, toile: k.toile, marge, fenetres };
 }
 
@@ -482,16 +492,20 @@ function taches(q: Quartier): Tache[] {
     flaque: Array.from({ length: 4 }, () => {
       const k = calque(110, 56, RES);
       const c = k.c;
-      c.beginPath();
       const n = 11;
-      for (let i = 0; i <= n; i++) {
+      const bord = Array.from({ length: n }, (_, i) => {
         const t = (i / n) * T;
         const r = 0.74 + 0.22 * Math.sin(i * 2.3 + a.entre(0, 1));
-        const x = 55 + Math.cos(t) * 50 * r;
-        const y = 28 + Math.sin(t) * 23 * r;
-        if (i === 0) c.moveTo(x, y);
-        else c.lineTo(x, y);
-      }
+        return [55 + Math.cos(t) * 50 * r, 28 + Math.sin(t) * 23 * r] as const;
+      });
+      const milieu = (i: number): [number, number] => {
+        const [p, q] = [bord[i % n]!, bord[(i + 1) % n]!];
+        return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      };
+      // l'eau n'a pas d'angles
+      c.beginPath();
+      c.moveTo(...milieu(n - 1));
+      for (let i = 0; i < n; i++) c.quadraticCurveTo(...bord[i]!, ...milieu(i));
       c.closePath();
       c.fillStyle = 'rgba(58,54,104,0.86)';
       c.fill();
@@ -567,6 +581,7 @@ function taches(q: Quartier): Tache[] {
     const x = a.entre(20, q.largeur - 130);
     const y = a.entre(20, q.hauteur - 80);
     if (q.batiments.some((b) => x < b.x + b.l + 4 && x + k.l > b.x - 4 && y < b.y + b.h + 4 && y + k.h > b.y - 4)) continue;
+    if (modeles.flaque.includes(k)) declarer(k.toile, { genre: 'flaque', echelle: RES });
     res.push({ toile: k.toile, x, y, l: k.l, h: k.h });
   }
   return res;
@@ -644,19 +659,76 @@ export function puits(): HTMLCanvasElement {
   return k.toile;
 }
 
+/** Longueur du motif du quai, et hauteur du mur qui plonge dans l'eau. */
+export const QUAI = { long: 360, haut: 46, large: 14 };
+
+/** Le bord de la ville, vu d'en haut : une margelle de grosses pierres, puis le mur qui descend dans l'eau noire. */
+function murDuQuai(): HTMLCanvasElement {
+  const { long, haut, large } = QUAI;
+  const k = calque(long, haut + large, RES);
+  const { c } = k;
+  const a = new Alea(515);
+  c.fillStyle = ENCRE;
+  c.fillRect(0, 0, long, haut + large);
+  for (let x = 0; x < long; x += 40) {
+    const t = 176 + a.entier(26);
+    c.fillStyle = `rgb(${t},${t - 10},${t - 14})`;
+    c.fillRect(x + 1, 1.4, 38, large - 2.6);
+    c.strokeStyle = 'rgba(14,12,32,0.4)';
+    c.lineWidth = 0.7;
+    for (let i = 0; i < 3; i++) gravure(c, a, x + 24 + i * 3, 3, x + 21 + i * 3, large - 3, 0.3);
+  }
+  for (let r = 0; r < 4; r++) {
+    const y = large + r * 9;
+    const sombre = 1 - r * 0.21;
+    for (let x = -18 * (r % 2); x < long; x += 36) {
+      const t = (118 + a.entier(24)) * sombre;
+      c.fillStyle = `rgb(${t | 0},${(t * 0.93) | 0},${(t * 1.02) | 0})`;
+      c.fillRect(x + 0.9, y + 0.9, 34.2, 7.4);
+    }
+  }
+  // l'algue et l'ombre, au ras de l'eau
+  const g = c.createLinearGradient(0, large + 14, 0, haut + large);
+  g.addColorStop(0, 'rgba(8,16,30,0)');
+  g.addColorStop(0.7, 'rgba(8,18,30,0.82)');
+  g.addColorStop(1, 'rgba(8,18,30,0)');
+  c.globalCompositeOperation = 'source-atop';
+  c.fillStyle = g;
+  c.fillRect(0, large, long, haut);
+  c.globalCompositeOperation = 'destination-out';
+  const f = c.createLinearGradient(0, large + 30, 0, haut + large);
+  f.addColorStop(0, 'rgba(0,0,0,0)');
+  f.addColorStop(1, 'rgba(0,0,0,1)');
+  c.fillStyle = f;
+  c.fillRect(0, large + 30, long, haut);
+  return k.toile;
+}
+
 export class Decor {
+  readonly quai: HTMLCanvasElement;
   readonly paves: HTMLCanvasElement;
   readonly batiments: ReturnType<typeof batir>[];
   readonly taches: Tache[];
-  readonly arbres = [1, 2, 3, 4].map((g) => arbreMort(g * 31));
-  readonly puits = teindre(puits(), PIERRE_CLAIRE);
-  readonly eau = eauNoire();
+  readonly arbres: HTMLCanvasElement[];
+  readonly puits: HTMLCanvasElement;
+  readonly eau: HTMLCanvasElement;
   /** Les grandes nuances du sol, d'un bout à l'autre du quartier. */
   readonly lavis: HTMLCanvasElement;
 
+  /** Toutes ses images, pour les oublier quand on change de quartier. */
+  toiles(): HTMLCanvasElement[] {
+    return [this.paves, this.quai, this.lavis, this.puits, this.eau, ...this.arbres, ...this.batiments.map((d) => d.toile), ...this.taches.map((t) => t.toile)];
+  }
+
   constructor(readonly quartier: Quartier) {
+    RES = CARTE.active ? 2 : 1.6;
+    this.arbres = [1, 2, 3, 4].map((g) => declarer(arbreMort(g * 31), { genre: 'corps', echelle: RES }));
+    this.puits = declarer(teindre(puits(), PIERRE_CLAIRE), { genre: 'pierre', echelle: RES, force: 4 });
+    this.eau = eauNoire();
+    this.quai = declarer(murDuQuai(), { genre: 'pierre', echelle: RES, lustre: 0.7, force: 3.6 });
     const palette = PALETTES[quartier.id];
     this.paves = quartier.sol === 'pre' ? teindre(dalleDePre(), HERBE) : quartier.sol === 'gravier' ? teindre(dalleDeGravier(), GRAVIER) : dalleDePaves(palette);
+    declarer(this.paves, { genre: 'pierre', echelle: RES, raccord: true, force: quartier.sol === 'pre' ? 2 : 3, lustre: quartier.sol === 'pre' ? 0.15 : quartier.sol === 'gravier' ? 0.3 : 0.85 });
     this.batiments = quartier.batiments.map((b, i) => batir(b, 900 + i * 17, palette));
     this.lavis = lavis(quartier, new Alea(77));
     this.taches = taches(quartier);

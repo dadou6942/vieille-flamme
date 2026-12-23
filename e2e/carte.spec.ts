@@ -1,0 +1,46 @@
+import { expect, test } from '@playwright/test';
+
+test.use({
+  // sans carte graphique, le navigateur l'imite : lent, mais fidèle
+  launchOptions: { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] },
+});
+
+test('elle peint la ville et la nuit sans une erreur, et le jeu survit si elle disparaît', async ({ page }) => {
+  const plaintes: string[] = [];
+  page.on('pageerror', (e) => plaintes.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error' || /GL_INVALID|INVALID_/.test(m.text())) plaintes.push(m.text());
+  });
+  await page.goto('./?essai&graine=7&qualite=0&rendu=gl');
+  const moteur = (): Promise<string> => page.evaluate(() => (window as unknown as { lampiste: { rendu: { moteur: string } } }).lampiste.rendu.moteur);
+  expect(await moteur()).toBe('carte graphique');
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).click();
+  await page.waitForTimeout(1200);
+  /** Clarté moyenne de l'écran, et combien de clartés différentes on y trouve. */
+  const regarder = async (): Promise<{ clarte: number; nuances: number }> => {
+    const png = (await page.screenshot({ scale: 'css' })).toString('base64');
+    return page.evaluate(async (b) => {
+      const im = new Image();
+      im.src = `data:image/png;base64,${b}`;
+      await im.decode();
+      const t = document.createElement('canvas');
+      t.width = 40;
+      t.height = 80;
+      const c = t.getContext('2d')!;
+      c.drawImage(im, 0, 0, 40, 80);
+      const d = c.getImageData(0, 0, 40, 80).data;
+      const l = Array.from({ length: 3200 }, (_, i) => Math.round((d[i * 4]! + d[i * 4 + 1]! + d[i * 4 + 2]!) / 3));
+      return { clarte: l.reduce((a, x) => a + x, 0) / l.length, nuances: new Set(l).size };
+    }, png);
+  };
+  const vue = await regarder();
+  expect(vue.clarte).toBeGreaterThan(40);
+  expect(vue.nuances).toBeGreaterThan(60);
+  expect(plaintes).toEqual([]);
+
+  // le téléphone reprend sa carte graphique, et ne la rend pas
+  await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#scene')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await expect.poll(moteur, { timeout: 12_000 }).toBe('canevas');
+  await page.waitForTimeout(300);
+  expect((await regarder()).clarte).toBeGreaterThan(40);
+});

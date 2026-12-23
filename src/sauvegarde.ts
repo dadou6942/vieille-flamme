@@ -26,9 +26,11 @@ export interface Reglages {
   calme: boolean;
   /** Un trait clair autour des ombres, et une ligne de portée plus forte. */
   contours: boolean;
+  /** Moins de pixels et ni brume ni halos : pour un téléphone qui chauffe. */
+  leger: boolean;
 }
 
-export const reglagesDeBase = (): Reglages => ({ musique: 0.7, effets: 0.9, grandsTextes: false, calme: false, contours: false });
+export const reglagesDeBase = (): Reglages => ({ musique: 0.7, effets: 0.9, grandsTextes: false, calme: false, contours: false, leger: false });
 
 export interface Sauvegarde {
   version: typeof VERSION;
@@ -182,7 +184,7 @@ export function decoder(texte: string | null): Sauvegarde {
   const reglages: Reglages = {
     musique: Math.min(1, nombre(r.musique, base.musique)),
     effets: Math.min(1, nombre(r.effets, base.effets)),
-    grandsTextes: r.grandsTextes === true, calme: r.calme === true, contours: r.contours === true,
+    grandsTextes: r.grandsTextes === true, calme: r.calme === true, contours: r.contours === true, leger: r.leger === true,
   };
   const entiers = (v: unknown, fin: number): number[] => (Array.isArray(v) ? [...new Set(v)].filter((i): i is number => Number.isInteger(i) && i >= 0 && i < fin) : []);
   // un verre ne tient que si ceux qui le portent sont là

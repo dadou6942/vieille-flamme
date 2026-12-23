@@ -46,10 +46,12 @@ export async function copierDepuis(b: HTMLElement, texte: string): Promise<void>
   setTimeout(() => { if (b.isConnected) b.innerHTML = avant; }, 2400);
 }
 
+type Bascule = 'grandsTextes' | 'calme' | 'contours' | 'leger';
+
 const curseur = (cle: 'musique' | 'effets', r: Reglages): string => `
   <label class="curseur"><span>${R[cle]}</span><input type="range" min="0" max="100" step="5" value="${Math.round(r[cle] * 100)}" data-volume="${cle}" style="--v:${r[cle]}"></label>`;
 
-const bascule = (cle: 'grandsTextes' | 'calme' | 'contours', r: Reglages): string => `
+const bascule = (cle: Bascule, r: Reglages): string => `
   <li><button class="bascule" role="switch" aria-checked="${r[cle]}" data-bascule="${cle}"><span><b>${R[cle].nom}</b><small>${R[cle].effet}</small></span><i></i></button></li>`;
 
 const resume = (s: Sauvegarde): string => R.resume(s.nuits, s.lampes, s.victoires);
@@ -59,7 +61,7 @@ export function ouvrirReglages(s: Sauvegarde, actions: ActionsReglages): void {
   const corps = (): string => `
     <h2>${R.titre}</h2>
     <div class="curseurs">${curseur('musique', r)}${curseur('effets', r)}</div>
-    <ul class="bascules">${bascule('grandsTextes', r)}${bascule('calme', r)}${bascule('contours', r)}</ul>
+    <ul class="bascules">${bascule('grandsTextes', r)}${bascule('calme', r)}${bascule('contours', r)}${bascule('leger', r)}</ul>
     <h3>${R.partie.titre}</h3>
     <p class="note">${R.partie.sous}</p>
     <div class="gestes"><button class="second" data-copier>${R.partie.copier}</button><button class="second" data-coller>${R.partie.coller}</button></div>
@@ -101,7 +103,7 @@ export function ouvrirReglages(s: Sauvegarde, actions: ActionsReglages): void {
     if (!b) return;
     const d = b.dataset;
     if (d.bascule) {
-      const cle = d.bascule as 'grandsTextes' | 'calme' | 'contours';
+      const cle = d.bascule as Bascule;
       r[cle] = !r[cle];
       b.setAttribute('aria-checked', String(r[cle]));
       actions.regler();

@@ -18,6 +18,9 @@ import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
 import { VueCite } from './rendu/cite';
+import { CARTE } from './rendu/gl/matiere';
+import { MoteurGL } from './rendu/gl/moteur';
+import { carteSure } from './rendu/gl/prudence';
 import { portraitOmbre } from './rendu/portraits';
 import { Mesure } from './mesure';
 import { charger, ecrireCode, enregistrer, remplacer } from './sauvegarde';
@@ -34,7 +37,11 @@ const nouvelleGraine = (): number => Number(params.get('graine')) || Math.floor(
 const save = charger();
 const toile = document.querySelector<HTMLCanvasElement>('#scene')!;
 const ecran = new Ecran(toile);
-const rendu = new Rendu(toile);
+// la carte graphique peint le jeu ; sans elle, ou si elle peine, le canevas s'en charge (?rendu=gl ou ?rendu=2d pour choisir)
+const choix = params.get('rendu');
+const moteur = choix === '2d' || (!choix && !carteSure()) ? null : MoteurGL.ouvrir(toile, choix === 'gl');
+CARTE.active = !!moteur;
+const rendu = new Rendu(toile, moteur);
 const son = new Son(save.son, save.reglages);
 const commandes = new Commandes(toile);
 
@@ -84,13 +91,20 @@ const AUBE_GARDEE = 0.4;
 let attenteChoix = 0;
 let mesure: Mesure | null = null;
 
+/** L'image allégée des réglages, telle qu'appliquée. */
+let allege = false;
 const mouvement = matchMedia('(prefers-reduced-motion: reduce)');
 /** Applique les réglages, et ce que le téléphone demande de son côté. */
 const accorder = (): void => {
-  const { calme, contours, grandsTextes } = save.reglages;
+  const { calme, contours, grandsTextes, leger } = save.reglages;
   const doux = calme || mouvement.matches;
   rendu.apaiser(doux);
   rendu.contours = contours;
+  if (!params.has('qualite') && allege !== leger) {
+    allege = leger;
+    rendu.qualite = leger ? 0 : 2;
+    rendu.redimensionner();
+  }
   cite.mouvementReduit = doux;
   document.documentElement.toggleAttribute('data-calme', doux);
   document.documentElement.toggleAttribute('data-grand', grandsTextes);
@@ -561,14 +575,14 @@ function image(maintenant: number): void {
   const fige = etat === 'pause' || (etat === 'choix' && attenteChoix <= 0);
   if (etat === 'seuil' || etat === 'finale') {
     jour = etat === 'finale' ? Math.min(1, jour + dt / 9) : save.fin ? Math.max(AUBE_GARDEE, jour - dt / 2) : 0;
-    rendu.peindre((c, l, h, dpr) => {
+    rendu.peindre((c, l, h, dpr, refleter) => {
       const { eau, haut } = cadre(h);
       cite.dessiner(c, l, h, dpr, dt, {
         lampes: save.lampes, aubes: save.victoires, etoiles: save.etoiles,
         habitants: IDS_HABITANTS.filter((id) => estRevenu(save, id)),
         monuments: IDS_MONUMENTS.filter((id) => monumentAllume(save, id)),
         jour, libre: etat === 'finale',
-      }, eau, haut);
+      }, eau, haut, refleter);
     });
   } else if (mesure) {
     mesure.avancer(reel);

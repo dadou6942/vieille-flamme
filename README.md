@@ -21,6 +21,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 9. Les couleurs | Une rue qui n’est plus grise : la pierre, les toits et la lumière repeints, une teinte par quartier | En ligne (1.1) |
 | 10. Les menus | Le départ au milieu de cinq onglets, une armoire rangée par place, un bourg qu’on tire jusqu’en haut pour le lire, un album | En ligne (1.2) |
 | 11. Les noms | Un nouveau titre, et tous les noms du jeu revus avec son premier joueur : simples dans les menus, plus rêveurs pour les objets et les lieux | En ligne (1.3) |
+| 12. La carte graphique | Les mêmes dessins, mais une vraie lumière : relief, ombres couchées, sol mouillé, brume, eau vivante, halos | En ligne (1.4) |
 
 ## Jouer
 
@@ -98,7 +99,7 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 |---|---|
 | `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans et l’Âtre, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts`, `vitrail.ts`, `etoiles.ts`, `carnet.ts`, `blanche.ts`, `derniere.ts` |
 | `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs combinaisons, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Crieur et les Sœurs, `rencontres.ts` pour la procession et le marchand, `derniere.ts` pour la dernière nuit, `cite.ts` pour ce qui se passe entre les nuits |
-| `src/rendu/` | Canvas 2D : décor et silhouettes dessinés en code, carte de lumière, particules. `canaux.ts`, `gare.ts`, `cloches.ts`, `jardins.ts` et `place.ts` pour ce qu’un lieu a de propre, `derniere.ts` pour les habitants dehors, `cite.ts` pour le panorama de la ville |
+| `src/rendu/` | Décor et silhouettes dessinés en code, carte de lumière, particules. `gl/` : le moteur d’image de la carte graphique (WebGL 2), avec le canevas en secours. `canaux.ts`, `gare.ts`, `cloches.ts`, `jardins.ts` et `place.ts` pour ce qu’un lieu a de propre, `derniere.ts` pour les habitants dehors, `cite.ts` pour le panorama de la ville |
 | `src/son/` | Musique, ambiance et effets synthétisés (WebAudio) |
 | `src/interface/` | Jauges, écrans, choix d’amélioration, talents, armoire, bourg, album, réglages. `gestes.ts` pour le doigt qui glisse |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
@@ -201,6 +202,21 @@ La rue paraissait grise et fade. Mesuré sur des captures, l’accueil avait moi
 - **Chaque quartier a sa teinte de nuit et ses toits** : outremer à Cendrefond, bleu canard à Noyelune, indigo à Sifflenoir, vert d’eau à Tombeglas, lavande à Hauteronce.
 - **Dans la rue, le violet est à la Nuit.** Les yeux, les coups annoncés, la vie d’un gardien. Le bleu pâle ne dit plus qu’une chose : une lampe attend. L’ambre reste la seule couleur chaude.
 - **La rue n’est pas plus sombre qu’avant** : la clarté moyenne est la même, c’est la couleur qui monte, de 0,14 à 0,24 environ. Et le calcul est le même : une image de plus à poser au sol.
+
+### La carte graphique
+
+Le jeu était dessiné par le canevas du navigateur : de beaux traits, mais à plat, avec une lumière posée comme un voile. Depuis la 1.4, l’image passe par la carte graphique du téléphone. Les dessins n’ont pas changé d’un trait.
+
+- **Un pinceau qui imite l’autre** (`gl/pinceau.ts`). Il a les gestes du canevas (tracés, traits, dégradés, découpes) mais remplit des triangles et les envoie par paquets : une quinzaine d’appels pour une rue pleine. Tout le code de dessin marche avec l’un ou l’autre, sans savoir lequel il tient.
+- **Le relief se lit dans la gravure.** Un trait d’encre est un creux, une pierre claire est une bosse : à la première apparition d’une image, un nuanceur en tire la pente et la matière. Les toits ont en plus leurs versants, les silhouettes s’arrondissent vers leurs bords.
+- **La lumière part vraiment des lampes** (`FRAGMENT_LUMIERE`). Douze à la fois, plus la lune : elle accroche l’arête des pavés, dore le bord des ombres du bon côté, traîne sur l’eau et les flaques. La brume et les nuages passent dessus, mais jamais sur ce qui attaque.
+- **Les ombres portées sont les silhouettes elles-mêmes**, couchées au sol à l’opposé de chaque lampe.
+- **Ce qui brille déborde** (halos en cascade), et les clairs s’arrondissent au lieu de virer au blanc. La clarté médiane de la rue est la même qu’en 1.3, vérifiée sur captures dans les cinq quartiers.
+- **L’accueil a un ciel** : couronne du soleil mort, nuages gravés, étoiles, et la ville reflétée dans le fleuve.
+- **Trois filets.** Sans carte graphique, ou si elle est imitée par le processeur, le canevas fait le travail comme avant. Si le téléphone reprend la carte et ne la rend pas, le jeu change de moteur en pleine nuit. Si la page tombe deux fois de suite au démarrage, il s’en passe. Et le réglage « Image allégée » retire brume et halos à qui préfère un téléphone froid.
+- `?rendu=gl` et `?rendu=2d` forcent l’un ou l’autre. La mesure de fluidité dit lequel a servi.
+
+Deux idées écartées : un moteur tout fait (Pixi, Phaser), qui aurait demandé de refaire tous les dessins pour les mêmes nuanceurs à écrire ; et des lumières calculées à la définition de l’écran, invisibles à l’œil sous le flou de la lanterne.
 
 ### La finition
 

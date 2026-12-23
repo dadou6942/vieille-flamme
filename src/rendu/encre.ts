@@ -1,3 +1,4 @@
+import { CARTE, declarer } from './gl/matiere';
 import { calque, ENCRE, lueur, NUIT, teinter, type Pinceau } from './outils';
 
 /** Pixels par unité des silhouettes cuites d'avance. */
@@ -17,6 +18,17 @@ export interface Image {
   h: number;
 }
 
+/** L'ombre à ses pieds, derrière ce qui est déjà dessiné. */
+function poserAuSol(c: Pinceau, sol: number): void {
+  c.save();
+  c.globalCompositeOperation = 'destination-over';
+  c.fillStyle = 'rgba(20,6,40,0.55)';
+  c.beginPath();
+  c.ellipse(0, 0, sol, sol * 0.38, 0, 0, T);
+  c.fill();
+  c.restore();
+}
+
 /** `sol` : rayon de l'ombre posée au sol. */
 export function cuire(l: number, h: number, ax: number, ay: number, dessin: (c: Pinceau) => void, sol = 13): Image {
   const k = calque(l, h, RES);
@@ -25,20 +37,21 @@ export function cuire(l: number, h: number, ax: number, ay: number, dessin: (c: 
   k.c.strokeStyle = ENCRE;
   dessin(k.c);
   const lisere = teinter(k.toile, '#ffc67a');
+  if (CARTE.active) {
+    // la carte graphique allume elle-même le bord des silhouettes, du côté de chaque lampe
+    if (sol > 0) poserAuSol(k.c, sol);
+    declarer(k.toile, { genre: 'corps', echelle: RES });
+    return { encre: k.toile, lisere, lune: k.toile, ax, ay, l, h };
+  }
   const nue = document.createElement('canvas');
   nue.width = k.toile.width;
   nue.height = k.toile.height;
   nue.getContext('2d')!.drawImage(k.toile, 0, 0);
   const lune = calque(l, h, RES);
   if (sol > 0) for (const c of [lune.c, k.c]) {
-    c.save();
     if (c === lune.c) c.translate(ax, ay);
-    else c.globalCompositeOperation = 'destination-over';
-    c.fillStyle = 'rgba(20,6,40,0.55)';
-    c.beginPath();
-    c.ellipse(0, 0, sol, sol * 0.38, 0, 0, T);
-    c.fill();
-    c.restore();
+    poserAuSol(c, sol);
+    if (c === lune.c) c.translate(-ax, -ay);
   }
   lune.c.drawImage(teinter(nue, '#e6eeff'), -0.7, -1.1, l, h);
   lune.c.drawImage(nue, 0, 0, l, h);
