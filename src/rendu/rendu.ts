@@ -72,7 +72,7 @@ export class Rendu {
   private decor = new Decor(this.quartier);
   /** Ce que le quartier a de propre : son eau, ses trains… */
   private lieu: Lieu | null = null;
-  private readonly sil = new Silhouettes();
+  readonly sil = new Silhouettes();
   private readonly lumiere = new Lumiere();
   readonly particules = new Particules();
   private readonly eclats = new Eclats();
@@ -351,6 +351,12 @@ export class Rendu {
       case 'reveilMime':
         P.gerbe('froid', e.x, e.y - 68, 16, 120, 0.6, 5);
         break;
+      case 'eteint': {
+        const r = p.reverberes[e.indice]!;
+        P.gerbe('encre', r.x, r.y - 70, 26, 90, 1.5, 16);
+        P.gerbe('braise', r.x, r.y - 70, 10, 70, 0.8, 4);
+        break;
+      }
       case 'allume': {
         const r = p.reverberes[e.indice]!;
         P.gerbe('braise', r.x, r.y - 70, 60, 330, 1.4, 6);
@@ -479,6 +485,7 @@ export class Rendu {
     this.cadran.t = Math.max(0, this.cadran.t - dt);
     this.coup = Math.max(0, this.coup - dt * 2.6);
     if (p.phase === 'victoire') this.aube = Math.min(1, this.aube + dt / 5);
+    else if (this.aube > 0) this.aube = Math.max(0, this.aube - dt / 2.4); // il est resté : le jour se referme
     if (p.phase === 'defaite') this.extinction = Math.min(1, this.extinction + dt / 1.3);
 
     const suivi = Math.min(1, dt * 5);

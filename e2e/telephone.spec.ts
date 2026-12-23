@@ -460,3 +460,60 @@ test('deux armes évoluées en réveillent une troisième', async ({ page }) => 
   await page.getByRole('button', { name: 'Pause' }).tap();
   await expect(page.locator('.eveils')).toContainText('Midi');
 });
+
+test('le ciel, le carnet et le vitrail s’ouvrent dans la cité, et un verre se pose', async ({ page }) => {
+  await revenirAvec(page, { version: VERSION, lampes: 96, nuits: 20, victoires: 4, etincelles: 200, talents: { coeur: 5, poigne: 5, optique: 5, jambes: 5 }, carnet: { rampant: 4000, mime: 3 }, vitrail: [0] });
+  // ce qui était déjà fait a rallumé ses étoiles
+  await onglet(page, 'Cité').tap();
+  await expect(page.locator('[data-page=ciel]')).not.toContainText('0 / 30');
+  await page.locator('[data-page=ciel]').tap();
+  await expect(page.getByRole('heading', { name: 'La Lanterne' })).toBeVisible();
+  await expect(page.locator('.feuille')).toContainText('Premier matin');
+  await page.locator('.feuille .fermer').tap();
+  await page.locator('[data-page=carnet]').tap();
+  await expect(page.getByRole('heading', { name: 'Le Rampant' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Le Moucheur' })).toHaveCount(0); // pas encore croisé
+  await page.locator('.feuille .fermer').tap();
+  await page.locator('[data-page=vitrail]').tap();
+  const poser = page.getByRole('button', { name: /^Poser ce verre/ });
+  await expect(poser).toBeVisible();
+  // le bouton se touche sans défiler
+  const boite = (await poser.boundingBox())!;
+  expect(boite.y + boite.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await poser.tap();
+  await expect(page.locator('.feuille')).toContainText('2 verres sur 25');
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
+  expect(save.vitrail).toHaveLength(2);
+});
+
+test('après l’aube, on peut rester dehors, et le temps tenu se retient', async ({ page }) => {
+  await revenirAvec(page, { version: VERSION, lampes: 40, nuits: 6, indicesVus: ['marcher', 'lueur', 'cire'] });
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    p.reverberes.forEach((r) => { r.allume = true; r.progres = 1; });
+    p.appelerGardien();
+  });
+  await expect.poll(() => page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    p.vie = p.stats.vieMax;
+    if (p.gardien && !p.gardien.intouchable) p.blesser(p.gardien.e, 1e9, true);
+    return p.phase;
+  }), { timeout: 8000 }).toBe('victoire');
+  await page.getByRole('button', { name: /^Rester dans la Nuit/ }).tap({ timeout: 9000 });
+  await expect(page.getByText('La nuit blanche')).toBeVisible();
+  await expect.poll(async () => (await lire(page)).phase).toBe('jeu');
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    p.blanche = 65;
+    p.joueur.repit = 0;
+    p.souffles = 0;
+    p.toucher(9999, 0, 0);
+  });
+  await expect(page.getByRole('heading', { name: 'Va dormir, maintenant' })).toBeVisible({ timeout: 8000 });
+  await expect(page.locator('strong', { hasText: '1:05' })).toBeVisible();
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
+  // l'aube n'est comptée qu'une fois
+  expect(save).toMatchObject({ nuits: 7, victoires: 1 });
+  expect(Math.floor(save.blanche)).toBe(65);
+});

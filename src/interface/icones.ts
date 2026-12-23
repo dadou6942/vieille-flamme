@@ -212,11 +212,22 @@ export const PORTRAITS: Record<IdHabitant, string> = {
   // un voile, un visage qu'on devine, une lanterne éteinte contre elle
   veuve: fenetre(`<path ${N} d="M10 88c0-22 6-32 12-42 1-15 6-23 14-23s13 8 14 23c6 10 12 20 12 42z"/><path d="M30 42c0-6 3-9 6-9s6 3 6 9-3 11-6 11-6-5-6-11z" fill="#7a4a2a" opacity="0.750"/>
     <path d="M22 46c3 14 2 28-2 42M50 46c-3 14-2 28 2 42M36 56v32" stroke="#6b4128" stroke-width="1.1" fill="none"/><path d="M31 70h10l2 12H29zM33 70c0-5 6-5 6 0" fill="#0d0b14" stroke="#e0a25a" stroke-width="1.4"/>`, 'feu-veuve'),
+  // une main levée, une plume au chapeau, un masque qu'elle vient d'ôter
+  actrice: fenetre(`<path ${N} d="M9 88c1-15 7-23 17-27-7-3-10-9-9-18h29c1 8-2 14-8 18 11 4 17 12 18 27z"/><path ${N} d="M20 43c-1-10 5-17 12-17s13 6 13 17c-2 3-1 9-5 13-2 3-5 4-8 4s-6-2-8-5c-3-4-3-9-4-12z"/><path ${N} d="M9 34c10 2 38 2 46-5-2-3-8-4-12-4-2-6-8-9-14-8-6 0-10 5-11 11-4 1-8 3-9 6z"/>
+    <path d="M42 20c7-9 15-9 20-5-7 0-12 5-17 11" fill="none" stroke="#0d0b14" stroke-width="3.4"/><path ${N} d="M49 88c-1-10 2-20 9-29l4 3c-4 8-5 17-4 26z"/><path d="M53 45c6-3 13-1 15 1 1 9-3 15-8 15s-8-7-7-16z" fill="#f7e3bd" stroke="#0d0b14" stroke-width="1.4"/><path d="M56 50l3 1M62 51l3-1M57 56c2 2 4 2 6 0" stroke="#0d0b14" stroke-width="1.4" fill="none"/>`, 'feu-actrice'),
+  // penché sur sa lunette, le col relevé
+  astronome: fenetre(`<path ${N} d="M7 88c0-18 7-27 20-31l22 1c9 5 13 14 14 30z"/><path ${N} d="M19 40c-1-13 6-19 15-19s15 6 14 18c0 8-3 14-7 17-3 3-9 3-13 0-5-3-8-9-9-16z"/><path ${N} d="M19 56c5-6 22-8 31 1l-5 8H24z"/><path d="M20 32c4-9 20-12 27-1M22 26l-5 4M45 24l4 4" stroke="#0d0b14" stroke-width="3" fill="none"/>
+    <path ${N} d="M39 41l25-18 5 7-26 17z"/><path d="M62 24l5 7M47 36l4 7" stroke="#e08a3a" stroke-width="1.4"/><circle cx="38" cy="42" r="4.600" fill="#ffd894" stroke="#0d0b14" stroke-width="2"/><path d="M27 42a3.500 3.500 0 1 0 .1 0" fill="none" stroke="#e08a3a" stroke-width="1.3"/>`, 'feu-astronome'),
 };
 export const FENETRE_NOIRE = `<svg viewBox="0 0 72 92" aria-hidden="true"><path d="M6 88V36C6 16 20 5 36 3c16 2 30 13 30 33v52z" fill="#0a0f22" stroke="#3d4f82" stroke-width="1.4"/><path d="M36 3v85M6 46h60M1 89h70" stroke="#3d4f82" stroke-width="1.6"/><path d="M12 80l16-22M44 34l14-18M44 82l10-13" stroke="#1b2543" stroke-width="1.4"/></svg>`;
 
 /** Les onglets : des formes pleines, qu'on reconnaît du coin de l'œil. */
 const plein = (corps: string): string => `<svg viewBox="0 0 28 28" fill="currentColor" stroke="none" aria-hidden="true">${corps}</svg>`;
+export const PAGES = {
+  ciel: plein('<path d="M10 1.500c1.100 6 3.500 8.400 9.500 9.500-6 1.100-8.400 3.500-9.500 9.500-1.100-6-3.500-8.400-9.500-9.500 6-1.100 8.400-3.500 9.500-9.500z"/><path d="M21.500 14c.6 3.400 2 4.800 5.500 5.500-3.500.7-4.900 2.100-5.500 5.500-.6-3.400-2-4.800-5.500-5.500 3.500-.7 4.900-2.100 5.500-5.500z"/>'),
+  carnet: plein('<path fill-rule="evenodd" d="M7 1.500h15A2.500 2.500 0 0 1 24.500 4v20a2.500 2.500 0 0 1-2.500 2.500H7zM11 20c0-7 1.700-11 4.800-11s4.700 4 4.700 11l-2.300-1.700-2.400 1.700-2.400-1.700z"/><rect x="2.5" y="4.500" width="6" height="2.200" rx="1.1"/><rect x="2.5" y="10" width="6" height="2.200" rx="1.1"/><rect x="2.5" y="15.500" width="6" height="2.200" rx="1.1"/><rect x="2.5" y="21" width="6" height="2.200" rx="1.1"/>'),
+  vitrail: plein('<path fill-rule="evenodd" d="M14 1a13 13 0 1 0 .01 0zM14 10a4 4 0 1 0 .01 0zM14 3.300l2 4.200a7 7 0 0 0-4 0zM22 7l-1.800 4.300a7 7 0 0 0-2.700-2.700zM24.700 14l-4.300 2a7 7 0 0 0 0-4zM22 21l-4.500-1.600a7 7 0 0 0 2.700-2.700zM14 24.700l-2-4.200a7 7 0 0 0 4 0zM6 21l1.800-4.300a7 7 0 0 0 2.700 2.700zM3.300 14l4.300-2a7 7 0 0 0 0 4zM6 7l4.500 1.600a7 7 0 0 0-2.700 2.700z"/>'),
+} as const;
 export const ONGLETS = {
   // la lanterne qu'on décroche en partant
   seuil: plein('<path d="M14 1.500a3.6 3.6 0 0 1 3.6 3.600h-2a1.6 1.6 0 0 0-3.2 0h-2A3.6 3.6 0 0 1 14 1.500zM6.2 10.600L14 5.800l7.8 4.800v1.900H6.200z"/><path fill-rule="evenodd" d="M7.4 13.800h13.200l-1.3 9.700H8.700zM14 22c3.6-2.3 1.9-4.9 0-7.4-1.9 2.5-3.6 5.1 0 7.400z"/><rect x="7" y="24.6" width="14" height="2.2" rx="1.1"/>'),
@@ -232,6 +243,7 @@ export const CHEVRON = trait24('<path d="M9 5l7 7-7 7" stroke-width="2.4"/>');
 export const FLECHE = trait24('<path d="M4 12h15M13 6l6 6-6 6" stroke-width="2.4"/>');
 export const COCHE = trait24('<path d="M5 12.500l5 5L19.5 7" stroke-width="2.8"/>');
 export const CHANGER = trait24('<path d="M4 9h14M14 5l4 4-4 4M20 15H6M10 11l-4 4 4 4" stroke-width="2.2"/>');
+export const LUNE = trait24('<path d="M19.500 14.800A8.300 8.300 0 0 1 9.200 4.500a8.300 8.300 0 1 0 10.300 10.300z" fill="currentColor"/>');
 export const HORLOGE = trait24('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.300l3.5 2" stroke-width="2.2"/>');
 export const OMBRE = trait24('<path d="M4 20c-1-9 2-15.5 8-15.500S21 11 20 20l-3.2-2.400L14.4 20 12 17.6 9.6 20l-2.4-2.400z" fill="currentColor"/><path d="M9.3 11.300v.1M14.7 11.300v.1" stroke="#0d1430" stroke-width="2.8"/>');
 export const ECHELON = trait24('<path d="M5 13.500l7-7 7 7M5 19.500l7-7 7 7" stroke-width="2.6"/>');

@@ -4,6 +4,7 @@ import { ARMES_TARDIVES, CLOCHE, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type
 import {
   ANCIEN, ENDURCISSEMENT, ENNEMIS, MERE, MIME, MOUCHEUR, PLAFOND_ENNEMIS, PORTEUR, SONNEUR, VEILLEUR, VEUVE, VISITEURS, type TypeEnnemi,
 } from '../donnees/ennemis';
+import { BLANCHE, etincellesBlanches } from '../donnees/blanche';
 import type { BilanNuit } from '../donnees/cite';
 import { FELEES, IDS_FELEES, TIRAGE_FELEES, type IdFelee } from '../donnees/felees';
 import { cirePourNiveau, COFFRET, EVOLUTION, FIOLE, JOUEUR } from '../donnees/lampiste';
@@ -15,6 +16,7 @@ import { QUARTIERS, REVERBERE, TIRAGE, type Bande, type IdQuartier, type Quartie
 import { OFFRES, RENCONTRES, type IdOffre } from '../donnees/rencontres';
 import { etincellesGagnees, durete, PROFONDEUR, talentsVides, type RangsTalents } from '../donnees/talents';
 import { APPARITION, ASSAUTS, RYTHME, STAGNATION, VAGUES } from '../donnees/vagues';
+import { DONS_VERRE, donsVitrail, effetsVitrail, type IdDonVerre } from '../donnees/vitrail';
 import { Alea } from './alea';
 import { Arsenal } from './arsenal';
 import { Champ } from './champ';
@@ -46,6 +48,8 @@ export interface Preparatifs {
   /** Ce qu'il porte : quatre objets au plus. */
   pieces?: readonly Piece[];
   presage?: IdPresage | null;
+  /** Les verres posés à Sainte-Veille. */
+  vitrail?: readonly number[];
   quartier?: IdQuartier;
   /** Nuits déjà vécues. La toute première reste la plus simple ; ensuite, la Nuit a plus d'un tour. */
   nuits?: number;
@@ -84,6 +88,8 @@ export class Partie {
   readonly pieces: readonly Piece[];
   readonly pouvoirs: Pouvoirs;
   readonly presage: Partial<FichePresage>;
+  private readonly verres: Effets;
+  readonly dons: ReadonlySet<IdDonVerre>;
   /** Ce que la profondeur ajoute à la Nuit. */
   private readonly durete: number;
   /** Un tiers de vie ou moins : l'Alliance se réveille. */
@@ -130,7 +136,7 @@ export class Partie {
   reverberes: Reverbere[];
 
   evenements: Evenement[] = [];
-  bilan = { ombres: 0, veuves: 0, anciens: 0, fioles: 0, coffrets: 0, cire: 0, vieMin: 1, felees: 0, tues: {} as Partial<Record<TypeEnnemi, number>> };
+  bilan = { ombres: 0, veuves: 0, anciens: 0, fioles: 0, coffrets: 0, cire: 0, vieMin: 1, felees: 0, rue: 0, coupsDeRue: 0, tues: {} as Partial<Record<TypeEnnemi, number>> };
 
   /** Ce qui arrête la lumière et les tirs. */
   readonly murs: Quartier['batiments'];
@@ -161,10 +167,16 @@ export class Partie {
   private souffleurs = 0;
   /** Le joueur est-il sous la protection d'un réverbère ? */
   private abrite = false;
+  /** La nuit blanche : secondes tenues après l'aube, ou null tant qu'on n'est pas resté. */
+  blanche: number | null = null;
+  private prochainGrand = 0;
+  private prochaineExtinction = 0;
+  private retours: TypeEnnemi[] = [];
+  private nbRetours = 0;
   /** Où et depuis quand il s'attarde. */
   private halte = { x: 0, y: 0, t: 0 };
 
-  constructor(graine: number, { arme = 'lanterne', talents = talentsVides(), profondeur = 1, pieces = [], presage = null, quartier = 'cendres', nuits = 0 }: Preparatifs = {}) {
+  constructor(graine: number, { arme = 'lanterne', talents = talentsVides(), profondeur = 1, pieces = [], presage = null, vitrail = [], quartier = 'cendres', nuits = 0 }: Preparatifs = {}) {
     this.alea = new Alea(graine);
     const q = (this.quartier = QUARTIERS[quartier]);
     this.nuits = nuits;
@@ -188,18 +200,22 @@ export class Partie {
     this.pieces = pieces;
     this.pouvoirs = pouvoirsPortes(pieces);
     this.presage = presage ? PRESAGES[presage] : {};
+    this.verres = effetsVitrail(vitrail);
+    this.dons = donsVitrail(vitrail);
     this.durete = durete(profondeur);
     this.niveaux[arme] = 1;
     this.stats = this.calculer();
     this.vie = this.stats.vieMax;
-    this.relances = this.talents.relance;
+    this.relances = this.talents.relance + (this.dons.has('idee') ? 1 : 0);
+    if (this.dons.has('depart')) this.cireRecue = cirePourNiveau(1) - 1;
     this.souffles = this.talents.souffle;
     // la première nuit est toujours la même ; ensuite, les lampes changent de place
     const lampes = nuits > 0 ? tirerLampes(q, this.alea) : q.reverberes.slice(0, TIRAGE.lampes);
     this.reverberes = lampes.map((r) => ({ ...r, allume: false, progres: 0, enCours: false, reserve: 0, allumeDepuis: 0 }));
     this.fioles = lampes.map((r) => ({ ...r.fiole, age: 0 }));
+    if (this.dons.has('fiole')) this.fioles.push({ ...this.placeLibre(q.depart.x + 66, q.depart.y - 20, 14), age: 0 });
     for (const m of nuits > 0 ? tirerMimes(q, lampes, this.alea) : q.mimes) this.faireNaitre('mime', m.x, m.y);
-    this.coffrets = this.alea.tirer(q.coffrets, COFFRET.nombre + this.pouvoirs.coffret).map((c) => ({ ...c, pris: false }));
+    this.coffrets = this.alea.tirer(q.coffrets, COFFRET.nombre + this.pouvoirs.coffret + (this.dons.has('coffret') ? 1 : 0)).map((c) => ({ ...c, pris: false }));
     if (nuits > 0) {
       const connus = (['sonneur', 'jumelle', 'porteur'] as const).slice(0, nuits);
       this.visiteurs = this.alea.tirer(connus, connus.length);
@@ -216,14 +232,16 @@ export class Partie {
   /** Tout ce qui le rend plus fort : cartes, talents, objets portés, et ce que la nuit y ajoute. */
   private calculer(): Statistiques {
     const e = effetsPortes(this.pieces);
+    for (const [k, v] of Object.entries(this.verres) as [keyof Effets, number][]) e[k] = (e[k] ?? 0) + v;
+    const lampes = this.reverberes ? this.nbAllumes : 0;
     const f = (cle: keyof Effets): number => (e[cle] ?? 0) + this.felees.reduce((s, id) => s + (FELEES[id].effets[cle] ?? 0), 0);
     return calculerStatistiques(this.niveaux, this.talents, {
       ...e,
       vitesse: f('vitesse'),
       cadence: f('cadence'),
       vieMax: f('vieMax') - this.cedee,
-      portee: f('portee') + this.pouvoirs.ville * (this.reverberes ? this.nbAllumes : 0),
-      degats: f('degats') + (this.aBout ? this.pouvoirs.serment : 0) + (this.accords.includes('unisson') ? ACCORD.unisson.degats : 0),
+      portee: f('portee') + this.pouvoirs.ville * lampes,
+      degats: f('degats') + (this.aBout ? this.pouvoirs.serment : 0) + (this.accords.includes('unisson') ? ACCORD.unisson.degats : 0) + (this.dons.has('soleil') ? DONS_VERRE.soleil * lampes : 0),
       cire: f('cire') + (this.presage.cire ?? 1) - 1,
     });
   }
@@ -270,6 +288,7 @@ export class Partie {
     this.ouvrirCoffrets();
     if (this.phase === 'jeu') this.rencontres.avancer(dt);
     this.attendreGrands(dt);
+    if (this.blanche !== null) this.veillerEncore(dt);
     this.peupler(dt);
     this.ennemis = this.ennemis.filter((e) => !e.mort);
 
@@ -282,8 +301,8 @@ export class Partie {
     }
     if (this.mere?.e.mort) this.mere = null;
     if (this.gardien?.e.mort) {
-      this.vaincre();
-      return;
+      this.gardien = null;
+      if (this.blanche === null) return this.vaincre();
     }
     this.monterNiveau();
   }
@@ -425,7 +444,7 @@ export class Partie {
       this.evenements.push({ type: 'pare', x: j.x, y: j.y });
       return true;
     }
-    this.vie -= perte * (1 + PROFONDEUR.degats * this.durete) * this.felees.reduce((k, id) => k + (FELEES[id].fragile ?? 0), 1);
+    this.vie -= perte * (1 + PROFONDEUR.degats * this.durete) * this.felees.reduce((k, id) => k + (FELEES[id].fragile ?? 0), 1) * (1 + BLANCHE.degats * this.minutesBlanches);
     this.evenements.push({ type: 'touche', perte, x, y, souffle });
     if (this.pouvoirs.ressac && this.attentes.ressac <= 0) {
       this.attentes.ressac = this.pouvoirs.ressac;
@@ -475,19 +494,21 @@ export class Partie {
     this.ondes = this.ondes.filter((o) => o.r < o.rMax);
   }
 
-  blesser(e: Ennemi, degats: number, choc: boolean): void {
+  /** `rue` : c'est le quartier qui frappe, pas lui. */
+  blesser(e: Ennemi, degats: number, choc: boolean, rue = false): void {
     if (e.mort) return;
     if (e.maitre) {
       if (e.maitre.intouchable) return;
       if (this.refugeDe(e.x, e.y)) degats *= 1 + VEILLEUR.brulure;
     }
-    if (e.maitre || e.type === 'ancien') degats *= 1 + this.pouvoirs.chasse;
+    if (e.maitre || e.type === 'ancien') degats *= 1 + this.pouvoirs.chasse + (this.dons.has('chasse') ? DONS_VERRE.chasse : 0);
     if (e.etat === 'feinte') this.reveillerMime(e);
     e.vie -= degats;
     e.choc = choc ? 1 : Math.max(e.choc, 0.35);
     if (e.vie > 0) return;
     e.mort = true;
     this.compter(e.type);
+    if (rue) this.bilan.rue++;
     if (this.bilan.ombres % POUVOIRS.moisson === 0) this.soigner(this.pouvoirs.moisson * this.prise);
     this.evenements.push(e.maitre ? { type: 'mortGardien', ennemi: e.type, x: e.x, y: e.y } : { type: 'mort', x: e.x, y: e.y, ennemi: e.type, taille: e.taille });
     this.tomber(e);
@@ -572,6 +593,7 @@ export class Partie {
     if (this.cireRecue < besoin) return;
     this.cireRecue -= besoin;
     this.niveau++;
+    if (this.dons.has('niveau')) this.soigner(DONS_VERRE.niveau);
     if (!this.proposer('niveau')) this.soigner(20);
   }
 
@@ -726,7 +748,7 @@ export class Partie {
   /** Ce que la nuit rapporte, gagnée ou perdue. */
   get etincelles(): number {
     const n = etincellesGagnees({ lampes: this.nbAllumes, ombres: this.bilan.ombres, niveau: this.niveau, aube: this.phase === 'victoire', profondeur: this.profondeur });
-    return Math.round(n * (this.presage.etincelles ?? 1));
+    return Math.round(n * ((this.presage.etincelles ?? 1) + (this.dons.has('etincelles') ? DONS_VERRE.etincelles : 0)));
   }
 
   /** Ce que la cité retiendra de cette nuit. */
@@ -734,6 +756,9 @@ export class Partie {
     return {
       ...this.bilan,
       evolutions: IDS_ARMES.filter((id) => this.niveaux[id] >= NIVEAU_EVOLUE).length,
+      armes: IDS_ARMES.filter((id) => this.niveaux[id] > 0).length,
+      accords: this.accords.length,
+      temps: this.temps,
       lampes: this.nbAllumes,
       aube: this.phase === 'victoire',
       profondeur: this.profondeur,
@@ -794,10 +819,11 @@ export class Partie {
     const s = REVERBERE.souffle;
     this.veille = false;
     this.stats = this.calculer(); // la Coiffe à miroir compte les lampes
-    this.soigner(s.vie * this.soinDesLampes);
+    this.soigner((s.vie + (this.dons.has('lampe') ? DONS_VERRE.lampe : 0)) * this.soinDesLampes);
     this.ondes.push({ x: r.x, y: r.y, r: 10, rMax: s.rayon, degats: s.degats, recul: s.recul, touches: new Set(), type: 'reverbere' });
     this.statues?.renvoyer(r.x, r.y, s.rayon);
     this.evenements.push({ type: 'allume', indice: i });
+    if (this.blanche !== null) return; // après l'aube, plus personne n'attend sous la cinquième
     if (this.nuits > 1 && this.nbAllumes === MERE.lampe) this.attenteMere = MERE.attente;
     if (this.reverberes.every((q) => q.allume) && !this.gardien && this.attenteGardien === null) {
       this.attenteGardien = VEILLEUR.attente;
@@ -827,8 +853,7 @@ export class Partie {
   }
 
   /** Chaque quartier a le sien, sous la cinquième lampe. */
-  appelerGardien(): Grand {
-    const type = this.quartier.gardien;
+  appelerGardien(type: TypeEnnemi = this.quartier.gardien): Grand {
     const e = this.dresser(type, VEILLEUR.distance);
     const G = type === 'passeur' ? Passeur : type === 'chef' ? Chef : type === 'bourdon' ? GrandBourdon : type === 'tailleuse' ? Tailleuse : Veilleur;
     return (this.gardien = e.maitre = new G(e, this));
@@ -899,14 +924,14 @@ export class Partie {
       if (d.frappe || d.t < d.delai) continue;
       d.frappe = true;
       this.evenements.push({ type: 'fracas', ...milieu(d), r: d.forme === 'couloir' ? d.demi * 2 : d.r, genre: d.genre });
-      if (dansDanger(d, j.x, j.y)) this.toucher(d.degats, d.x, d.y);
+      if (dansDanger(d, j.x, j.y) && this.toucher(d.degats, d.x, d.y) && d.ombres) this.bilan.coupsDeRue++;
       if (!d.ombres) continue;
       // ce que la rue fait, elle le fait aussi aux ombres
       this.grille.autour(d.x, d.y, d.r, (i) => {
         const e = this.ennemis[i]!;
         if (e.mort || e.maitre || e.etat === 'feinte' || !dansDanger(d, e.x, e.y)) return;
         if (d.recul) this.pousser(e, e.x - d.x, e.y - d.y, d.recul);
-        this.blesser(e, d.ombres!, true);
+        this.blesser(e, d.ombres!, true, true);
       });
     }
     this.dangers = this.dangers.filter((d) => d.t < d.delai + 0.35);
@@ -961,11 +986,66 @@ export class Partie {
     this.evenements.push({ type: 'victoire' });
   }
 
+  // ───────────────────────── la nuit blanche ─────────────────────────
+
+  /** Les minutes passées à rester, qui pèsent de plus en plus. */
+  private get minutesBlanches(): number {
+    const m = (this.blanche ?? 0) / 60;
+    return m * (1 + BLANCHE.acceleration * m);
+  }
+
+  /** Ce que rapporte d'être resté. L'aube est déjà comptée. */
+  get etincellesBlanches(): number {
+    return etincellesBlanches(this.blanche ?? 0);
+  }
+
+  /** L'aube est là, mais il reste dehors : la Nuit revient, et ne s'arrêtera plus. */
+  rester(): boolean {
+    if (this.phase !== 'victoire' || this.blanche !== null) return false;
+    this.phase = 'jeu';
+    this.blanche = 0;
+    this.gardien = null;
+    this.vie = this.stats.vieMax;
+    this.joueur.repit = 1.5;
+    this.halte = { x: this.joueur.x, y: this.joueur.y, t: 0 };
+    this.bilan.tues = {};
+    this.apparitions = 0;
+    this.prochainAncien = this.temps + ANCIEN.intervalle / 2;
+    this.prochainVisiteur = this.temps + VISITEURS.intervalle / 2;
+    this.prochainGrand = BLANCHE.premierGrand;
+    this.prochaineExtinction = BLANCHE.extinction;
+    this.evenements.push({ type: 'blanche' });
+    return true;
+  }
+
+  private veillerEncore(dt: number): void {
+    const B = BLANCHE;
+    const t = (this.blanche! += dt);
+    if (t >= this.prochaineExtinction) {
+      this.prochaineExtinction = t + Math.max(B.extinctionPlancher, B.extinction - 3 * this.nbRetours);
+      let k = -1;
+      this.reverberes.forEach((r, i) => {
+        if (r.allume && (k < 0 || r.allumeDepuis > this.reverberes[k]!.allumeDepuis)) k = i;
+      });
+      if (k >= 0) {
+        Object.assign(this.reverberes[k]!, { allume: false, progres: 0, reserve: 0, allumeDepuis: 0, enCours: false });
+        this.stats = this.calculer();
+        this.evenements.push({ type: 'eteint', indice: k });
+      }
+    }
+    if (t < this.prochainGrand || this.gardien || this.mere) return;
+    if (!this.retours.length) this.retours = this.alea.tirer(['veilleur', 'passeur', 'chef', 'bourdon', 'tailleuse', 'mere'] as const, 6);
+    const type = this.retours.pop()!;
+    const { e } = type === 'mere' ? this.appelerMere() : this.appelerGardien(type);
+    e.vie = e.vieMax *= B.vieGrand + B.vieParGrand * this.nbRetours++;
+    this.prochainGrand = t + Math.max(B.plancher, B.intervalle - 4 * this.nbRetours);
+  }
+
   // ───────────────────────── ombres ─────────────────────────
 
   faireNaitre(type: TypeEnnemi, x: number, y: number): Ennemi {
     const fiche = ENNEMIS[type];
-    const dur = 1 + ENDURCISSEMENT.parMinute * (this.temps / 60) + ENDURCISSEMENT.parReverbere * this.nbAllumes + STAGNATION.vie * this.stagnation + STAGNATION.insistance * this.insistance;
+    const dur = 1 + ENDURCISSEMENT.parMinute * (this.temps / 60) + ENDURCISSEMENT.parReverbere * this.nbAllumes + STAGNATION.vie * this.stagnation + STAGNATION.insistance * this.insistance + BLANCHE.vie * this.minutesBlanches;
     const vie = fiche.vie * dur * (1 + PROFONDEUR.vie * this.durete);
     const e: Ennemi = {
       id: this.prochainId++,
@@ -1279,6 +1359,7 @@ export class Partie {
     const veuves = melanger(a.veuves, b.veuves, f) * (this.presage.veuves ?? 1);
     debit *= (1 + PROFONDEUR.debit * this.durete) * (this.presage.debit ?? 1);
     if (this.gardien) debit *= VEILLEUR.debit;
+    debit *= 1 + BLANCHE.debit * this.minutesBlanches;
     if (this.mere) debit *= MERE.debit;
     if (this.reverberes.some((r) => r.enCours)) {
       const assaut = ASSAUTS[Math.min(this.nbAllumes, ASSAUTS.length - 1)]!;

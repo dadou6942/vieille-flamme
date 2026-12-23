@@ -1,4 +1,5 @@
 import type { IdHabitant, IdMonument } from '../donnees/cite';
+import { CONSTELLATIONS } from '../donnees/etoiles';
 import { Alea } from '../moteur/alea';
 import { borner, melanger } from '../moteur/geometrie';
 import { dessinerLampiste, lanterne, type Pose } from './lampiste';
@@ -12,6 +13,8 @@ export interface EtatCite {
   habitants: readonly IdHabitant[];
   monuments: readonly IdMonument[];
   aubes: number;
+  /** Étoiles remises dans le ciel. */
+  etoiles: readonly number[];
 }
 
 /* La ville est dessinée dans son propre repère : 440 unités de large, l'eau à y = 0, le ciel vers le haut. */
@@ -834,6 +837,47 @@ export class VueCite {
 
   // ───────────────────────── ciel, eau, quai ─────────────────────────
 
+  /** Les étoiles regagnées, froides et fixes. Une constellation entière montre son dessin. */
+  private peindreEtoiles(c: Pinceau, ox: number, oy: number, s: number, etoiles: readonly number[]): void {
+    if (!etoiles.length) return;
+    const E = 0.62;
+    CONSTELLATIONS.forEach(({ places, traits }, k) => {
+      const [x0, y0] = AU_CIEL[k]!;
+      const en = (i: number): [number, number] => [ox + (x0 + places[i]![0] * E) * s, oy + (y0 + places[i]![1] * E) * s];
+      const la = places.map((_, i) => etoiles.includes(k * 6 + i));
+      if (la.every(Boolean)) {
+        c.strokeStyle = 'rgba(200,216,255,0.42)';
+        c.lineWidth = Math.max(0.8, 0.8 * s);
+        c.beginPath();
+        for (const [a, b] of traits) {
+          c.moveTo(...en(a));
+          c.lineTo(...en(b));
+        }
+        c.stroke();
+      }
+      la.forEach((oui, i) => {
+        if (!oui) return;
+        const [x, y] = en(i);
+        const bat = this.mouvementReduit ? 1 : 0.82 + 0.18 * Math.sin(this.horloge * 1.7 + (k * 6 + i) * 2.4);
+        const r = 5.4 * s * bat;
+        c.globalAlpha = 0.22 * bat;
+        c.fillStyle = '#b9ccff';
+        c.beginPath();
+        c.arc(x, y, r * 1.5, 0, T);
+        c.fill();
+        c.globalAlpha = 1;
+        c.fillStyle = '#eef3ff';
+        c.beginPath();
+        for (let q = 0; q < 8; q++) {
+          const a = (q * Math.PI) / 4;
+          const d = q % 2 ? r * 0.24 : r;
+          c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+        }
+        c.fill();
+      });
+    });
+  }
+
   private peindreCiel(c: Pinceau, l: number, h: number, ox: number, oy: number, s: number, e: EtatCite): void {
     const g = c.createLinearGradient(0, 0, 0, oy);
     g.addColorStop(0, '#080c1d');
@@ -868,6 +912,7 @@ export class VueCite {
       c.lineTo(x - w * 0.97 + (w * w * 0.5) / r, y + i);
     }
     c.stroke();
+    this.peindreEtoiles(c, ox, oy, s, e.etoiles);
     // nuages gravés
     c.strokeStyle = 'rgba(150,176,240,0.17)';
     c.lineWidth = 1.1 * s;
@@ -971,6 +1016,8 @@ export class VueCite {
 /** Becs de gaz du quai : un de plus toutes les deux lampes. */
 const BECS = [-24, 60, 158, 206, -64];
 const LANTERNES_PONT = [[-222, -20], [-186, -30.5], [-150, -32], [-114, -30.5], [-78, -20]] as const;
+/** Où se lève chaque constellation, autour du soleil mort. */
+const AU_CIEL: readonly [number, number][] = [[-208, -452], [-208, -384], [150, -456], [-126, -446], [146, -382]];
 /** Logis des habitants, sur le quai : place, largeur, hauteur du mur, hauteur du toit. */
 const LOGIS: readonly [IdHabitant, number, number, number, number][] = [
   ['ciriere', -18, 50, 44, 24], ['fondeur', 72, 62, 38, 20], ['veuve', 172, 30, 74, 30],

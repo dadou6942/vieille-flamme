@@ -9,7 +9,9 @@ import type { BilanNuit } from '../src/donnees/cite';
 import type { IdObjet, Grade, Piece } from '../src/donnees/objets';
 import type { IdQuartier } from '../src/donnees/quartier';
 import type { IdPresage } from '../src/donnees/presages';
+import { etoile, NOMBRE_ETOILES } from '../src/donnees/etoiles';
 import { IDS_TALENTS, TALENTS, type RangsTalents } from '../src/donnees/talents';
+import { sauvegardeVide } from '../src/sauvegarde';
 import { Partie, PAS } from '../src/moteur/partie';
 import type { Entree } from '../src/moteur/types';
 import { choisirCarte, Pilote, REACTION, voir, type Style } from './pilote';
@@ -30,6 +32,9 @@ const presage = (process.argv[9] ?? null) as IdPresage | null;
 const nuits = Number(process.env.NUITS ?? 0);
 /** Le quartier où l'on descend (variable QUARTIER). */
 const quartier = (process.env.QUARTIER ?? 'cendres') as IdQuartier;
+/** Verres posés au vitrail (variable VITRAIL, de 0 à 25), et nuit blanche après l'aube (variable BLANCHE). */
+const vitrail = Array.from({ length: Number(process.env.VITRAIL ?? 0) }, (_, i) => i);
+const rester = process.env.BLANCHE !== undefined;
 const LIMITE = 780;
 
 const talents = Object.fromEntries(IDS_TALENTS.map((id) => [id, Math.min(rang, TALENTS[id].prix.length)])) as RangsTalents;
@@ -39,9 +44,9 @@ const f = (v: number, l = 6): string => (Number.isFinite(v) ? v.toFixed(0) : '�
 
 if (!process.argv[3]) console.log('style      aubes %  durée(v) durée(d) niveau ombres  vie% lampes   max étinc. évo | combat (s, vie du Veilleur restante si perdu) | vie perdue par lampe tenue');
 for (const style of STYLES) {
-  const s = { v: [] as number[], d: [] as number[], niveau: [] as number[], ombres: [] as number[], vie: [] as number[], lampes: [] as number[], max: [] as number[], etinc: [] as number[], combat: [] as number[], reste: [] as number[], arrivee: [] as number[], evo: [] as number[], bilan: [] as BilanNuit[], perte: [[], [], [], [], []] as number[][] };
+  const s = { v: [] as number[], d: [] as number[], niveau: [] as number[], ombres: [] as number[], vie: [] as number[], lampes: [] as number[], max: [] as number[], etinc: [] as number[], combat: [] as number[], reste: [] as number[], arrivee: [] as number[], evo: [] as number[], bilan: [] as BilanNuit[], blanche: [] as number[], perte: [[], [], [], [], []] as number[][] };
   for (let n = 0; n < N; n++) {
-    const p = new Partie(DEBUT + n, { arme, talents, profondeur, pieces, presage, nuits, quartier });
+    const p = new Partie(DEBUT + n, { arme, talents, profondeur, pieces, presage, nuits, quartier, vitrail });
     const pilote = new Pilote(style, n, p.quartier);
     let entree: Entree = { x: 0, y: 0 };
     let somme = 0;
@@ -82,9 +87,25 @@ for (const style of STYLES) {
     s.lampes.push(p.nbAllumes);
     s.max.push(max);
     s.etinc.push(p.etincelles);
+    if (rester && p.rester()) {
+      while (p.phase !== 'defaite' && p.blanche! < 480) {
+        if (p.phase === 'choix') {
+          if (p.offrande === 'marchand') p.refuser();
+          else p.choisir(choisirCarte(p, style));
+        }
+        if (pas++ % REACTION[style] === 0) entree = pilote.decider(voir(p));
+        p.avancer(PAS, entree);
+        p.relever();
+      }
+      s.blanche.push(p.blanche!);
+    }
     s.evo.push(IDS_ARMES.filter((id) => p.niveaux[id] === NIVEAU_EVOLUE).length);
   }
   console.log(`${`${style}/${arme}${rang || ''}${profondeur > 1 ? ` n${profondeur}` : ''}${tenue === '-' ? '' : ` ${tenue}`}${presage ? ` ${presage}` : ''}`.padEnd(27)}${f((100 * s.v.length) / N, 4)} % ${f(mediane(s.v))} s ${f(mediane(s.d))} s ${f(moy(s.niveau), 5)} ${f(mediane(s.ombres))} ${f(moy(s.vie), 5)} ${moy(s.lampes).toFixed(1).padStart(6)} ${f(moy(s.max), 5)} ${f(moy(s.etinc), 5)} ${moy(s.evo).toFixed(1).padStart(4)} | arrivée ${f(mediane(s.arrivee), 4)} s, combat ${f(mediane(s.combat), 4)} s, reste ${s.reste.map((x) => x.toFixed(0)).join(' ') || '–'} | ${s.perte.map((t) => (t.length ? moy(t).toFixed(0) : '–')).join(' / ')}`);
   const parNuit = (cle: 'cire' | 'veuves' | 'anciens' | 'fioles' | 'coffrets'): string => moy(s.bilan.map((b) => b[cle])).toFixed(cle === 'cire' ? 0 : 1);
   console.log(`   par nuit : cire ${parNuit('cire')}, veuves ${parNuit('veuves')}, anciens ${parNuit('anciens')}, fioles ${parNuit('fioles')}, coffrets ${parNuit('coffrets')}, vie jamais sous 25 % : ${s.bilan.filter((b) => b.vieMin >= 0.25).length}/${N}`);
+  if (rester) console.log(`   nuit blanche : ${s.blanche.map((t) => t.toFixed(0)).join(' ')} s`);
+  const vide = sauvegardeVide();
+  const gagnees = Array.from({ length: NOMBRE_ETOILES }, (_, i) => [etoile(i).nom, s.bilan.filter((b) => etoile(i).faite(vide, b)).length] as const).filter(([, n]) => n);
+  console.log(`   étoiles : ${gagnees.map(([nom, n]) => `${nom} ${n}`).join(', ') || '–'}`);
 }

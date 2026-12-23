@@ -223,6 +223,13 @@ export class Son {
     });
   }
 
+  /** Un verre qu'on enchâsse : un tintement clair, puis la pièce qui résonne. */
+  poserVerre(): void {
+    if (this.muet) return;
+    [1174.66, 1760, 2349.32].forEach((f, i) => this.note(f, 'sine', 0.06, 1.5, i * 0.05, 0.8));
+    this.note(293.66, 'triangle', 0.06, 1.8, 0.1, 0.7);
+  }
+
   recevoirDon(): void {
     if (this.muet) return;
     [440, 587.33, 698.46, 880].forEach((f, i) => this.note(f, 'triangle', 0.08, 1.6, i * 0.1, 0.6));
@@ -472,6 +479,14 @@ export class Son {
       case 'debutTenue':
         this.note(146.83, 'triangle', 0.12, 2.2, 0, 0.6);
         this.note(220, 'triangle', 0.07, 2.2, 0.12, 0.6);
+        break;
+      case 'eteint':
+        this.souffle('lowpass', 1600, 120, 0.2, 0.7);
+        this.note(174.61, 'triangle', 0.07, 1.4, 0.05, 0.6, 0.8);
+        break;
+      case 'blanche':
+        this.cloche(146.83, 0.2);
+        this.souffle('lowpass', 2600, 90, 0.3, 2.6);
         break;
       case 'allume':
         this.cloche(220, 0.17);

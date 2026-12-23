@@ -140,13 +140,13 @@ export class Train {
         if (e.mort || !pris(e.x, e.y, 8)) continue;
         if (e.maitre) {
           if (e.choc > 0.9) continue;
-          this.p.blesser(e, X.grands * dt * 8, true);
-        } else this.p.blesser(e, X.ombres, true);
+          this.p.blesser(e, X.grands * dt * 8, true, true);
+        } else this.p.blesser(e, X.ombres, true, true);
       }
       if (!pris(j.x, j.y, JOUEUR.rayon)) continue;
       if (!r.touche) {
         r.touche = true;
-        this.p.toucher(X.degats, enX ? j.x - r.voie.sens * 30 : r.voie.c, enX ? r.voie.c : j.y - r.voie.sens * 30);
+        if (this.p.toucher(X.degats, enX ? j.x - r.voie.sens * 30 : r.voie.c, enX ? r.voie.c : j.y - r.voie.sens * 30)) this.p.bilan.coupsDeRue++;
       }
       // le train ne s'arrête pas : il jette de côté
       const cote = (enX ? j.y : j.x) >= r.voie.c ? 1 : -1;

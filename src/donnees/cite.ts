@@ -1,4 +1,6 @@
+import type { Sauvegarde } from '../sauvegarde';
 import type { IdArme } from './armes';
+import type { TypeEnnemi } from './ennemis';
 import type { Grade, IdObjet } from './objets';
 import type { IdQuartier } from './quartier';
 
@@ -19,9 +21,19 @@ export interface BilanNuit {
   presage: boolean;
   /** Où l'on était. */
   quartier: IdQuartier;
+  /** Durée de la nuit (s). */
+  temps: number;
+  /** Armes différentes en main, accords réveillés, cartes fêlées prises. */
+  armes: number;
+  accords: number;
+  felees: number;
+  /** Ombres dissipées par la rue elle-même, et coups qu'elle a portés au Lampiste. */
+  rue: number;
+  coupsDeRue: number;
+  tues: Partial<Record<TypeEnnemi, number>>;
 }
 
-export type IdHabitant = 'ciriere' | 'fondeur' | 'veuve';
+export type IdHabitant = 'ciriere' | 'fondeur' | 'veuve' | 'actrice' | 'astronome';
 
 export type Don =
   | { type: 'arme'; arme: IdArme }
@@ -39,6 +51,8 @@ export interface FicheDemande {
   don: Don;
   /** Se compte en fondant des objets, pas en jouant une nuit. */
   fontes?: boolean;
+  /** Se lit dans l'état de la cité, pas dans une nuit. */
+  etat?: (s: Sauvegarde) => number;
 }
 
 export interface FicheHabitant {
@@ -136,6 +150,60 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
       },
     ],
     paix: 'Quand tu le croiseras, dis-lui que la porte n’est pas fermée à clé.',
+  },
+  actrice: {
+    nom: 'Séraphine', metier: 'l’actrice', retour: 38,
+    arrivee: 'On m’avait dit : salle vide. J’ai joué quand même, onze hivers. Assieds-toi, tu es au premier rang.',
+    demandes: [
+      {
+        texte: 'Dissipe 20 Mimes', but: 20, compter: (n) => n.tues.mime ?? 0,
+        merci: 'Des confrères. Mauvais, mais des confrères. Prends la recette de la soirée.',
+        don: { type: 'etincelles', nombre: 90 },
+      },
+      {
+        texte: 'Réveille un accord entre deux armes évoluées', but: 1, compter: (n) => (n.accords ? 1 : 0),
+        merci: 'Deux voix qui se répondent. J’avais oublié comme ça tient chaud.',
+        don: { type: 'objet', objet: 'miroir', grade: 2 },
+      },
+      {
+        texte: 'Vois l’aube 3 fois ailleurs qu’aux Cendres', but: 3, compter: (n) => siAube(n, n.quartier !== 'cendres'),
+        merci: 'Tu m’as raconté trois décors. Je les ferai peindre. En couleurs, s’il en reste.',
+        don: { type: 'etincelles', nombre: 180 },
+      },
+      {
+        texte: 'Vois l’aube après avoir pris deux cartes fêlées', but: 1, compter: (n) => siAube(n, n.felees >= 2),
+        merci: 'Un rôle pareil, et tu es revenu saluer. Garde le miroir. Moi, je sais à quoi je ressemble.',
+        don: { type: 'objet', objet: 'miroir', grade: 3 },
+      },
+    ],
+    paix: 'Ce soir, relâche. La salle est pleine, mais ils dorment.',
+  },
+  astronome: {
+    nom: 'Honoré', metier: 'l’astronome', retour: 90,
+    arrivee: 'Je note l’heure à laquelle il ne se lève pas. Chaque jour. Il faut bien que quelqu’un soit exact.',
+    demandes: [
+      {
+        texte: 'Remets 10 étoiles dans le ciel', but: 10, compter: () => 0, etat: (s) => s.etoiles.length,
+        merci: 'Dix. J’en avais compté quatre mille, avant. On y arrivera.',
+        don: { type: 'etincelles', nombre: 150 },
+      },
+      {
+        texte: 'Vois l’aube en moins de sept minutes', but: 1, compter: (n) => siAube(n, n.temps < 420),
+        merci: 'Six minutes et des poussières. J’ai noté les poussières.',
+        don: { type: 'objet', objet: 'montre', grade: 2 },
+      },
+      {
+        texte: 'Vois l’aube dans une nuit profonde 4 ou plus', but: 1, compter: (n) => siAube(n, n.profondeur >= 4),
+        merci: 'Plus il fait noir, mieux on voit ce qui brille. C’est tout mon métier.',
+        don: { type: 'etincelles', nombre: 200 },
+      },
+      {
+        texte: 'Vois l’aube dans les cinq quartiers', but: 5, compter: () => 0, etat: (s) => Object.values(s.rues).filter((r) => r.aubes > 0).length,
+        merci: 'Cinq aubes, cinq endroits. J’ai tracé la ligne. Il remonte. Ne le dis pas encore aux autres.',
+        don: { type: 'objet', objet: 'gabardine', grade: 3 },
+      },
+    ],
+    paix: 'Ma dernière note : demain, six heures douze. Je me suis permis de l’écrire à l’encre.',
   },
 };
 

@@ -10,7 +10,8 @@ import {
 import { decoder, sauvegardeVide, type Sauvegarde } from '../src/sauvegarde';
 
 const nuit = (n: Partial<BilanNuit> = {}): BilanNuit => ({
-  ombres: 0, veuves: 0, anciens: 0, fioles: 0, coffrets: 0, evolutions: 0, cire: 0, lampes: 0, vieMin: 0, aube: false, profondeur: 1, presage: false, quartier: 'cendres', ...n,
+  ombres: 0, veuves: 0, anciens: 0, fioles: 0, coffrets: 0, evolutions: 0, cire: 0, lampes: 0, vieMin: 0, aube: false, profondeur: 1, presage: false, quartier: 'cendres',
+  temps: 600, armes: 3, accords: 0, felees: 0, rue: 0, coupsDeRue: 0, tues: {}, ...n,
 });
 const avec = (s: Partial<Sauvegarde>): Sauvegarde => ({ ...sauvegardeVide(), ...s });
 
@@ -159,11 +160,14 @@ describe('les habitants', () => {
 
   it('peuvent tous être satisfaits jusqu’au bout, par une très bonne nuit', () => {
     const s = avec({ lampes: 200 });
-    const parfaite = nuit({ ombres: 9999, veuves: 999, anciens: 99, fioles: 99, coffrets: 99, evolutions: 3, cire: 9999, lampes: 5, vieMin: 1, aube: true, profondeur: 9, presage: true });
+    const parfaite = nuit({ ombres: 9999, veuves: 999, anciens: 99, fioles: 99, coffrets: 99, evolutions: 3, cire: 9999, lampes: 5, vieMin: 1, aube: true, profondeur: 9, presage: true, temps: 300, accords: 1, felees: 2, tues: { mime: 20 } });
+    s.etoiles = Array.from({ length: 10 }, (_, i) => i); // Honoré lit le ciel, et les aubes
+    for (const r of Object.values(s.rues)) r.aubes = 1;
     for (let i = 0; i < 4; i++) {
       s.malle.chapeau = [9, 0, 0, 0];
       while (demandeDe(s, 'fondeur')?.fontes && !demandePrete(s, 'fondeur')) fondre(s, { id: 'chapeau', grade: 0 });
       compterNuit(s, parfaite);
+      for (let k = 0; k < 3; k++) compterNuit(s, { ...parfaite, quartier: 'canaux' });
       for (const id of IDS_HABITANTS) expect(remettre(s, id)).not.toBeNull();
     }
     for (const id of IDS_HABITANTS) expect(demandeDe(s, id)).toBeUndefined();

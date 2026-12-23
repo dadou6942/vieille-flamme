@@ -167,8 +167,9 @@ const COURT: Record<keyof Effets, string> = {
   vieMax: 'vie', degats: 'force', cadence: 'cadence', portee: 'portée', vitesse: 'vitesse', aimant: 'aimant', cire: 'cire', tenue: 'allumage',
 };
 /** Tout ce que l'équipement ajoute, en quelques mots courts. */
-export const direTotaux = (pieces: readonly Piece[]): string[] =>
-  (Object.entries(effetsPortes(pieces)) as [keyof Effets, number][]).map(([k, v]) => `+${k === 'vieMax' ? v : pc(v)} ${COURT[k]}`);
+export const direTotaux = (pieces: readonly Piece[]): string[] => direEffets(effetsPortes(pieces));
+export const direEffets = (e: Effets): string[] =>
+  (Object.entries(e) as [keyof Effets, number][]).map(([k, v]) => `+${k === 'vieMax' ? v : pc(v)} ${COURT[k]}`);
 
 export type Pouvoirs = Record<IdPouvoir, number>;
 export function pouvoirsPortes(pieces: readonly Piece[]): Pouvoirs {

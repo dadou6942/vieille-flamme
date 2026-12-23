@@ -1,8 +1,13 @@
 import { ARMES, IDS_ARMES, type IdArme } from '../donnees/armes';
+import { CARNET } from '../donnees/carnet';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type BilanNuit, type Don, type FicheDemande, type IdHabitant, type IdMonument } from '../donnees/cite';
+import type { TypeEnnemi } from '../donnees/ennemis';
+import { CONSTELLATIONS, NOMBRE_ETOILES, PRIX_ETOILE, etoile } from '../donnees/etoiles';
 import { GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, PAR_FONTE, PRIX_COMPLEMENT, TROUVAILLES, type Grade, type IdObjet, type Piece } from '../donnees/objets';
 import { IDS_PRESAGES, PRESAGES, type IdPresage } from '../donnees/presages';
 import { IDS_QUARTIERS, QUARTIERS, type IdQuartier } from '../donnees/quartier';
+import { IDS_TALENTS } from '../donnees/talents';
+import { appuis, prixVerre, VERRES, VITRAIL_OUVERT } from '../donnees/vitrail';
 import type { Sauvegarde } from '../sauvegarde';
 import type { Alea } from './alea';
 
@@ -12,9 +17,14 @@ import type { Alea } from './alea';
 
 export const estRevenu = (s: Sauvegarde, id: IdHabitant): boolean => s.lampes >= HABITANTS[id].retour;
 export const demandeDe = (s: Sauvegarde, id: IdHabitant): FicheDemande | undefined => HABITANTS[id].demandes[s.habitants[id].etape];
+/** Ce qui est déjà fait de sa demande. */
+export const avanceeDe = (s: Sauvegarde, id: IdHabitant): number => {
+  const d = demandeDe(s, id);
+  return d?.etat ? Math.min(d.but, d.etat(s)) : s.habitants[id].progres;
+};
 export const demandePrete = (s: Sauvegarde, id: IdHabitant): boolean => {
   const d = demandeDe(s, id);
-  return d !== undefined && estRevenu(s, id) && s.habitants[id].progres >= d.but;
+  return d !== undefined && estRevenu(s, id) && avanceeDe(s, id) >= d.but;
 };
 
 /** Les dons déjà reçus d'un habitant ou d'un monument. */
@@ -169,11 +179,54 @@ export function trouvailles(alea: Alea, n: BilanNuit, s: Sauvegarde, enPlus = 0)
   });
 }
 
+// ───────────────────────── le vitrail ─────────────────────────
+
+export const rangsAppris = (s: Sauvegarde): number => IDS_TALENTS.reduce((n, id) => n + s.talents[id], 0);
+/** Le verrier attend que l'atelier n'ait plus grand-chose à apprendre. */
+export const vitrailOuvert = (s: Sauvegarde): boolean => s.vitrail.length > 0 || rangsAppris(s) >= VITRAIL_OUVERT;
+/** Sa place est-elle prête, ceux du bord étant posés ? */
+export const verrePosable = (s: Sauvegarde, i: number): boolean => vitrailOuvert(s) && i in VERRES && !s.vitrail.includes(i) && appuis(i).every((k) => s.vitrail.includes(k));
+export const peutPoser = (s: Sauvegarde): boolean => vitrailOuvert(s) && s.vitrail.length < VERRES.length && s.etincelles >= prixVerre(s.vitrail.length);
+
+export function poserVerre(s: Sauvegarde, i: number): boolean {
+  const prix = prixVerre(s.vitrail.length);
+  if (!verrePosable(s, i) || prix > s.etincelles) return false;
+  s.etincelles -= prix;
+  s.vitrail.push(i);
+  return true;
+}
+
+// ───────────────────────── le ciel et le carnet ─────────────────────────
+
+/** Remet dans le ciel les étoiles gagnées, et paie. `n` : la nuit qui vient de finir, s'il y en a une. */
+export function releverEtoiles(s: Sauvegarde, n: BilanNuit | null): number[] {
+  const neuves: number[] = [];
+  for (let i = 0; i < NOMBRE_ETOILES; i++) {
+    if (s.etoiles.includes(i) || !etoile(i).faite(s, n)) continue;
+    s.etoiles.push(i);
+    neuves.push(i);
+    s.etincelles += PRIX_ETOILE.une + (constellationPleine(s, Math.floor(i / 6)) ? PRIX_ETOILE.constellation : 0);
+  }
+  return neuves;
+}
+export const constellationPleine = (s: Sauvegarde, c: number): boolean => CONSTELLATIONS[c]!.etoiles.every((_, k) => s.etoiles.includes(c * 6 + k));
+
+/** Compte les ombres dissipées. Renvoie celles qu'on n'avait jamais notées. */
+export function remplirCarnet(s: Sauvegarde, tues: Partial<Record<TypeEnnemi, number>>): TypeEnnemi[] {
+  return CARNET.map((p) => p.type).filter((type) => {
+    const n = tues[type] ?? 0;
+    if (!n) return false;
+    const neuve = !s.carnet[type];
+    s.carnet[type] = (s.carnet[type] ?? 0) + n;
+    return neuve;
+  });
+}
+
 // ───────────────────────── ce qui appelle ─────────────────────────
 
 /** Y a-t-il quelqu'un à voir dans la cité ? */
 export const citeAppelle = (s: Sauvegarde): boolean =>
-  IDS_HABITANTS.some((id) => estRevenu(s, id) && (!s.habitants[id].vu || demandePrete(s, id))) || monumentsPrets(s).length > 0;
+  IDS_HABITANTS.some((id) => estRevenu(s, id) && (!s.habitants[id].vu || demandePrete(s, id))) || monumentsPrets(s).length > 0 || s.etoiles.length > s.etoilesVues || peutPoser(s);
 export const malleAppelle = (s: Sauvegarde): boolean => fontesPossibles(s).length > 0 || mieuxRange(s);
 
 export const presagesOuverts = (s: Sauvegarde): IdPresage[] => IDS_PRESAGES.filter((id) => presageOuvert(s, id));

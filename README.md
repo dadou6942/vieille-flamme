@@ -16,7 +16,8 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 4. Finition | Réglages, code de sauvegarde, mesure de fluidité, boîte à musique, effets francs, scènes d’évolution et de coffret | En ligne (0.4) |
 | 5. La nuit s’épaissit | Lampes changeantes, procession et marchand, quatre ombres nouvelles, deux armes, accords, cartes fêlées | En ligne (0.5) |
 | 6. Nouveaux quartiers | Les Canaux, la Gare morte, le Champ des cloches, les Hauts Jardins, chacun avec son danger et son gardien | En ligne (0.6) |
-| 7. L’histoire | Vitrail, étoiles, habitants, carnet, mode sans fin, dernière nuit | En cours |
+| 7. Entre les nuits | Vitrail, trente étoiles, carnet des ombres, deux habitants de plus, nuit blanche | En ligne (0.7) |
+| 8. L’histoire | La dernière nuit, et une vraie fin | En cours |
 
 ## Jouer
 
@@ -56,9 +57,13 @@ Entre les nuits, tout se gagne en jouant, même une nuit perdue :
 
 - **L’atelier** : les étincelles s’échangent contre des talents qui restent.
 - **La malle** : les lampes rallumées, les coffrets et l’aube laissent des objets. On en porte quatre : coiffe, habit, outil, souvenir. Chacun a un effet, et un pouvoir qui se réveille au grade Braise. **Trois objets pareils en font un meilleur** : Cendre, Braise, Flamme, Soleil. S’il n’en manque qu’un, le fondeur le remplace contre des étincelles.
-- **La cité** : les lampes, toutes nuits comptées, font revenir les habitants et rallument les grandes silhouettes de la ville. Blanche la cirière, Anselme le fondeur et Mahaut la veuve du guet ont chacun quatre demandes, et donnent des armes de départ et des objets introuvables autrement.
+- **La cité** : les lampes, toutes nuits comptées, font revenir les habitants et rallument les grandes silhouettes de la ville. Blanche la cirière, Anselme le fondeur, Mahaut la veuve du guet, Séraphine l’actrice et Honoré l’astronome ont chacun quatre demandes, et donnent des armes de départ, des objets introuvables autrement ou des étincelles.
 - **Les présages** : Mahaut annonce des nuits plus rudes sur un point, et mieux payées. On les choisit, ou non.
 - **Les nuits profondes** : chaque aube en ouvre une de plus, plus dure et plus généreuse.
+- **Le ciel** : trente défis, cinq constellations. Chaque défi tenu remet une étoile au-dessus de la cité.
+- **Le carnet des ombres** : une page par ombre vaincue, avec son point faible.
+- **Le vitrail** : quand l’atelier est bien avancé, les étincelles servent à remonter la rosace de Sainte-Veille, verre par verre, du bord vers le cœur.
+- **La nuit blanche** : après une aube, on peut rester dehors. Les lampes s’éteignent une à une, les gardiens reviennent l’un après l’autre, et l’on compte combien de temps on tient. Ce que la nuit a rapporté est déjà gagné.
 
 Dans **Réglages** (à côté du bouton du son) : volumes séparés, grands textes, effets calmes, contours nets, un **code** qui garde ou rend la partie entière, et une **mesure** de trente secondes qui dit comment le jeu tourne sur ce téléphone.
 
@@ -87,14 +92,14 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 
 | Dossier | Rôle |
 |---|---|
-| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts` |
+| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts`, `vitrail.ts`, `etoiles.ts`, `carnet.ts`, `blanche.ts` |
 | `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs accords, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Sonneur et les Jumelles, `rencontres.ts` pour la procession et le marchand, `cite.ts` pour ce qui se passe entre les nuits |
 | `src/rendu/` | Canvas 2D : décor et silhouettes dessinés en code, carte de lumière, particules. `canaux.ts`, `gare.ts`, `cloches.ts` et `jardins.ts` pour ce qu’un quartier a de propre, `cite.ts` pour le panorama de la ville |
 | `src/son/` | Musique, ambiance et effets synthétisés (WebAudio) |
 | `src/interface/` | Jauges, écrans, choix d’amélioration, atelier, malle, cité, réglages |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
 
-Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la profondeur, l’équipement et le présage : `… cloche 2 3 a1 ailes`. `NUITS=5` devant la commande joue une nuit déjà connue, avec ses rencontres et ses ombres nouvelles ; `QUARTIER=gare` la joue ailleurs qu’aux Cendres (`canaux`, `gare`, `cloches`, `jardins`).
+Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la profondeur, l’équipement et le présage : `… cloche 2 3 a1 ailes`. `NUITS=5` devant la commande joue une nuit déjà connue, avec ses rencontres et ses ombres nouvelles ; `QUARTIER=gare` la joue ailleurs qu’aux Cendres (`canaux`, `gare`, `cloches`, `jardins`) ; `VITRAIL=25` pose les verres, et `BLANCHE=1` reste dehors après l’aube.
 
 ## Choix de conception
 
@@ -185,6 +190,14 @@ Refaite après l’étape 3, qui la montrait vieillie : une seule police ancienn
 - **Quatre gardiens nouveaux, trois ou quatre gestes chacun**, tirés de leur métier : la rame et la nasse, le sifflet et l’aiguille de l’horloge, le glas et le répons des cloches voisines, les ciseaux et les ronces.
 - **Même difficulté qu’aux Cendres**, à talents égaux : ce sont les nuits profondes qui durcissent, dans tous les quartiers.
 - **Cinq plans dessinés à la main**, et des lampes, des porches et des coffrets que des tests savent tous atteignables à pied.
+
+### Entre les nuits
+
+- **Trois pages, toutes dans la cité.** Le ciel, le carnet et le vitrail sont trois tuiles en haut de l’onglet : pas un onglet de plus, et un point ambre quand l’une attend quelque chose.
+- **Un défi décrit une façon de jouer**, pas une corvée : une seule arme, une carte fêlée, la rue qui travaille à ta place. Ceux qui se comptent disent où l’on en est, et ce qui était déjà fait compte dès la mise à jour.
+- **Les verres du bord valent peu, les huit pétales changent quelque chose** : une fiole en poche, un coffret de plus, une autre idée. Un verre ne tient que si ceux qui le portent sont posés. Le tout pèse moins que les talents.
+- **Le carnet donne un vrai conseil.** Le point faible d’une ombre se lit après l’avoir vaincue une fois, au moment où il sert.
+- **La nuit blanche ne se gagne pas.** Elle ne peut rien faire perdre non plus : l’aube est comptée avant. Chaque minute y pèse plus que la précédente. Le pilote automatique y tient d’une demi-minute à une dizaine de minutes selon son équipement.
 
 ### Le reste
 

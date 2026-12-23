@@ -9,15 +9,16 @@ import { GRANDS, TEXTES } from './donnees/textes';
 import { Ecran } from './ecran';
 import { Commandes } from './entree';
 import { fermerFeuille, feuilleOuverte } from './interface/feuille';
-import { Interface, type Gains, type Vue } from './interface/interface';
+import { Interface, type Gains, type Restee, type Vue } from './interface/interface';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { JAUGES, Rendu } from './rendu/rendu';
-import { armeOuverte, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, porter, quartierOuvert, quartiersOuverts, remettre, saluer, trouvailles } from './moteur/cite';
+import { armeOuverte, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, porter, quartierOuvert, quartiersOuverts, remettre, saluer, trouvailles } from './moteur/cite';
 import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
 import { VueCite } from './rendu/cite';
+import { portraitOmbre } from './rendu/portraits';
 import { Mesure } from './mesure';
 import { charger, ecrireCode, enregistrer, remplacer } from './sauvegarde';
 import type { Air } from './son/musique';
@@ -66,7 +67,8 @@ let gel = 0;
 /** Reprise en douceur après un choix : la vitesse remonte de 0,25 à 1. */
 let elan = 1;
 let finDans = 0;
-let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [], quartiers: [] };
+let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [], quartiers: [], etoiles: [], pages: [] };
+let restee: Restee | null = null;
 
 /** Un niveau gagné éclaire la rue un court instant, puis viennent les cartes (s). */
 let attenteChoix = 0;
@@ -91,7 +93,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
   jouer() {
     son.reveiller();
     partie = new Partie(nouvelleGraine(), {
-      arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage, nuits: save.nuits, quartier: save.quartier,
+      arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, quartier: save.quartier,
       pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
     });
     rendu.recommencer(partie);
@@ -118,7 +120,18 @@ const ui = new Interface(document.querySelector('#interface')!, {
     elan = 0.25;
   },
   // souffler la mèche ne fait rien perdre : la nuit compte comme une autre
-  abandonner: () => conclure(false, 0.01),
+  abandonner: () => (partie.blanche === null ? conclure(false, 0.01) : conclureBlanche(0.01)),
+  rester() {
+    if (!partie.rester()) return;
+    son.reveiller();
+    for (const e of partie.relever()) recevoir(e);
+    accumulateur = 0;
+    gel = 0;
+    elan = 0.25;
+    etat = 'jeu';
+    ui.entrerEnJeu();
+    ui.nommer(TEXTES.blanche.lieu, TEXTES.blanche.phrase);
+  },
   seuil: revenirAuSeuil,
   choisir(id: IdCarte) {
     const { genre, murmure } = lireCarte(id, partie.niveaux);
@@ -180,12 +193,12 @@ const ui = new Interface(document.querySelector('#interface')!, {
   },
   porter(p) {
     if (porter(save, p)) son.enfiler();
-    enregistrer(save);
+    lever();
   },
   fondre(p) {
     const neuf = fondre(save, p);
     if (neuf) son.fondre();
-    enregistrer(save);
+    lever();
     return neuf;
   },
   toutFondre() {
@@ -193,7 +206,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     const faits: Piece[] = [];
     for (let p = fontesPossibles(save)[0]; p; p = fontesPossibles(save)[0]) faits.push(fondre(save, p)!);
     if (faits.length) son.fondre();
-    enregistrer(save);
+    lever();
     return faits;
   },
   rencontrer(id) {
@@ -202,8 +215,19 @@ const ui = new Interface(document.querySelector('#interface')!, {
   },
   remettre(id) {
     if (remettre(save, id)) son.recevoirDon();
+    lever();
+  },
+  poserVerre(i) {
+    if (!poserVerre(save, i)) return false;
+    son.poserVerre();
+    lever();
+    return true;
+  },
+  leverLaTete() {
+    save.etoilesVues = save.etoiles.length;
     enregistrer(save);
   },
+  portraitOmbre: (t, type, connue) => portraitOmbre(t, rendu.sil, type, connue),
   saluer(id) {
     if (saluer(save, id)) son.recevoirDon();
     enregistrer(save);
@@ -239,6 +263,12 @@ const ui = new Interface(document.querySelector('#interface')!, {
     return save.son;
   },
 }, save);
+
+/** Ce qu'on vient de faire a peut-être remis une étoile dans le ciel. */
+function lever(): void {
+  releverEtoiles(save, null);
+  enregistrer(save);
+}
 
 function suspendre(): void {
   if (etat !== 'jeu') return;
@@ -277,7 +307,13 @@ function conclure(victoire: boolean, attente = victoire ? 5.6 : 1.9): void {
   save.lampes += partie.nbAllumes;
   const rue = save.rues[partie.quartier.id];
   rue.nuits++;
-  if (victoire) rue.aubes++;
+  if (victoire) {
+    rue.aubes++;
+    save.victoires++;
+    save.meilleurTemps = Math.min(save.meilleurTemps ?? Infinity, partie.temps);
+    if (!save.armesAube.includes(partie.armeDeDepart)) save.armesAube.push(partie.armeDeDepart);
+  }
+  const pages = remplirCarnet(save, partie.bilan.tues);
   gains = {
     etincelles: partie.etincelles,
     armes: IDS_ARMES.filter((id) => armeOuverte(id, save) && !ouvertes.includes(id)),
@@ -285,14 +321,27 @@ function conclure(victoire: boolean, attente = victoire ? 5.6 : 1.9): void {
     objets, avances,
     quartiers: quartiersOuverts(save).filter((id) => !rouverts.includes(id)),
     retours: IDS_HABITANTS.filter((id) => estRevenu(save, id) && !presents.includes(id)),
+    pages, etoiles: [],
   };
   save.etincelles += gains.etincelles;
   for (const o of objets) ajouter(save, o);
-  if (victoire) {
-    save.victoires++;
-    save.meilleurTemps = Math.min(save.meilleurTemps ?? Infinity, partie.temps);
-    if (gains.profondeur) save.profondeurMax++;
-  }
+  if (gains.profondeur) save.profondeurMax++;
+  gains.etoiles = releverEtoiles(save, nuit);
+  enregistrer(save);
+}
+
+/** La nuit blanche finit toujours pareil. On retient combien de temps on a tenu. */
+function conclureBlanche(attente = 1.9): void {
+  etat = 'fin';
+  finDans = attente;
+  commandes.lacher();
+  ui.quitterLeJeu();
+  const temps = partie.blanche!;
+  const avant = save.blanche;
+  save.blanche = Math.max(avant, temps);
+  const pages = remplirCarnet(save, partie.bilan.tues);
+  save.etincelles += partie.etincellesBlanches;
+  restee = { temps, record: save.blanche, neuf: temps > avant && avant > 0, etincelles: partie.etincellesBlanches, pages, etoiles: releverEtoiles(save, null) };
   enregistrer(save);
 }
 
@@ -397,7 +446,8 @@ function recevoir(e: Evenement): void {
       if (e.ennemi === 'ancien' || e.ennemi === 'mime') gel = 0.05;
       break;
     case 'defaite':
-      conclure(false);
+      if (partie.blanche === null) conclure(false);
+      else conclureBlanche();
       break;
     case 'victoire':
       conclure(true);
@@ -438,7 +488,7 @@ function air(): Air {
   if (partie.phase === 'victoire') return 'aube';
   if (partie.phase === 'defaite' || etat === 'fin') return 'rien';
   if (partie.gardien || partie.mere) return 'combat';
-  return partie.nbAllumes === partie.reverberes.length ? 'rien' : 'nuit';
+  return partie.nbAllumes === partie.reverberes.length && partie.blanche === null ? 'rien' : 'nuit';
 }
 
 function image(maintenant: number): void {
@@ -472,7 +522,10 @@ function image(maintenant: number): void {
     if (attenteChoix <= 0) ui.montrerChoix(partie);
   } else if (etat === 'fin' && finDans > 0) {
     finDans -= dt;
-    if (finDans <= 0) ui.montrerFin(partie, partie.phase === 'victoire', gains);
+    if (finDans <= 0) {
+      if (partie.blanche !== null && restee) ui.montrerFinBlanche(restee);
+      else ui.montrerFin(partie, partie.phase === 'victoire', gains);
+    }
   }
 
   const fige = etat === 'pause' || (etat === 'choix' && attenteChoix <= 0);
@@ -480,7 +533,7 @@ function image(maintenant: number): void {
     rendu.peindre((c, l, h, dpr) => {
       const { eau, haut } = cadre(h);
       cite.dessiner(c, l, h, dpr, dt, {
-        lampes: save.lampes, aubes: save.victoires,
+        lampes: save.lampes, aubes: save.victoires, etoiles: save.etoiles,
         habitants: IDS_HABITANTS.filter((id) => estRevenu(save, id)),
         monuments: IDS_MONUMENTS.filter((id) => monumentAllume(save, id)),
       }, eau, haut);
@@ -525,6 +578,7 @@ if (params.has('qualite')) {
 // les navigateurs n'ouvrent le son qu'après un geste : le premier toucher, où qu'il tombe
 document.addEventListener('click', () => son.reveiller(), { once: true });
 cite.surFenetre = () => son.fenetre();
+if (save.nuits > 0) lever(); // une partie d'avant les étoiles en a déjà gagné quelques-unes
 revenirAuSeuil();
 requestAnimationFrame(image);
 

@@ -230,6 +230,7 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .lampes svg { display: block; width: 15px; height: 22px; stroke-width: 2; color: #c3d2fa; filter: drop-shadow(0 1px 2px var(--encre)); }
 .lampes .vive svg { color: var(--ambre); filter: drop-shadow(0 0 5px rgba(255, 150, 50, 0.9)); }
 .lampes .vive .feu { fill: var(--ambre-clair); }
+.minuteur.blanche { color: #c9d6ff; }
 .minuteur { font-weight: 700; font-size: calc(17px * var(--t)); line-height: 1; text-shadow: 0 1px 3px var(--encre), 0 0 5px var(--encre); }
 
 .gardien { grid-column: 1 / -1; justify-self: center; width: min(100%, 560px); margin-top: 12px; }
@@ -363,6 +364,13 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .cite::after { display: none; }
 
 .atelier .chapeau { margin: 2px 0 12px; }
+.vers-vitrail { width: 100%; display: grid; grid-template-columns: 34px 1fr 18px; align-items: center; gap: 13px; min-height: 60px; margin-bottom: 10px; padding: 9px 14px; border-radius: 22px; text-align: left; background: var(--plan); }
+.vers-vitrail > svg { width: 34px; height: 34px; color: #c9d6ff; }
+.vers-vitrail > svg:last-child { width: 18px; height: 18px; color: var(--brume); }
+.vers-vitrail b { display: block; font-size: calc(16px * var(--t)); line-height: 1.15; }
+.vers-vitrail small { font-size: calc(14px * var(--t)); color: var(--brume); }
+.vers-vitrail.pret { background: #453542; }
+.vers-vitrail.pret > svg:first-child { color: var(--ambre); }
 .talents { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .talents li { display: grid; grid-template-columns: 46px 1fr; grid-template-rows: 46px 1fr auto; align-items: center; column-gap: 10px; padding: 11px; border-radius: 22px; background: var(--plan); }
 .talents .tuile { width: 46px; height: 46px; }
@@ -396,6 +404,77 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .reserve { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 13px 11px; }
 .reserve button { display: block; width: 100%; }
 .rien { padding: 26px 20px; text-align: center; font: italic 400 calc(18px * var(--t))/1.3 var(--recit); color: var(--brume); border-radius: 22px; background: rgba(24, 35, 76, 0.6); text-wrap: balance; }
+
+/* ───────── le ciel, le carnet, le vitrail ───────── */
+
+.gens > .rang-pages { display: block; padding: 0; background: none; }
+.pages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.page { position: relative; width: 100%; min-height: 84px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 9px 4px 11px; border-radius: 20px; background: var(--plan-2); box-shadow: inset 0 -4px 0 rgba(6, 9, 24, 0.34); }
+.page > svg { width: 30px; height: 30px; color: #c9d6ff; }
+.page b { font-weight: 700; font-size: calc(15px * var(--t)); line-height: 1.1; }
+.page small { font-weight: 700; font-size: calc(13px * var(--t)); line-height: 1.1; color: var(--brume); }
+.page small svg { width: 15px; height: 15px; }
+.page.appelle::after { content: ''; position: absolute; top: 9px; right: 11px; width: 11px; height: 11px; border-radius: 50%; background: var(--ambre); }
+
+.feuille .chapeau { margin: 4px 0 14px; font-size: calc(15.5px * var(--t)); line-height: 1.3; color: var(--brume); }
+
+.constellation { margin-top: 12px; padding: 13px 14px 15px; border-radius: 22px; background: #141d43; }
+.constellation header { display: grid; grid-template-columns: 116px 1fr; align-items: center; gap: 13px; }
+.constellation header svg { width: 116px; height: 82px; overflow: visible; }
+.constellation header path { stroke: rgba(160, 184, 246, 0.22); stroke-width: 1; stroke-dasharray: 2 3; fill: none; }
+.constellation header .relie { stroke: rgba(214, 226, 255, 0.75); stroke-dasharray: none; }
+.constellation header .etoile { fill: #f2f6ff; stroke: none; filter: drop-shadow(0 0 3px #a9c2ff); }
+.constellation header circle { fill: #141d43; stroke: #6d83c6; stroke-width: 1.2; }
+.constellation h3 { font: 400 calc(23px * var(--t))/1.1 var(--titre); }
+.pleine h3 { color: var(--ambre-clair); }
+.constellation header p { margin-top: 3px; font-size: calc(14px * var(--t)); line-height: 1.25; color: var(--brume); text-wrap: pretty; }
+.pleine header p { font: italic 400 calc(16.5px * var(--t))/1.25 var(--recit); color: var(--lune); }
+.constellation ul { display: grid; gap: 9px; margin-top: 11px; }
+.constellation li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px; }
+.constellation li i { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #52669f; }
+.constellation li p { font-size: calc(14.5px * var(--t)); line-height: 1.25; color: var(--brume); text-wrap: pretty; }
+.constellation li b { display: block; font-size: calc(15.5px * var(--t)); color: var(--lune); }
+.constellation .faite i { box-shadow: none; background: #dfe8ff; color: #1b2756; }
+.constellation .faite i svg { display: block; width: 22px; height: 22px; padding: 4px; }
+.constellation .faite p { color: #c3d0f4; }
+.constellation .nouvelle-etoile i { background: var(--ambre); animation: naitre 0.7s 0.25s both var(--ressort); }
+
+.carnet ul { display: grid; gap: 10px; }
+.carnet li { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: start; padding: 11px; border-radius: 22px; background: #141d43; }
+.carnet canvas { width: 92px; height: 108px; border-radius: 15px; }
+.carnet h3 { font: 400 calc(22px * var(--t))/1.1 var(--titre); color: var(--ambre-clair); }
+.carnet small { font-weight: 700; font-size: calc(13px * var(--t)); color: var(--brume); }
+.carnet .parole { margin: 4px 0 7px; font: italic 400 calc(17px * var(--t))/1.25 var(--recit); text-wrap: pretty; }
+.carnet .faible { font-size: calc(14.5px * var(--t)); line-height: 1.3; color: var(--brume); text-wrap: pretty; }
+.carnet .faible b { color: var(--lune); }
+.carnet .blanche { align-items: center; background: rgba(20, 29, 67, 0.55); }
+.carnet .blanche h3 { color: var(--brume); }
+.carnet .blanche p { margin-top: 3px; font-size: calc(14.5px * var(--t)); line-height: 1.3; color: var(--brume); }
+
+.vitrail .chapeau { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.vitrail .puce { font-family: var(--service); font-style: normal; color: var(--lune); }
+.rosace { display: block; width: min(100%, 43dvh); margin: 0 auto; overflow: visible; touch-action: manipulation; }
+.rosace .pierre { fill: #0c1433; stroke: #44569a; stroke-width: 3; }
+.rosace .plomb { fill: none; stroke: #0a1029; stroke-width: 5; }
+.verre { cursor: pointer; outline: none; }
+.verre .lame { stroke: #0a1029; stroke-width: 3.5; stroke-linejoin: round; }
+.verre .motif { fill: none; stroke: #0a1029; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.verre.attend .lame { fill: #2b3b78; stroke: #0a1029; animation: respirer 2.6s infinite ease-in-out; }
+.verre.attend .motif { stroke: #b8c8fa; }
+.verre.ferme .lame { fill: #172149; }
+.verre.ferme .motif { stroke: #475a99; }
+.verre.choisi .lame { stroke: #fff; stroke-width: 3; }
+.verre:focus-visible .lame { stroke: var(--ambre-clair); stroke-width: 4.5; }
+.verre.neuf .lame { animation: verser 1.1s both ease-out; }
+@keyframes respirer { 50% { fill: #3a4d98; } }
+@keyframes verser { from { filter: brightness(3.4) saturate(0.4); } }
+:root[data-calme] .verre .lame { animation: none; }
+.vitrail .dit { min-height: calc(84px * var(--t)); margin: 10px 0 12px; text-align: center; }
+.vitrail .parole { font: italic 400 calc(18px * var(--t))/1.25 var(--recit); text-wrap: balance; }
+.vitrail .effet { margin-top: 5px; font-weight: 700; font-size: calc(16px * var(--t)); line-height: 1.28; color: var(--ambre-clair); text-wrap: balance; }
+.vitrail .principal { width: 100%; }
+.vitrail .acquis { width: 100%; }
+.vitrail .totaux { margin-top: 13px; }
 
 /* ───────── la feuille qui monte du bas ───────── */
 
@@ -569,6 +648,15 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .nouvelle { font-weight: 700; font-size: calc(15.5px * var(--t)); line-height: 1.25; color: var(--ambre-clair); text-wrap: balance; }
 .but { font-size: calc(15px * var(--t)); line-height: 1.25; color: var(--brume); text-wrap: balance; }
 .fin .actions { gap: 9px; margin-top: 14px; }
+.rester { display: grid; grid-template-columns: 26px 1fr 18px; align-items: center; gap: 12px; min-height: 56px; padding: 7px 14px 8px 16px; border-radius: 20px; text-align: left; background: rgba(12, 18, 44, 0.9); box-shadow: inset 0 0 0 1.5px rgba(160, 184, 246, 0.3); }
+.rester > svg { width: 24px; height: 24px; color: #c9d6ff; }
+.rester > svg:last-child { width: 18px; height: 18px; color: var(--brume); }
+.rester b { display: block; font-size: calc(16.5px * var(--t)); line-height: 1.15; }
+.rester small { font-size: calc(13.5px * var(--t)); line-height: 1.2; color: var(--brume); }
+.tenu { display: grid; justify-items: center; gap: 2px; margin: 16px 0 6px; }
+.tenu strong { font-size: calc(64px * var(--t)); line-height: 1; color: var(--lune); font-variant-numeric: tabular-nums; }
+.tenu small { font-weight: 700; font-size: calc(15px * var(--t)); color: var(--brume); }
+.tenu.neuf strong, .tenu.neuf small { color: var(--ambre-clair); }
 
 /* ───────── choix ───────── */
 
@@ -793,6 +881,8 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 @media (max-width: 380px) {
   .gens > .monument { grid-template-columns: 60px 1fr; }
   .gens > .monument .principal { grid-column: 1 / -1; margin-top: 11px; }
+  .constellation header { grid-template-columns: 86px 1fr; }
+  .constellation header svg { width: 86px; height: 61px; }
 }
 
 /* téléphone couché : les trois cartes côte à côte */

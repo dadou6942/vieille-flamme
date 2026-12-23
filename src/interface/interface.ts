@@ -1,6 +1,9 @@
 import { ACCORDS, type IdAccord } from '../donnees/accords';
 import { estAmelioration, estArme, estFelee, estOffre, lireCarte, nomPorte, type IdAmelioration, type IdCarte } from '../donnees/ameliorations';
 import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type IdArme } from '../donnees/armes';
+import { CARNET } from '../donnees/carnet';
+import type { TypeEnnemi } from '../donnees/ennemis';
+import { etoile } from '../donnees/etoiles';
 import { FELEES } from '../donnees/felees';
 import { JOUEUR } from '../donnees/lampiste';
 import { IDS_PASSIFS, PASSIFS } from '../donnees/passifs';
@@ -10,14 +13,16 @@ import { EMPLACEMENTS_OBJETS, GRADES, IDS_EMPLACEMENTS, OBJETS, type Piece } fro
 import { PRESAGES } from '../donnees/presages';
 import { IDS_QUARTIERS, QUARTIERS, type IdQuartier } from '../donnees/quartier';
 import { GRANDS, INDICES, TEXTES, type IdIndice } from '../donnees/textes';
-import { armeOuverte, citeAppelle, demandeDe, demandePrete, estRevenu, malleAppelle, monumentsPrets, prochainMonument, quartierNeuf, quartierOuvert, quiConfie } from '../moteur/cite';
+import { VERRES } from '../donnees/vitrail';
+import { armeOuverte, avanceeDe, citeAppelle, demandeDe, demandePrete, estRevenu, malleAppelle, monumentsPrets, peutPoser, prochainMonument, quartierNeuf, quartierOuvert, quiConfie, vitrailOuvert } from '../moteur/cite';
 import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
+import { ouvrirVitrail } from './pages';
 import { ecranCite, ecranMalle, vignette, type ActionsCite } from './cite';
 import { fermerFeuille, ouvrirFeuille, repeindreFeuille } from './feuille';
 import { copierDepuis, ouvrirReglages, type ActionsReglages } from './reglages';
 import { sceneAccord, sceneCoffret, sceneEvolution } from './scenes';
-import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI } from './icones';
+import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, LUNE, OMBRE, ONGLETS, PAGES, PAUSE, REGLAGES, SON_NON, SON_OUI } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
 import { VIGNETTES } from './vignettes';
 
@@ -49,6 +54,16 @@ export interface Gains {
   /** Habitants dont la demande a avancé, et ce qui vient de changer dans la ville. */
   avances: IdHabitant[];
   retours: IdHabitant[];
+  /** Étoiles remises dans le ciel, pages ouvertes au carnet. */
+  etoiles: number[];
+  pages: TypeEnnemi[];
+}
+
+/** Ce que laisse une nuit blanche. */
+export interface Restee extends Pick<Gains, 'etincelles' | 'etoiles' | 'pages'> {
+  temps: number;
+  record: number;
+  neuf: boolean;
 }
 
 export interface Actions extends ActionsCite, Pick<ActionsReglages, 'regler' | 'reprendrePartie'> {
@@ -59,6 +74,8 @@ export interface Actions extends ActionsCite, Pick<ActionsReglages, 'regler' | '
   pause(): void;
   reprendre(): void;
   abandonner(): void;
+  /** Après l'aube, la nuit blanche. */
+  rester(): void;
   seuil(): void;
   choisir(id: IdCarte): void;
   /** Passer son chemin devant le marchand. */
@@ -389,8 +406,13 @@ export class Interface {
       <section class="ecran lieux atelier">
         <header class="tete"><h2>${A.titre}</h2><span class="puce" role="status" aria-label="${s.etincelles} ${A.monnaie}">${ETINCELLE}${s.etincelles}</span></header>
         <p class="chapeau">${A.sous}</p>
+        ${vitrailOuvert(s) ? `<button class="vers-vitrail ${peutPoser(s) ? 'pret' : ''}" data-vitrail>${PAGES.vitrail}<span><b>${TEXTES.vitrail.titre}</b><small>${TEXTES.vitrail.compte(s.vitrail.length, VERRES.length)}</small></span>${CHEVRON}</button>` : ''}
         <ul class="talents">${IDS_TALENTS.map(ligne).join('')}</ul>
       </section>`);
+    e.querySelector('[data-vitrail]')?.addEventListener('click', () => ouvrirVitrail(s, this.actions, () => {
+      e.querySelector('.puce')!.innerHTML = `${ETINCELLE}${s.etincelles}`;
+      e.querySelector('[data-vitrail] small')!.textContent = TEXTES.vitrail.compte(s.vitrail.length, VERRES.length);
+    }));
     e.addEventListener('click', (ev) => {
       const b = (ev.target as Element).closest<HTMLElement>('[data-talent]');
       if (!b || !this.actions.apprendre(b.dataset.talent as IdTalent)) return;
@@ -434,7 +456,7 @@ export class Interface {
     const lignes = IDS_HABITANTS.flatMap((id) => {
       const d = demandeDe(this.save, id);
       if (!d || !estRevenu(this.save, id) || demandePrete(this.save, id)) return [];
-      return [suivi(id, this.save.habitants[id].progres, d.but, d.texte)];
+      return [suivi(id, avanceeDe(this.save, id), d.but, d.texte)];
     });
     return lignes.length ? `<ul class="attentes">${lignes.join('')}</ul>` : '';
   }
@@ -563,12 +585,13 @@ export class Interface {
       ...gains.armes.map((id) => TEXTES.debloquee(ARMES[id].nom)),
       ...gains.quartiers.map((id) => TEXTES.ou.ouvert(QUARTIERS[id].nom)),
       ...(gains.profondeur ? [TEXTES.profondeurOuverte] : []),
+      ...this.trouve(gains),
     ];
     const suivis = gains.avances.map((id) => {
       const d = demandeDe(s, id)!;
       return demandePrete(s, id)
         ? `<li class="fait">${COCHE}<p>${C.attend(HABITANTS[id].nom)}</p></li>`
-        : suivi(id, s.habitants[id].progres, d.but, d.texte);
+        : suivi(id, avanceeDe(s, id), d.but, d.texte);
     });
     // toujours dire ce que la prochaine nuit peut apporter
     const suivante = PAR_LAMPES.find((id) => !armeOuverte(id, s));
@@ -594,6 +617,42 @@ export class Interface {
         <div class="actions">
           <button class="principal" data-seuil>${TEXTES.retour}</button>
           <button class="second" data-jouer>${t.bouton}</button>
+          ${victoire ? `<button class="rester" data-rester>${LUNE}<span><b>${TEXTES.blanche.bouton}</b><small>${TEXTES.blanche.sous(s.blanche ? duree(s.blanche) : '')}</small></span>${CHEVRON}</button>` : ''}
+        </div>
+      </section>`);
+    e.querySelector('[data-jouer]')!.addEventListener('click', () => this.actions.jouer());
+    e.querySelector('[data-seuil]')!.addEventListener('click', () => this.actions.seuil());
+    e.querySelector('[data-rester]')?.addEventListener('click', () => this.actions.rester());
+    this.hud.hidden = true;
+    this.effacerIndices();
+    this.montrer(e);
+    if (!document.documentElement.hasAttribute('data-calme')) compter(e.querySelector('.gain strong')!, gains.etincelles);
+  }
+
+  /** Ce qui s'est ajouté au ciel et au carnet, sans noyer le reste. */
+  private trouve({ etoiles, pages }: Pick<Gains, 'etoiles' | 'pages'>): string[] {
+    const { ciel, carnet } = TEXTES;
+    return [
+      ...(etoiles.length > 1 ? [ciel.neuves(etoiles.length)] : etoiles.map((i) => ciel.neuve(etoile(i).nom))),
+      ...(pages.length > 1 ? [carnet.neuves(pages.length)] : pages.map((k) => carnet.neuve(CARNET.find((p) => p.type === k)!.nom))),
+    ];
+  }
+
+  montrerFinBlanche(r: Restee): void {
+    const B = TEXTES.blanche;
+    const e = el(`
+      <section class="ecran voile fin blanche">
+        <h2>${B.titre}</h2>
+        <div class="filet">${FILET}</div>
+        <p class="phrase">${B.fin}</p>
+        <p class="tenu ${r.neuf ? 'neuf' : ''}"><small>${r.neuf ? B.neuf : B.tenu}</small><strong>${duree(r.temps)}</strong>${r.record > r.temps ? `<small>${B.record} : ${duree(r.record)}</small>` : ''}</p>
+        <div class="recolte">
+          <p class="gain">${ETINCELLE}<strong>+${r.etincelles}</strong> ${TEXTES.bilan.etincelles(r.etincelles)}</p>
+          ${this.trouve(r).map((n) => `<p class="nouvelle">${n}</p>`).join('')}
+        </div>
+        <div class="actions">
+          <button class="principal" data-seuil>${B.retour}</button>
+          <button class="second" data-jouer>${TEXTES.victoire.bouton}</button>
         </div>
       </section>`);
     e.querySelector('[data-jouer]')!.addEventListener('click', () => this.actions.jouer());
@@ -601,7 +660,6 @@ export class Interface {
     this.hud.hidden = true;
     this.effacerIndices();
     this.montrer(e);
-    if (!document.documentElement.hasAttribute('data-calme')) compter(e.querySelector('.gain strong')!, gains.etincelles);
   }
 
   // ───────── en jeu ─────────
@@ -624,7 +682,7 @@ export class Interface {
   suivre(p: Partie): void {
     const v = Math.ceil(p.vie);
     const c = Math.round(p.progresNiveau * 100) / 100;
-    const t = Math.floor(p.temps);
+    const t = Math.floor(p.blanche ?? p.temps);
     const d = this.dernier;
     if (v !== d.v) {
       d.v = v;
@@ -652,6 +710,7 @@ export class Interface {
     if (t !== d.t) {
       d.t = t;
       this.minuteur.textContent = duree(t);
+      this.minuteur.classList.toggle('blanche', p.blanche !== null);
     }
     const grand = p.gardien ?? p.mere;
     const g = grand ? Math.max(0, Math.ceil((100 * grand.e.vie) / grand.e.vieMax)) : -1;

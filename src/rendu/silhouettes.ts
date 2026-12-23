@@ -543,6 +543,15 @@ export class Silhouettes {
     return this.gardiens[type][geste ? 1 : 0];
   }
 
+  private readonly pages: Partial<Record<TypeEnnemi, Image>> = {};
+
+  /** Une seule image, pour le carnet : pas la peine de cuire toute la marche d'un gardien. */
+  portrait(type: TypeEnnemi): Image {
+    const G = CADRES[type];
+    if (G) return (this.pages[type] ??= cuire(G.l, G.h, G.l / 2, G.h - 12, (c) => G.dessin(c, 0, 0), G.sol));
+    return this[type as Exclude<TypeEnnemi, 'passeur' | 'chef' | 'bourdon' | 'tailleuse'>][0]!;
+  }
+
   readonly yeux: Record<TypeEnnemi, HTMLCanvasElement> = {
     rampant: yeux((c) => {
       for (const s of [-1, 1]) {

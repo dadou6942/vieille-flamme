@@ -1,16 +1,20 @@
 import { ARMES } from '../donnees/armes';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type Don, type IdHabitant, type IdMonument } from '../donnees/cite';
 import { direPouvoir, direStat, direTotaux, EMPLACEMENTS_OBJETS, GRADE_MAX, GRADES, IDS_OBJETS, OBJETS, PAR_FONTE, type Emplacement, type Grade, type Piece } from '../donnees/objets';
+import { CARNET } from '../donnees/carnet';
+import { NOMBRE_ETOILES } from '../donnees/etoiles';
 import { PRESAGES, type IdPresage } from '../donnees/presages';
 import { TEXTES } from '../donnees/textes';
-import { demandeDe, demandePrete, estPorte, estRevenu, fontesPossibles, monumentAllume, monumentsPrets, peutFondre, portes, presagesOuverts, prixComplement, prochainMonument } from '../moteur/cite';
+import { VERRES } from '../donnees/vitrail';
+import { avanceeDe, demandeDe, demandePrete, estPorte, estRevenu, fontesPossibles, monumentAllume, monumentsPrets, peutFondre, peutPoser, portes, presagesOuverts, prixComplement, prochainMonument, vitrailOuvert } from '../moteur/cite';
 import type { Sauvegarde } from '../sauvegarde';
 import { feuilleOuverte, ouvrirFeuille, repeindreFeuille } from './feuille';
 import { figure } from './figure';
-import { CADENAS, COCHE, ETINCELLE, FENETRE_NOIRE, FLECHE, ICONES, ICONES_OBJETS, LAMPE, PORTRAITS } from './icones';
+import { CADENAS, COCHE, ETINCELLE, FENETRE_NOIRE, FLECHE, ICONES, ICONES_OBJETS, LAMPE, PAGES, PORTRAITS } from './icones';
 import { el, minuscule, pluriel } from './outils';
+import { ouvrirCarnet, ouvrirCiel, ouvrirVitrail, type ActionsPages } from './pages';
 
-export interface ActionsCite {
+export interface ActionsCite extends ActionsPages {
   porter(p: Piece): void;
   fondre(p: Piece): Piece | null;
   toutFondre(): Piece[];
@@ -198,6 +202,7 @@ export function ecranCite(s: Sauvegarde, actions: ActionsCite, malle: () => void
     }
     const d = demandeDe(s, id);
     const prete = demandePrete(s, id);
+    const fait = avanceeDe(s, id);
     const parole = etat.etape > 0 ? h.demandes[etat.etape - 1]!.merci : h.arrivee;
     return `
       <li class="${nouveaux.has(id) ? 'nouveau' : ''} ${prete ? 'pret' : ''}" data-habitant="${id}">
@@ -210,7 +215,7 @@ export function ecranCite(s: Sauvegarde, actions: ActionsCite, malle: () => void
             ${imageDon(d.don)}
             <div>
               <p>${d.texte}</p>
-              ${d.but > 1 && !prete ? `<div class="avance"><span class="mesure" role="meter" aria-valuenow="${etat.progres}" aria-valuemax="${d.but}" aria-label="${d.texte}"><i style="--p:${etat.progres / d.but}"></i></span><span class="compte">${etat.progres} / ${d.but}</span></div>` : ''}
+              ${d.but > 1 && !prete ? `<div class="avance"><span class="mesure" role="meter" aria-valuenow="${fait}" aria-valuemax="${d.but}" aria-label="${d.texte}"><i style="--p:${fait / d.but}"></i></span><span class="compte">${fait} / ${d.but}</span></div>` : ''}
               <small>${prete ? `${COCHE}${C.tenu}` : nomDon(d.don)}</small>
             </div>
             ${prete ? `<button class="principal" data-remettre="${id}">${C.recevoir}</button>` : ''}
@@ -228,6 +233,19 @@ export function ecranCite(s: Sauvegarde, actions: ActionsCite, malle: () => void
     return (s.lampes - depuis) / (MONUMENTS[id].lampes - depuis);
   };
 
+  /** Trois choses à regarder de près : le ciel, le carnet, le vitrail. */
+  const pages = (): string => {
+    const page = (k: keyof typeof PAGES, n: number, sur: number, appelle: boolean, fermee = false): string => `
+      <li><button class="page ${appelle ? 'appelle' : ''}" data-page="${k}" aria-label="${TEXTES[k].titre}, ${n} sur ${sur}${appelle ? `, ${TEXTES.onglets.appelle}` : ''}">
+        ${PAGES[k]}<b>${TEXTES[k].court}</b><small>${fermee ? CADENAS : `${n} / ${sur}`}</small>
+      </button></li>`;
+    return `<ul class="pages">
+      ${page('ciel', s.etoiles.length, NOMBRE_ETOILES, s.etoiles.length > s.etoilesVues)}
+      ${page('carnet', Object.keys(s.carnet).length, CARNET.length, false)}
+      ${page('vitrail', s.vitrail.length, VERRES.length, peutPoser(s), !vitrailOuvert(s))}
+    </ul>`;
+  };
+
   const peindre = (): void => {
     const suivant = prochainMonument(s);
     const allumes = IDS_MONUMENTS.filter((id) => monumentAllume(s, id)).length;
@@ -240,22 +258,29 @@ export function ecranCite(s: Sauvegarde, actions: ActionsCite, malle: () => void
             <p>${m ? `<strong>${m.nom}</strong> ${C.dans(m.lampes - s.lampes)}` : C.tout}</p>
             <span class="frise" role="img" aria-label="${C.silhouettes(allumes, IDS_MONUMENTS.length)}">${IDS_MONUMENTS.map((id, i) => i < allumes ? '<i class="pris"></i>' : id === suivant ? `<i class="encours" style="--p:${part(id)}"></i>` : '<i></i>').join('')}</span>
           </div>
-          <ul class="gens">${monumentsPrets(s).map(monument).join('')}${IDS_HABITANTS.map(habitant).join('')}</ul>
+          <ul class="gens"><li class="rang-pages">${pages()}</li>${monumentsPrets(s).map(monument).join('')}${IDS_HABITANTS.map(habitant).join('')}</ul>
         </div>`),
     );
   };
 
-  e.addEventListener('click', (ev) => {
-    const b = (ev.target as Element).closest<HTMLElement>('button');
-    if (!b) return;
-    if ('malle' in b.dataset) return malle();
-    if (b.dataset.saluer) actions.saluer(b.dataset.saluer as IdMonument);
-    if (b.dataset.remettre) actions.remettre(b.dataset.remettre as IdHabitant);
-    if (b.dataset.presage !== undefined) actions.lirePresage((b.dataset.presage || null) as IdPresage | null);
+  const repeindre = (): void => {
     const haut = e.querySelector('.gens')!.scrollTop;
     peindre();
     e.classList.add('sans-entree');
     e.querySelector('.gens')!.scrollTop = haut;
+  };
+  e.addEventListener('click', (ev) => {
+    const b = (ev.target as Element).closest<HTMLElement>('button');
+    if (!b) return;
+    if ('malle' in b.dataset) return malle();
+    if (b.dataset.page) {
+      ({ ciel: () => ouvrirCiel(s, actions), carnet: () => ouvrirCarnet(s, actions), vitrail: () => ouvrirVitrail(s, actions, repeindre) })[b.dataset.page as keyof typeof PAGES]();
+      return repeindre();
+    }
+    if (b.dataset.saluer) actions.saluer(b.dataset.saluer as IdMonument);
+    if (b.dataset.remettre) actions.remettre(b.dataset.remettre as IdHabitant);
+    if (b.dataset.presage !== undefined) actions.lirePresage((b.dataset.presage || null) as IdPresage | null);
+    repeindre();
   });
   peindre();
   for (const id of nouveaux) actions.rencontrer(id);

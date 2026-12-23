@@ -302,6 +302,9 @@ export type Evenement =
   | { type: 'allume'; indice: number }
   | { type: 'niveau'; niveau: number; flammes: number }
   | { type: 'defaite' }
+  /** Il est resté après l'aube : la Nuit revient, et souffle les lampes une à une. */
+  | { type: 'blanche' }
+  | { type: 'eteint'; indice: number }
   | { type: 'victoire' };
 
 export type Phase = 'jeu' | 'choix' | 'defaite' | 'victoire';

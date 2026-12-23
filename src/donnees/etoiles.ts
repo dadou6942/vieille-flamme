@@ -1,0 +1,100 @@
+import type { Sauvegarde } from '../sauvegarde';
+import { CARNET } from './carnet';
+import { HABITANTS, IDS_HABITANTS, type BilanNuit } from './cite';
+import type { IdQuartier } from './quartier';
+
+/** Des défis. Chacun remet une étoile dans le ciel ; six étoiles font une constellation. */
+export interface FicheEtoile {
+  nom: string;
+  texte: string;
+  /** Est-ce fait ? `n` est la nuit qui vient de finir, ou null quand on regarde seulement où l'on en est. */
+  faite: (s: Sauvegarde, n: BilanNuit | null) => boolean;
+  /** Où l'on en est, quand cela se compte : [fait, à faire]. */
+  compte?: (s: Sauvegarde) => [number, number];
+}
+
+const dansLaNuit = (nom: string, texte: string, si: (n: BilanNuit) => boolean): FicheEtoile => ({ nom, texte, faite: (_, n) => n !== null && si(n) });
+const alAube = (nom: string, texte: string, si: (n: BilanNuit) => boolean): FicheEtoile => dansLaNuit(nom, texte, (n) => n.aube && si(n));
+const auLong = (nom: string, texte: string, but: number, compter: (s: Sauvegarde) => number): FicheEtoile => ({
+  nom, texte, faite: (s) => compter(s) >= but, compte: (s) => [Math.min(but, Math.floor(compter(s))), but],
+});
+const ailleurs = (nom: string, texte: string, id: IdQuartier): FicheEtoile => ({ nom, texte, faite: (s) => s.rues[id].aubes > 0 });
+
+export interface Constellation {
+  nom: string;
+  /** Dit quand les six étoiles y sont. */
+  legende: string;
+  /** Six places, dans un carré de 100 sur 70, et les traits qui les relient. */
+  places: readonly [number, number][];
+  traits: readonly [number, number][];
+  etoiles: readonly FicheEtoile[];
+}
+
+export const CONSTELLATIONS: readonly Constellation[] = [
+  {
+    nom: 'La Lanterne', legende: 'Elle se lève la première. Les marins s’y fiaient plus qu’au phare.',
+    places: [[50, 4], [27, 26], [73, 26], [50, 44], [33, 66], [67, 66]], traits: [[0, 1], [0, 2], [1, 4], [2, 5], [4, 5]],
+    etoiles: [
+      auLong('Premier matin', 'Vois l’aube', 1, (s) => s.victoires),
+      auLong('Rue par rue', 'Rallume 60 réverbères, toutes nuits comptées', 60, (s) => s.lampes),
+      alAube('D’un bon pas', 'Vois l’aube en moins de six minutes', (n) => n.temps < 360),
+      alAube('Une dernière goutte', 'Vois l’aube après être descendu sous un dixième de ta vie', (n) => n.vieMin < 0.1),
+      alAube('Presque sans trembler', 'Vois l’aube sans jamais descendre sous la moitié de ta vie', (n) => n.vieMin >= 0.5),
+      alAube('Au fond de la Nuit', 'Vois l’aube dans une nuit profonde 5 ou plus', (n) => n.profondeur >= 5),
+    ],
+  },
+  {
+    nom: 'La Clé', legende: 'Elle ouvre une porte, mais personne ne sait laquelle. On la garde quand même.',
+    places: [[8, 24], [26, 8], [26, 40], [46, 24], [90, 24], [80, 46]], traits: [[0, 1], [0, 2], [1, 3], [2, 3], [3, 4], [4, 5]],
+    etoiles: [
+      dansLaNuit('Le métier rentre', 'Fais évoluer une arme', (n) => n.evolutions >= 1),
+      dansLaNuit('À deux voix', 'Réveille un accord entre deux armes évoluées', (n) => n.accords >= 1),
+      alAube('Un seul outil', 'Vois l’aube sans jamais prendre une deuxième arme', (n) => n.armes === 1),
+      alAube('Vaille que vaille', 'Vois l’aube après avoir pris une carte fêlée', (n) => n.felees >= 1),
+      dansLaNuit('Cinq serrures', 'Ouvre 5 coffrets dans la même nuit', (n) => n.coffrets >= 5),
+      auLong('Tous les métiers', 'Vois l’aube en partant avec 5 armes différentes', 5, (s) => s.armesAube.length),
+    ],
+  },
+  {
+    nom: 'La Cloche', legende: 'Certains soirs, on jurerait qu’elle penche. C’est le vent, là-haut.',
+    places: [[50, 4], [35, 27], [65, 27], [20, 54], [80, 54], [50, 67]], traits: [[0, 1], [0, 2], [1, 3], [2, 4], [3, 4], [3, 5], [4, 5]],
+    etoiles: [
+      dansLaNuit('Un grand ménage', 'Dissipe 3 000 ombres dans la même nuit', (n) => n.ombres >= 3000),
+      auLong('Chut', 'Fais taire 10 Sonneurs', 10, (s) => s.carnet.sonneur ?? 0),
+      auLong('Le fil rompu', 'Dissipe 10 Jumelles', 10, (s) => s.carnet.jumelle ?? 0),
+      auLong('Consolée', 'Vaincs la Mère des Veuves', 1, (s) => s.carnet.mere ?? 0),
+      auLong('Respect aux Anciens', 'Dissipe 60 Anciens', 60, (s) => s.carnet.ancien ?? 0),
+      auLong('Carnet plein', 'Rencontre toutes les ombres', CARNET.length, (s) => Object.keys(s.carnet).length),
+    ],
+  },
+  {
+    nom: 'Le Pont', legende: 'D’une rive à l’autre du ciel. On ne sait pas encore ce qu’il y a en face.',
+    places: [[5, 52], [24, 26], [50, 14], [76, 26], [95, 52], [50, 42]], traits: [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 4]],
+    etoiles: [
+      ailleurs('L’autre rive', 'Vois l’aube aux Canaux', 'canaux'),
+      ailleurs('Correspondance', 'Vois l’aube à la Gare morte', 'gare'),
+      ailleurs('À toute volée', 'Vois l’aube au Champ des cloches', 'cloches'),
+      ailleurs('Sous les tilleuls', 'Vois l’aube aux Hauts Jardins', 'jardins'),
+      dansLaNuit('La rue s’en charge', 'Laisse la rue dissiper 40 ombres dans une nuit : trains, cloches, mains ou statues', (n) => n.rue >= 40),
+      alAube('Pied sûr', 'Vois l’aube hors des Cendres sans que la rue te blesse', (n) => n.quartier !== 'cendres' && n.coupsDeRue === 0),
+    ],
+  },
+  {
+    nom: 'Le Chien', legende: 'Il court après la Lanterne depuis toujours. Il ne veut pas l’attraper.',
+    places: [[6, 30], [27, 12], [58, 26], [92, 6], [32, 62], [70, 62]], traits: [[0, 1], [1, 2], [2, 3], [1, 4], [2, 5]],
+    etoiles: [
+      auLong('Soleil de poche', 'Possède un objet au grade Soleil', 1, (s) => Object.values(s.malle).filter((g) => g[3] > 0).length),
+      auLong('Tiré à quatre épingles', 'Porte quatre objets au grade Flamme ou plus', 4, (s) => Object.values(s.portes).filter((p) => p && p.grade >= 2).length),
+      auLong('Quelqu’un de content', 'Satisfais toutes les demandes d’un habitant', 1, (s) => IDS_HABITANTS.filter((id) => s.habitants[id].etape >= HABITANTS[id].demandes.length).length),
+      auLong('Souffleur de verre', 'Pose 12 verres au vitrail', 12, (s) => s.vitrail.length),
+      auLong('Nuit blanche', 'Tiens trois minutes après l’aube', 180, (s) => s.blanche),
+      auLong('Tout le monde dehors', 'Fais revenir les cinq habitants', IDS_HABITANTS.length, (s) => IDS_HABITANTS.filter((id) => s.lampes >= HABITANTS[id].retour).length),
+    ],
+  },
+];
+
+export const NOMBRE_ETOILES = CONSTELLATIONS.reduce((n, c) => n + c.etoiles.length, 0);
+/** Ce que vaut une étoile, et ce que vaut la sixième d'une constellation, en étincelles. */
+export const PRIX_ETOILE = { une: 20, constellation: 120 } as const;
+/** Une étoile se nomme par sa place : constellation × 6 + rang. */
+export const etoile = (i: number): FicheEtoile => CONSTELLATIONS[Math.floor(i / 6)]!.etoiles[i % 6]!;

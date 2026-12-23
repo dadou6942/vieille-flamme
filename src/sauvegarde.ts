@@ -1,13 +1,17 @@
-import type { IdArme } from './donnees/armes';
+import { IDS_ARMES, type IdArme } from './donnees/armes';
+import { CARNET } from './donnees/carnet';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, type IdHabitant, type IdMonument } from './donnees/cite';
+import type { TypeEnnemi } from './donnees/ennemis';
+import { NOMBRE_ETOILES } from './donnees/etoiles';
 import { GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, type Emplacement, type Grade, type IdObjet, type Piece } from './donnees/objets';
 import type { IdPresage } from './donnees/presages';
 import { IDS_QUARTIERS, type IdQuartier } from './donnees/quartier';
 import { IDS_TALENTS, TALENTS, talentsVides, type RangsTalents } from './donnees/talents';
 import { INDICES, type IdIndice } from './donnees/textes';
+import { appuis, VERRES } from './donnees/vitrail';
 import { armesOuvertes, presagesOuverts, quartierOuvert } from './moteur/cite';
 
-export const VERSION = 7;
+export const VERSION = 8;
 const CLE = 'dernier-lampiste';
 /** La partie remplacée par un code collé : de quoi revenir en arrière. */
 const CLE_AVANT = 'dernier-lampiste-avant';
@@ -57,6 +61,17 @@ export interface Sauvegarde {
   /** Où l'on compte descendre, et ce qu'on a vécu dans chaque quartier. */
   quartier: IdQuartier;
   rues: Record<IdQuartier, { nuits: number; aubes: number }>;
+  /** Verres posés à Sainte-Veille, par leur place. */
+  vitrail: number[];
+  /** Étoiles remises dans le ciel, et combien on en avait vu la dernière fois qu'on a levé la tête. */
+  etoiles: number[];
+  etoilesVues: number;
+  /** Ombres dissipées, toutes nuits comptées : une page s'ouvre à la première. */
+  carnet: Partial<Record<TypeEnnemi, number>>;
+  /** Armes avec lesquelles on est parti, les nuits qui ont vu l'aube. */
+  armesAube: IdArme[];
+  /** Le plus longtemps qu'on ait tenu après l'aube (s). */
+  blanche: number;
 }
 
 const malleVide = (): Sauvegarde['malle'] => Object.fromEntries(IDS_OBJETS.map((id) => [id, [0, 0, 0, 0]])) as Sauvegarde['malle'];
@@ -69,6 +84,7 @@ export const sauvegardeVide = (): Sauvegarde => ({
   version: VERSION, son: true, reglages: reglagesDeBase(), nuits: 0, victoires: 0, record: 0, meilleurTemps: null, indicesVus: [],
   etincelles: 0, talents: talentsVides(), lampes: 0, arme: 'lanterne', profondeurMax: 1, profondeur: 1,
   malle: malleVide(), portes: rienPorte(), habitants: absents(), monuments: [], presage: null, quartier: 'cendres', rues: ruesVides(),
+  vitrail: [], etoiles: [], etoilesVues: 0, carnet: {}, armesAube: [], blanche: 0,
 });
 
 type Brut = Record<string, unknown>;
@@ -107,6 +123,8 @@ const MIGRATIONS: Record<number, (s: Brut) => Brut> = {
   5: (s) => s,
   // d'autres quartiers se sont ouverts : jusque-là, toutes les nuits se passaient aux Cendres
   6: (s) => ({ ...s, quartier: 'cendres', rues: { cendres: { nuits: nombre(s.nuits, 0), aubes: nombre(s.victoires, 0) } } }),
+  // le vitrail, les étoiles, le carnet et la nuit blanche : tout reste à faire
+  7: (s) => s,
 };
 
 /** Lit une sauvegarde, même abîmée ou ancienne. Ne lève jamais d'erreur. */
@@ -160,6 +178,16 @@ export function decoder(texte: string | null): Sauvegarde {
     effets: Math.min(1, nombre(r.effets, base.effets)),
     grandsTextes: r.grandsTextes === true, calme: r.calme === true, contours: r.contours === true,
   };
+  const entiers = (v: unknown, fin: number): number[] => (Array.isArray(v) ? [...new Set(v)].filter((i): i is number => Number.isInteger(i) && i >= 0 && i < fin) : []);
+  // un verre ne tient que si ceux qui le portent sont là
+  const vitrail: number[] = [];
+  for (const i of entiers(s.vitrail, VERRES.length).sort((a, b) => a - b)) if (appuis(i).every((k) => vitrail.includes(k))) vitrail.push(i);
+  const etoiles = entiers(s.etoiles, NOMBRE_ETOILES);
+  const carnet: Sauvegarde['carnet'] = {};
+  for (const { type } of CARNET) {
+    const n = Math.floor(nombre(objet(s.carnet)[type], 0));
+    if (n > 0) carnet[type] = n;
+  }
   const profondeurMax = Math.max(1, Math.floor(nombre(s.profondeurMax, 1)));
   const lue: Sauvegarde = {
     version: VERSION,
@@ -178,7 +206,10 @@ export function decoder(texte: string | null): Sauvegarde {
     arme: vide.arme,
     presage: null,
     quartier: vide.quartier,
-    rues,
+    rues, vitrail, etoiles, carnet,
+    etoilesVues: Math.min(etoiles.length, Math.floor(nombre(s.etoilesVues, 0))),
+    armesAube: IDS_ARMES.filter((id) => Array.isArray(s.armesAube) && s.armesAube.includes(id)),
+    blanche: nombre(s.blanche, 0),
   };
   // ce qu'on a choisi doit encore être ouvert
   lue.arme = armesOuvertes(lue).find((id) => id === s.arme) ?? vide.arme;
