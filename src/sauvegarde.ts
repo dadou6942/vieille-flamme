@@ -2,11 +2,12 @@ import type { IdArme } from './donnees/armes';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, type IdHabitant, type IdMonument } from './donnees/cite';
 import { GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, type Emplacement, type Grade, type IdObjet, type Piece } from './donnees/objets';
 import type { IdPresage } from './donnees/presages';
+import { IDS_QUARTIERS, type IdQuartier } from './donnees/quartier';
 import { IDS_TALENTS, TALENTS, talentsVides, type RangsTalents } from './donnees/talents';
 import { INDICES, type IdIndice } from './donnees/textes';
-import { armesOuvertes, presagesOuverts } from './moteur/cite';
+import { armesOuvertes, presagesOuverts, quartierOuvert } from './moteur/cite';
 
-export const VERSION = 6;
+export const VERSION = 7;
 const CLE = 'dernier-lampiste';
 /** La partie remplacée par un code collé : de quoi revenir en arrière. */
 const CLE_AVANT = 'dernier-lampiste-avant';
@@ -53,16 +54,21 @@ export interface Sauvegarde {
   /** Grandes silhouettes rallumées dont on a reçu le don. */
   monuments: IdMonument[];
   presage: IdPresage | null;
+  /** Où l'on compte descendre, et ce qu'on a vécu dans chaque quartier. */
+  quartier: IdQuartier;
+  rues: Record<IdQuartier, { nuits: number; aubes: number }>;
 }
 
 const malleVide = (): Sauvegarde['malle'] => Object.fromEntries(IDS_OBJETS.map((id) => [id, [0, 0, 0, 0]])) as Sauvegarde['malle'];
 const rienPorte = (): Sauvegarde['portes'] => Object.fromEntries(IDS_EMPLACEMENTS.map((e) => [e, null])) as Sauvegarde['portes'];
 const absents = (): Sauvegarde['habitants'] => Object.fromEntries(IDS_HABITANTS.map((id) => [id, { etape: 0, progres: 0, vu: false }])) as Sauvegarde['habitants'];
 
+const ruesVides = (): Sauvegarde['rues'] => Object.fromEntries(IDS_QUARTIERS.map((id) => [id, { nuits: 0, aubes: 0 }])) as Sauvegarde['rues'];
+
 export const sauvegardeVide = (): Sauvegarde => ({
   version: VERSION, son: true, reglages: reglagesDeBase(), nuits: 0, victoires: 0, record: 0, meilleurTemps: null, indicesVus: [],
   etincelles: 0, talents: talentsVides(), lampes: 0, arme: 'lanterne', profondeurMax: 1, profondeur: 1,
-  malle: malleVide(), portes: rienPorte(), habitants: absents(), monuments: [], presage: null,
+  malle: malleVide(), portes: rienPorte(), habitants: absents(), monuments: [], presage: null, quartier: 'cendres', rues: ruesVides(),
 });
 
 type Brut = Record<string, unknown>;
@@ -99,6 +105,8 @@ const MIGRATIONS: Record<number, (s: Brut) => Brut> = {
   },
   // les réglages sont arrivés : ceux de base conviennent à toutes les parties
   5: (s) => s,
+  // d'autres quartiers se sont ouverts : jusque-là, toutes les nuits se passaient aux Cendres
+  6: (s) => ({ ...s, quartier: 'cendres', rues: { cendres: { nuits: nombre(s.nuits, 0), aubes: nombre(s.victoires, 0) } } }),
 };
 
 /** Lit une sauvegarde, même abîmée ou ancienne. Ne lève jamais d'erreur. */
@@ -140,6 +148,11 @@ export function decoder(texte: string | null): Sauvegarde {
     const etape = Math.min(HABITANTS[id].demandes.length, Math.floor(nombre(lu.etape, 0)));
     habitants[id] = { etape, progres: Math.min(HABITANTS[id].demandes[etape]?.but ?? 0, nombre(lu.progres, 0)), vu: lu.vu === true };
   }
+  const rues = ruesVides();
+  for (const id of IDS_QUARTIERS) {
+    const lu = objet(objet(s.rues)[id]);
+    rues[id] = { nuits: Math.floor(nombre(lu.nuits, 0)), aubes: Math.floor(nombre(lu.aubes, 0)) };
+  }
   const r = objet(s.reglages);
   const base = reglagesDeBase();
   const reglages: Reglages = {
@@ -164,10 +177,13 @@ export function decoder(texte: string | null): Sauvegarde {
     monuments: IDS_MONUMENTS.filter((id) => Array.isArray(s.monuments) && s.monuments.includes(id)),
     arme: vide.arme,
     presage: null,
+    quartier: vide.quartier,
+    rues,
   };
   // ce qu'on a choisi doit encore être ouvert
   lue.arme = armesOuvertes(lue).find((id) => id === s.arme) ?? vide.arme;
   lue.presage = presagesOuverts(lue).find((id) => id === s.presage) ?? null;
+  lue.quartier = IDS_QUARTIERS.find((id) => id === s.quartier && quartierOuvert(lue, id)) ?? vide.quartier;
   return lue;
 }
 

@@ -29,6 +29,12 @@ export interface Grand {
   readonly phase: number;
   /** Il sort des pavés : rien ne l'atteint encore. */
   readonly intouchable: boolean;
+  /** Il a disparu, pour un instant : sous les pavés, ou dans le ciel. */
+  readonly cache?: boolean;
+  /** 0 → 1 : à quel point il est sorti du sol. */
+  readonly leve?: number;
+  /** Hauteur au-dessus du sol, pendant un saut. */
+  readonly altitude?: number;
   /** Renvoie vrai s'il reste planté pendant ce pas. */
   avancer(dt: number, dx: number, dy: number, d: number): boolean;
 }
@@ -60,6 +66,8 @@ export interface Ennemi {
   /** Est-il dans le halo, sans mur entre lui et la lanterne ? Recalculé quelques fois par seconde. */
   eclaire: boolean;
   vueLibre: boolean;
+  /** Rien ne l'empêche d'aller droit vers le joueur : ni mur, ni canal. */
+  aGue: boolean;
   aSouffle: boolean;
   /** Temps avant qu'un encensoir puisse la cogner de nouveau (s). */
   rechute: number;
@@ -198,15 +206,24 @@ export interface Larme {
 
 /** Un coup annoncé au sol : on a `delai` secondes pour en sortir. */
 export interface Danger {
-  forme: 'cone' | 'rond';
+  /** Un couloir part de (x, y) sur une longueur r. Un anneau va de `demi` à r. */
+  forme: 'cone' | 'rond' | 'couloir' | 'anneau';
+  /** Qui frappe, pour le dessin. Absent : un grand, à la main. */
+  genre?: 'main' | 'cloche' | 'statue' | 'rail' | 'quai' | 'ronce';
   x: number;
   y: number;
   r: number;
   angle: number;
+  /** Demi-angle du cône, demi-largeur du couloir, rayon intérieur de l'anneau. */
   demi: number;
   t: number;
   delai: number;
   degats: number;
+  /** Ce qu'il fait aux ombres, et de combien il les repousse. */
+  ombres?: number;
+  recul?: number;
+  /** Secondes avant que la marque paraisse (à la création seulement). */
+  dans?: number;
   frappe: boolean;
 }
 
@@ -253,7 +270,14 @@ export type Evenement =
   | { type: 'silence' }
   | { type: 'gardien'; ennemi: TypeEnnemi; x: number; y: number }
   | { type: 'geste'; geste: string; x: number; y: number }
-  | { type: 'fracas'; x: number; y: number; r: number }
+  | { type: 'fracas'; x: number; y: number; r: number; genre?: Danger['genre'] }
+  | { type: 'plongeon'; x: number; y: number }
+  | { type: 'maree' }
+  | { type: 'main'; x: number; y: number }
+  | { type: 'sifflet'; x: number; y: number }
+  | { type: 'train'; x: number; y: number }
+  | { type: 'frisson'; x: number; y: number }
+  | { type: 'pierre'; x: number; y: number; frappe: boolean }
   | { type: 'phase'; phase: number; x: number; y: number }
   | { type: 'mortGardien'; ennemi: TypeEnnemi; x: number; y: number }
   | { type: 'glas'; x: number; y: number; r: number }

@@ -137,7 +137,7 @@ const DIRE_POUVOIR: Record<IdPouvoir, (v: number) => string> = {
   ville: (v) => `Chaque réverbère rallumé agrandit ton cercle de ${pc(v)} pour la nuit`,
   discret: (v) => `Le souffle des Moucheurs et les larmes des Veuves font ${pc(v)} moins mal`,
   ressac: (v) => `Quand on te blesse, une onde repousse les ombres, toutes les ${v} s au plus`,
-  chasse: (v) => `Tu frappes ${pc(v)} plus fort les Anciens et le Veilleur`,
+  chasse: (v) => `Tu frappes ${pc(v)} plus fort les Anciens et les gardiens`,
   moisson: (v) => `Toutes les ${POUVOIRS.moisson} ombres dissipées, tu retrouves ${v} de vie`,
   huile: (v) => `Les fioles embrasent ${pc(v)} plus large et plus fort`,
   aubaine: (v) => `Les ombres laissent ${pc(v)} de fioles en plus`,

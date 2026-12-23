@@ -1,5 +1,6 @@
 import type { IdArme } from './armes';
 import type { Grade, IdObjet } from './objets';
+import type { IdQuartier } from './quartier';
 
 /** Ce que retient une nuit : c'est là-dessus que se comptent les demandes des habitants. */
 export interface BilanNuit {
@@ -16,6 +17,8 @@ export interface BilanNuit {
   aube: boolean;
   profondeur: number;
   presage: boolean;
+  /** Où l'on était. */
+  quartier: IdQuartier;
 }
 
 export type IdHabitant = 'ciriere' | 'fondeur' | 'veuve';
@@ -117,7 +120,7 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
         don: { type: 'arme', arme: 'phalenes' },
       },
       {
-        texte: 'Vaincs le Veilleur Creux', but: 1, compter: (n) => siAube(n),
+        texte: 'Vaincs le Veilleur Creux, aux Cendres', but: 1, compter: (n) => siAube(n, n.quartier === 'cendres'),
         merci: 'De quelle main tenait-il sa lanterne ? La gauche. Alors c’était bien lui.',
         don: { type: 'objet', objet: 'alliance', grade: 1 },
       },

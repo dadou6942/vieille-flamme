@@ -296,7 +296,7 @@ test('dans la cité, un habitant remercie, et la veuve du guet lit un présage',
   await page.getByRole('button', { name: 'Nuit d’ailes' }).tap();
   await expect(page.getByRole('button', { name: 'Nuit d’ailes' })).toHaveAttribute('aria-pressed', 'true');
   await onglet(page, 'Partir').tap();
-  await expect(page.locator('.profondeur')).toContainText('Nuit d’ailes');
+  await expect(page.locator('.destination')).toContainText('Nuit d’ailes');
   await armes.tap();
   await page.getByRole('button', { name: /^Cierges/ }).tap();
   await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
@@ -304,6 +304,30 @@ test('dans la cité, un habitant remercie, et la veuve du guet lit un présage',
     const { partie: p } = (window as unknown as Prise).lampiste;
     return [p.niveaux.cierges, p.nuit.presage, p.pieces.length];
   })).toEqual([1, true, 1]); // le chapeau reçu au pont, enfilé aussitôt
+});
+
+test('on choisit où descendre, et chaque quartier a sa rue et son gardien', async ({ page }) => {
+  await revenirAvec(page, { version: VERSION, lampes: 50, nuits: 12, rues: { cendres: { nuits: 12, aubes: 3 } } });
+  const ou = page.locator('.destination');
+  await expect(ou).toContainText('Les Cendres');
+  await ou.tap();
+  await expect(page.locator('[data-quartier=cendres]')).toContainText('3 aubes');
+  await expect(page.locator('[data-quartier=cloches]')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('[data-quartier=cloches]')).toContainText('25');
+  await page.locator('[data-quartier=cloches]').tap({ force: true });
+  await expect(page.locator('.feuille')).toBeVisible(); // fermé : rien ne se passe
+  await page.locator('[data-quartier=gare]').tap();
+  await expect(page.locator('.feuille')).toHaveCount(0);
+  await expect(ou).toContainText('La Gare morte');
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await expect.poll(() => page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    return [p.quartier.id, p.train?.rames.length, p.maree === null];
+  })).toEqual(['gare', 3, true]);
+  await expect(page.getByText('Le dernier train est parti plein.')).toBeVisible();
+  // le gardien d'ici, puis son aube, qui ouvre le quartier d'après
+  await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.appelerGardien(); });
+  await expect(page.locator('.jauge-gardien, .gardien').first()).toContainText('Le Chef de gare');
 });
 
 test('le son se coupe et le choix est retenu', async ({ page }) => {

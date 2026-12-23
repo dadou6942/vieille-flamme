@@ -2,6 +2,7 @@ import { ARMES, IDS_ARMES, type IdArme } from '../donnees/armes';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type BilanNuit, type Don, type FicheDemande, type IdHabitant, type IdMonument } from '../donnees/cite';
 import { GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, PAR_FONTE, PRIX_COMPLEMENT, TROUVAILLES, type Grade, type IdObjet, type Piece } from '../donnees/objets';
 import { IDS_PRESAGES, PRESAGES, type IdPresage } from '../donnees/presages';
+import { IDS_QUARTIERS, QUARTIERS, type IdQuartier } from '../donnees/quartier';
 import type { Sauvegarde } from '../sauvegarde';
 import type { Alea } from './alea';
 
@@ -74,6 +75,17 @@ export function saluer(s: Sauvegarde, id: IdMonument): boolean {
   recevoirDon(s, MONUMENTS[id].don);
   return true;
 }
+
+// ───────────────────────── les quartiers ─────────────────────────
+
+/** Un quartier s'ouvre quand assez de lampes brillent, ou dès qu'une aube s'est levée sur le précédent. */
+export function quartierOuvert(s: Pick<Sauvegarde, 'lampes' | 'rues'>, id: IdQuartier): boolean {
+  const avant = IDS_QUARTIERS[IDS_QUARTIERS.indexOf(id) - 1];
+  return !avant || s.lampes >= QUARTIERS[id].ouverture || s.rues[avant].aubes > 0;
+}
+export const quartiersOuverts = (s: Pick<Sauvegarde, 'lampes' | 'rues'>): IdQuartier[] => IDS_QUARTIERS.filter((id) => quartierOuvert(s, id));
+/** Ouvert, mais on n'y est jamais allé. */
+export const quartierNeuf = (s: Sauvegarde, id: IdQuartier): boolean => id !== 'cendres' && quartierOuvert(s, id) && s.rues[id].nuits === 0;
 
 // ───────────────────────── la malle ─────────────────────────
 

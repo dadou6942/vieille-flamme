@@ -10,16 +10,19 @@ import { cirePourNiveau, COFFRET, EVOLUTION, FIOLE, JOUEUR } from '../donnees/la
 import type { Effets } from '../donnees/passifs';
 import { effetsPortes, POUVOIRS, pouvoirsPortes, type Piece, type Pouvoirs } from '../donnees/objets';
 import { PRESAGES, type FichePresage, type IdPresage } from '../donnees/presages';
-import { QUARTIERS, REVERBERE, TIRAGE, type IdQuartier, type Quartier } from '../donnees/quartier';
+import { MAREE } from '../donnees/fleaux';
+import { QUARTIERS, REVERBERE, TIRAGE, type Bande, type IdQuartier, type Quartier } from '../donnees/quartier';
 import { OFFRES, RENCONTRES, type IdOffre } from '../donnees/rencontres';
 import { etincellesGagnees, durete, PROFONDEUR, talentsVides, type RangsTalents } from '../donnees/talents';
 import { APPARITION, ASSAUTS, RYTHME, STAGNATION, VAGUES } from '../donnees/vagues';
 import { Alea } from './alea';
 import { Arsenal } from './arsenal';
 import { Champ } from './champ';
-import { borner, melanger, sortirDuRect, sortirDuRond, vueLibre } from './geometrie';
+import { borner, melanger, sortirDuRect, sortirDuRond, vueLibre, type Rect } from './geometrie';
 import { Grille } from './grille';
+import { Bourdons, Maree, Statues, Train } from './fleaux';
 import { Mere } from './mere';
+import { Chef, GrandBourdon, Passeur, Tailleuse } from './meneurs';
 import { Rencontres } from './rencontres';
 import { calculerStatistiques, type Statistiques } from './statistiques';
 import { tirerLampes, tirerMimes } from './tirage';
@@ -31,6 +34,8 @@ export const PAS = 1 / 60;
 
 const MARGE_BORD = 26;
 const tmp = { x: 0, y: 0 };
+/** Le milieu d'un coup, là où l'on voit et entend l'impact. */
+const milieu = (d: Danger): { x: number; y: number } => (d.forme === 'couloir' ? { x: d.x + (Math.cos(d.angle) * d.r) / 2, y: d.y + (Math.sin(d.angle) * d.r) / 2 } : { x: d.x, y: d.y });
 
 /** Ce qu'on emporte en entrant dans la Nuit. */
 export interface Preparatifs {
@@ -127,7 +132,19 @@ export class Partie {
   evenements: Evenement[] = [];
   bilan = { ombres: 0, veuves: 0, anciens: 0, fioles: 0, coffrets: 0, cire: 0, vieMin: 1, felees: 0, tues: {} as Partial<Record<TypeEnnemi, number>> };
 
+  /** Ce qui arrête la lumière et les tirs. */
   readonly murs: Quartier['batiments'];
+  /** L'eau : on la voit, on tire par-dessus, on n'y marche pas. */
+  readonly eaux: readonly Bande[];
+  /** Tout ce qui arrête les pas. */
+  readonly obstacles: readonly Rect[];
+  /** Le danger du quartier, s'il en a un. */
+  readonly maree: Maree | null;
+  readonly train: Train | null;
+  readonly bourdons: Bourdons | null;
+  readonly statues: Statues | null;
+  /** Arbres, puits, cloches tombées : tout ce qui est rond et ne bouge pas. */
+  private readonly fixes: Quartier['ronds'];
   private readonly champ: Champ;
   readonly grille: Grille;
   private pas = 0;
@@ -152,7 +169,16 @@ export class Partie {
     const q = (this.quartier = QUARTIERS[quartier]);
     this.nuits = nuits;
     this.murs = q.batiments;
-    this.champ = new Champ(q.largeur, q.hauteur, q.batiments);
+    this.eaux = q.eaux ?? [];
+    this.obstacles = this.eaux.length ? [...q.batiments, ...this.eaux] : q.batiments;
+    this.maree = this.eaux.length ? new Maree(this, this.eaux, q.ponts ?? []) : null;
+    this.train = q.voies ? new Train(this, q.voies, { x: q.largeur, y: q.hauteur }) : null;
+    const cloches = q.ronds.filter((r) => r.type === 'cloche');
+    this.bourdons = cloches.length ? new Bourdons(this, cloches) : null;
+    const socles = q.ronds.filter((r) => r.type === 'statue');
+    this.statues = socles.length ? new Statues(this, socles) : null;
+    this.fixes = q.ronds.filter((r) => r.type !== 'statue');
+    this.champ = new Champ(q.largeur, q.hauteur, this.obstacles);
     this.grille = new Grille(q.largeur, q.hauteur, 60);
     Object.assign(this.joueur, { x: q.depart.x, y: q.depart.y, ox: q.depart.x, oy: q.depart.y });
     Object.assign(this.halte, q.depart);
@@ -229,7 +255,11 @@ export class Partie {
     for (let i = 0; i < this.ennemis.length; i++) this.grille.ajouter(i, this.ennemis[i]!.x, this.ennemis[i]!.y);
 
     this.tenirReverberes(dt);
+    this.maree?.avancer(dt);
+    this.bourdons?.avancer(dt);
+    this.statues?.avancer(dt);
     this.bougerEnnemis(dt);
+    this.train?.avancer(dt);
     this.tirer(dt);
     this.arsenal.avancer(dt);
     this.etendreOndes(dt);
@@ -303,7 +333,7 @@ export class Partie {
     j.oy = j.y;
     const n = Math.hypot(entree.x, entree.y);
     j.immobile = n < 0.08;
-    const v = j.immobile ? 0 : this.stats.vitesse * Math.min(1, n);
+    const v = j.immobile ? 0 : this.stats.vitesse * Math.min(1, n) * (this.maree?.noye(j.x, j.y) ? 1 - MAREE.ralenti : 1);
     const cx = j.immobile ? 0 : (entree.x / n) * v;
     const cy = j.immobile ? 0 : (entree.y / n) * v;
     const reponse = Math.min(1, dt * 16);
@@ -316,8 +346,9 @@ export class Partie {
       j.dirX = entree.x / n;
       j.dirY = entree.y / n;
     }
-    for (const m of this.murs) sortirDuRect(j, JOUEUR.rayon, m);
-    for (const r of this.quartier.ronds) sortirDuRond(j, JOUEUR.rayon, r.x, r.y, r.r);
+    for (const m of this.obstacles) sortirDuRect(j, JOUEUR.rayon, m);
+    for (const r of this.fixes) sortirDuRond(j, JOUEUR.rayon, r.x, r.y, r.r);
+    this.statues?.retenir(j, JOUEUR.rayon);
     for (const r of this.reverberes) sortirDuRond(j, JOUEUR.rayon, r.x, r.y, 9);
     j.x = borner(j.x, MARGE_BORD, this.quartier.largeur - MARGE_BORD);
     j.y = borner(j.y, MARGE_BORD, this.quartier.hauteur - MARGE_BORD);
@@ -500,6 +531,7 @@ export class Partie {
         this.faireNaitre('rampant', e.x + Math.cos(a) * PORTEUR.cercle, e.y + Math.sin(a) * PORTEUR.cercle);
       }
     }
+    this.bourdons?.entendre(e);
     if (e.type === 'mere') this.coffrets.push({ x: e.x, y: e.y, pris: false });
     const F = ACCORD.follets;
     if (this.accords.includes('follets') && this.ondes.length < 30 && this.alea.suivant() < F.chance) {
@@ -684,7 +716,7 @@ export class Partie {
         for (let i = 0; i < 3; i++) {
           const a = Math.PI / 2 + (i / 3) * Math.PI * 2;
           const q = { x: x + Math.cos(a) * 62, y: y + Math.sin(a) * 62 };
-          for (const m of this.murs) sortirDuRect(q, 14, m);
+          for (const m of this.obstacles) sortirDuRect(q, 14, m);
           this.fioles.push({ ...q, age: 0 });
         }
         break;
@@ -706,6 +738,7 @@ export class Partie {
       aube: this.phase === 'victoire',
       profondeur: this.profondeur,
       presage: this.presage.nom !== undefined,
+      quartier: this.quartier.id,
     };
   }
 
@@ -763,6 +796,7 @@ export class Partie {
     this.stats = this.calculer(); // la Coiffe à miroir compte les lampes
     this.soigner(s.vie * this.soinDesLampes);
     this.ondes.push({ x: r.x, y: r.y, r: 10, rMax: s.rayon, degats: s.degats, recul: s.recul, touches: new Set(), type: 'reverbere' });
+    this.statues?.renvoyer(r.x, r.y, s.rayon);
     this.evenements.push({ type: 'allume', indice: i });
     if (this.nuits > 1 && this.nbAllumes === MERE.lampe) this.attenteMere = MERE.attente;
     if (this.reverberes.every((q) => q.allume) && !this.gardien && this.attenteGardien === null) {
@@ -792,9 +826,41 @@ export class Partie {
     return (this.mere = e.maitre = new Mere(e, this));
   }
 
+  /** Chaque quartier a le sien, sous la cinquième lampe. */
   appelerGardien(): Grand {
-    const e = this.dresser('veilleur', VEILLEUR.distance);
-    return (this.gardien = e.maitre = new Veilleur(e, this));
+    const type = this.quartier.gardien;
+    const e = this.dresser(type, VEILLEUR.distance);
+    const G = type === 'passeur' ? Passeur : type === 'chef' ? Chef : type === 'bourdon' ? GrandBourdon : type === 'tailleuse' ? Tailleuse : Veilleur;
+    return (this.gardien = e.maitre = new G(e, this));
+  }
+
+  /** La place praticable la plus proche de (x, y). */
+  placeLibre(x: number, y: number, rayon: number): { x: number; y: number } {
+    const q = { x, y };
+    for (let i = 0; i < 3; i++) for (const m of this.obstacles) sortirDuRect(q, rayon, m);
+    return q;
+  }
+
+  /** De quel côté marcher pour rejoindre le Lampiste, en contournant murs et canaux. */
+  voieDepuis(x: number, y: number, sortie: { x: number; y: number }): boolean {
+    return this.champ.direction(x, y, sortie);
+  }
+
+  /**
+   * Vers où marcher pour atteindre (x, y) : le point du chemin qui passe à `distance` d'ici.
+   * Dans les rues ouvertes, c'est le but lui-même ; aux Canaux, c'est souvent un pont.
+   */
+  versLeBut(x: number, y: number, distance = 210): { x: number; y: number } {
+    if (!this.eaux.length) return { x, y };
+    const j = this.joueur;
+    if (vueLibre(x, y, j.x, j.y, this.eaux)) return { x, y };
+    const q = { x, y };
+    for (let i = 0; i < 220 && Math.hypot(q.x - j.x, q.y - j.y) > distance; i++) {
+      if (!this.champ.direction(q.x, q.y, tmp)) return { x, y };
+      q.x += tmp.x * 24;
+      q.y += tmp.y * 24;
+    }
+    return q;
   }
 
   /** Un grand sort des pavés, à quelques pas. */
@@ -821,8 +887,9 @@ export class Partie {
     return e;
   }
 
-  annoncer(d: Omit<Danger, 't' | 'frappe'>): void {
-    this.dangers.push({ ...d, t: 0, frappe: false });
+  /** `dans` : secondes avant même que la marque paraisse. */
+  annoncer({ dans = 0, ...d }: Omit<Danger, 't' | 'frappe'>): void {
+    this.dangers.push({ ...d, t: -dans, frappe: false });
   }
 
   private frapperDangers(dt: number): void {
@@ -831,8 +898,16 @@ export class Partie {
       d.t += dt;
       if (d.frappe || d.t < d.delai) continue;
       d.frappe = true;
-      this.evenements.push({ type: 'fracas', x: d.x, y: d.y, r: d.r });
+      this.evenements.push({ type: 'fracas', ...milieu(d), r: d.forme === 'couloir' ? d.demi * 2 : d.r, genre: d.genre });
       if (dansDanger(d, j.x, j.y)) this.toucher(d.degats, d.x, d.y);
+      if (!d.ombres) continue;
+      // ce que la rue fait, elle le fait aussi aux ombres
+      this.grille.autour(d.x, d.y, d.r, (i) => {
+        const e = this.ennemis[i]!;
+        if (e.mort || e.maitre || e.etat === 'feinte' || !dansDanger(d, e.x, e.y)) return;
+        if (d.recul) this.pousser(e, e.x - d.x, e.y - d.y, d.recul);
+        this.blesser(e, d.ombres!, true);
+      });
     }
     this.dangers = this.dangers.filter((d) => d.t < d.delai + 0.35);
   }
@@ -899,7 +974,7 @@ export class Partie {
       etat: type === 'mime' ? 'feinte' : 'emerge',
       t: 0, dirX: 0, dirY: 0, viseX: 0, viseY: 0,
       delaiMorsure: 0, choc: 0,
-      eclaire: false, vueLibre: false, aSouffle: false, rechute: 0, fige: 0, brulure: 0, brulureReste: 0, lum: 0,
+      eclaire: false, vueLibre: false, aGue: true, aSouffle: false, rechute: 0, fige: 0, brulure: 0, brulureReste: 0, lum: 0,
       phase: this.alea.entre(0, Math.PI * 2),
       taille: type === 'rampant' ? this.alea.entre(0.85, 1.2) : 1,
       mort: false,
@@ -947,6 +1022,8 @@ export class Partie {
       // Lumière et ligne de vue : calcul étalé dans le temps.
       if ((this.pas + e.id) % 6 === 0) {
         e.vueLibre = d < 520 && vueLibre(e.x, e.y, j.x, j.y, this.murs);
+        // elle te voit par-dessus l'eau, mais il lui faut un pont
+        e.aGue = !e.vueLibre || !this.eaux.length || vueLibre(e.x, e.y, j.x, j.y, this.eaux);
         e.eclaire = (e.vueLibre && d - (fiche.rayon > 20 ? fiche.rayon : 0) < this.stats.halo + 6) || this.refugeDe(e.x, e.y) !== undefined;
       }
 
@@ -977,6 +1054,7 @@ export class Partie {
         this.blesser(e, REVERBERE.refuge.brulure * dt, false);
         if (e.mort) continue;
       }
+      if (this.maree && !grand && this.maree.noye(e.x, e.y)) vitesse *= 1 - MAREE.ralenti;
       if (!grand && naissant && Math.hypot(e.x - naissant.x, e.y - naissant.y) < REVERBERE.rayonTenue) {
         vitesse *= 1 - REVERBERE.naissance.ralenti;
         this.blesser(e, REVERBERE.naissance.brulure * dt, false);
@@ -994,7 +1072,7 @@ export class Partie {
       else if (e.type === 'sonneur') plante = jouerSonneur(this, e, dt, dx, dy, d);
       else if (e.type === 'jumelle') plante = jouerJumelle(this, e, dt);
       if (!plante) {
-        if (e.vueLibre) {
+        if (e.vueLibre && e.aGue) {
           e.dirX = dx / d;
           e.dirY = dy / d;
         } else if ((this.pas + e.id) % 4 === 0 && this.champ.direction(e.x, e.y, tmp)) {
@@ -1125,8 +1203,9 @@ export class Partie {
 
   private sortirDesMurs(e: Ennemi, rayon: number): boolean {
     let heurt = false;
-    for (const m of this.murs) heurt = sortirDuRect(e, rayon, m) || heurt;
-    for (const r of this.quartier.ronds) sortirDuRond(e, rayon, r.x, r.y, r.r);
+    for (const m of this.obstacles) heurt = sortirDuRect(e, rayon, m) || heurt;
+    for (const r of this.fixes) sortirDuRond(e, rayon, r.x, r.y, r.r);
+    this.statues?.retenir(e, rayon);
     e.x = borner(e.x, 10, this.quartier.largeur - 10);
     e.y = borner(e.y, 10, this.quartier.hauteur - 10);
     return heurt;

@@ -1,5 +1,6 @@
 import type { Batiment, Quartier } from '../donnees/quartier';
 import { Alea } from '../moteur/alea';
+import { beffroi, gare, haie, muret, serre, wagon } from './batisses';
 import { calque, ENCRE, type Pinceau } from './outils';
 
 const RES = 1.6;
@@ -96,6 +97,101 @@ export function dalleDePaves(): HTMLCanvasElement {
   return k.toile;
 }
 
+/** Un pré gravé : des touffes d'herbe rase, quelques fleurs pâles, raccordées sur les quatre bords. */
+export function dalleDePre(): HTMLCanvasElement {
+  const k = calque(DALLE, DALLE, RES);
+  const c = k.c;
+  const a = new Alea(811);
+  c.fillStyle = '#5a6578';
+  c.fillRect(0, 0, DALLE, DALLE);
+  // tout motif qui déborde revient de l'autre côté
+  const partout = (x: number, y: number, r: number, f: () => void): void => {
+    for (const dx of [-DALLE, 0, DALLE]) for (const dy of [-DALLE, 0, DALLE]) {
+      if (x + dx < -r || x + dx > DALLE + r || y + dy < -r || y + dy > DALLE + r) continue;
+      c.save();
+      c.translate(x + dx, y + dy);
+      f();
+      c.restore();
+    }
+  };
+  for (let i = 0; i < 90; i++) {
+    const r = a.entre(16, 52);
+    const f = a.suivant() < 0.5;
+    const etire = a.entre(0.4, 0.7);
+    partout(a.entre(0, DALLE), a.entre(0, DALLE), r, () => {
+      c.fillStyle = f ? 'rgba(30,38,56,0.2)' : 'rgba(150,166,190,0.13)';
+      c.beginPath();
+      c.ellipse(0, 0, r, r * etire, 0, 0, T);
+      c.fill();
+    });
+  }
+  for (let i = 0; i < 1500; i++) {
+    const h = a.entre(5, 12);
+    const n = 3 + a.entier(3);
+    const brins = Array.from({ length: n }, (_, j) => (j - (n - 1) / 2) * a.entre(1.8, 3));
+    const v = a.suivant();
+    partout(a.entre(0, DALLE), a.entre(0, DALLE), 14, () => {
+      c.strokeStyle = v < 0.62 ? 'rgba(16,21,36,0.7)' : 'rgba(176,192,214,0.6)';
+      c.lineWidth = v < 0.62 ? 1.3 : 1;
+      c.beginPath();
+      for (const b of brins) {
+        c.moveTo(b * 0.3, 0);
+        c.quadraticCurveTo(b * 0.5, -h * 0.5, b, -h * (1 - Math.abs(b) * 0.05));
+      }
+      c.stroke();
+    });
+  }
+  for (let i = 0; i < 46; i++) {
+    const r = a.entre(1, 1.9);
+    partout(a.entre(0, DALLE), a.entre(0, DALLE), 4, () => {
+      c.fillStyle = '#dfe7fa';
+      for (let j = 0; j < 4; j++) {
+        c.beginPath();
+        c.arc(Math.cos(j * 1.57) * r, Math.sin(j * 1.57) * r, r * 0.8, 0, T);
+        c.fill();
+      }
+    });
+  }
+  return k.toile;
+}
+
+/** Une allée de gravier ratissé, quelques feuilles mortes, raccordée sur les quatre bords. */
+export function dalleDeGravier(): HTMLCanvasElement {
+  const k = calque(DALLE, DALLE, RES);
+  const c = k.c;
+  const a = new Alea(512);
+  c.fillStyle = '#7d879d';
+  c.fillRect(0, 0, DALLE, DALLE);
+  for (let i = 0; i < 5200; i++) {
+    const v = 92 + a.entier(92);
+    c.fillStyle = `rgba(${v},${v + 4},${v + 16},0.8)`;
+    c.beginPath();
+    c.ellipse(a.entre(2, DALLE - 2), a.entre(2, DALLE - 2), a.entre(0.8, 2.3), a.entre(0.6, 1.6), a.entre(0, 3), 0, T);
+    c.fill();
+  }
+  // les traces du râteau : des ondes, dont la période tombe juste
+  c.strokeStyle = 'rgba(18,23,40,0.34)';
+  c.lineWidth = 1.5;
+  for (let y = 6; y < DALLE; y += 12) {
+    c.beginPath();
+    for (let x = 0; x <= DALLE; x += 12) c.lineTo(x, y + Math.sin((x / DALLE) * T * 2) * 9);
+    c.stroke();
+  }
+  for (let i = 0; i < 34; i++) {
+    c.save();
+    c.translate(a.entre(14, DALLE - 14), a.entre(14, DALLE - 14));
+    c.rotate(a.entre(0, T));
+    c.fillStyle = a.suivant() < 0.5 ? 'rgba(12,16,30,0.8)' : 'rgba(52,62,88,0.9)';
+    c.beginPath();
+    c.moveTo(-6, 0);
+    c.quadraticCurveTo(0, -5, 7, 0);
+    c.quadraticCurveTo(0, 5, -6, 0);
+    c.fill();
+    c.restore();
+  }
+  return k.toile;
+}
+
 function fenetreGothique(c: Pinceau, x: number, y: number, l: number, h: number): void {
   c.beginPath();
   c.moveTo(x, y + h);
@@ -186,6 +282,11 @@ function batir(b: Batiment, graine: number): BatimentDessine {
   const facade = eglise ? 84 : b.type === 'halle' ? 58 : 50;
   const toit = b.h - facade;
   const fenetres: Fenetre[] = [];
+  const propre = { gare, wagon, beffroi, muret, serre, haie, maison: null, halle: null, eglise: null }[b.type];
+  if (propre) {
+    propre(c, a, b, fenetres);
+    return { b, toile: k.toile, marge, fenetres };
+  }
 
   c.fillStyle = ENCRE;
   c.fillRect(-3, -3, b.l + 6, b.h + 5);
@@ -454,8 +555,8 @@ function taches(q: Quartier): Tache[] {
     }),
   };
   const res: Tache[] = [];
-  const genres = ['flaque', 'fissure', 'fissure', 'grille', 'papiers', 'flaque'] as const;
-  for (let i = 0; i < 150; i++) {
+  const genres = q.sol ? (['flaque', 'papiers'] as const) : (['flaque', 'fissure', 'fissure', 'grille', 'papiers', 'flaque'] as const);
+  for (let i = 0; i < (q.sol ? 60 : 150); i++) {
     const serie = modeles[genres[i % genres.length]!];
     const k = serie[a.entier(serie.length)]!;
     const x = a.entre(20, q.largeur - 130);
@@ -539,7 +640,7 @@ export function puits(): HTMLCanvasElement {
 }
 
 export class Decor {
-  readonly paves = dalleDePaves();
+  readonly paves: HTMLCanvasElement;
   readonly batiments: ReturnType<typeof batir>[];
   readonly taches: Tache[];
   readonly arbres = [1, 2, 3, 4].map((g) => arbreMort(g * 31));
@@ -547,6 +648,7 @@ export class Decor {
   readonly eau = eauNoire();
 
   constructor(readonly quartier: Quartier) {
+    this.paves = quartier.sol === 'pre' ? dalleDePre() : quartier.sol === 'gravier' ? dalleDeGravier() : dalleDePaves();
     this.batiments = quartier.batiments.map((b, i) => batir(b, 900 + i * 17));
     this.taches = taches(quartier);
   }

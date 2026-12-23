@@ -82,7 +82,7 @@ export class Rencontres {
       .sort((a, b) => b.s - a.s);
     if (!buts[0]) return false;
     this.but = buts[0];
-    this.champ = new Champ(q.largeur, q.hauteur, q.batiments, 40, 16);
+    this.champ = new Champ(q.largeur, q.hauteur, this.p.obstacles, 40, 16);
     this.champ.viser(this.but.x, this.but.y);
     if (!this.champ.direction(depart.x, depart.y, tmp)) return false;
     this.trace = [depart];

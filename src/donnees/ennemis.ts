@@ -1,4 +1,4 @@
-export type TypeEnnemi = 'rampant' | 'moucheur' | 'mime' | 'veuve' | 'ancien' | 'sonneur' | 'jumelle' | 'porteur' | 'mere' | 'veilleur';
+export type TypeEnnemi = 'rampant' | 'moucheur' | 'mime' | 'veuve' | 'ancien' | 'sonneur' | 'jumelle' | 'porteur' | 'mere' | 'veilleur' | 'passeur' | 'chef' | 'bourdon' | 'tailleuse';
 
 export interface FicheEnnemi {
   vie: number;
@@ -29,6 +29,10 @@ export const ENNEMIS: Record<TypeEnnemi, FicheEnnemi> = {
   porteur: { vie: 260, vitesse: 30, rayon: 27, morsure: 10, delaiMorsure: 1.1, cire: 12, fiole: 1, recul: 0.05 },
   mere: { vie: 5400, vitesse: 44, rayon: 30, morsure: 12, delaiMorsure: 1.2, cire: 30, fiole: 1, recul: 0, grand: true },
   veilleur: { vie: 9200, vitesse: 50, rayon: 30, morsure: 14, delaiMorsure: 1.2, cire: 0, fiole: 0, recul: 0, grand: true },
+  passeur: { vie: 9200, vitesse: 50, rayon: 30, morsure: 14, delaiMorsure: 1.2, cire: 0, fiole: 0, recul: 0, grand: true },
+  chef: { vie: 9200, vitesse: 50, rayon: 30, morsure: 14, delaiMorsure: 1.2, cire: 0, fiole: 0, recul: 0, grand: true },
+  bourdon: { vie: 9200, vitesse: 50, rayon: 36, morsure: 14, delaiMorsure: 1.2, cire: 0, fiole: 0, recul: 0, grand: true },
+  tailleuse: { vie: 9200, vitesse: 50, rayon: 30, morsure: 14, delaiMorsure: 1.2, cire: 0, fiole: 0, recul: 0, grand: true },
 };
 
 /** Le Moucheur : il approche, inspire, puis fonce. Il ne charge jamais qui se tient près d'un réverbère. */

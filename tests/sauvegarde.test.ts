@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { armeOuverte } from '../src/moteur/cite';
+import { armeOuverte, quartiersOuverts } from '../src/moteur/cite';
 import { IDS_OBJETS, OBJETS, OBJETS_CONFIES } from '../src/donnees/objets';
 import { decoder, ecrireCode, lireCode, reglagesDeBase, sauvegardeVide, VERSION, type Sauvegarde } from '../src/sauvegarde';
 
 /** Ce qui se compare d'une version à l'autre ; la malle offerte se vérifie à part. */
 const sansMalle = ({ malle: _m, portes: _p, ...s }: Sauvegarde) => s;
+
+/** Avant la version 7, toutes les nuits se passaient aux Cendres. */
+const auxCendres = (nuits: number): Sauvegarde['rues'] => ({ ...sauvegardeVide().rues, cendres: { nuits, aubes: 0 } });
 
 describe('la sauvegarde', () => {
   it('part de zéro sans rien, ou avec un texte abîmé', () => {
@@ -25,12 +28,12 @@ describe('la sauvegarde', () => {
 
   it.each([1, 2])('fait relire les indices à qui a connu les règles de la version %i', (version) => {
     const s = decoder(JSON.stringify({ version, son: false, nuits: 5, victoires: 2, record: 3, meilleurTemps: 80, indicesVus: ['cire', 'coup'] }));
-    expect(sansMalle(s)).toEqual(sansMalle({ ...sauvegardeVide(), son: false, nuits: 5, record: 3, lampes: 3, etincelles: 20 }));
+    expect(sansMalle(s)).toEqual(sansMalle({ ...sauvegardeVide(), son: false, nuits: 5, rues: auxCendres(5), record: 3, lampes: 3, etincelles: 20 }));
   });
 
   it('garde les réglages de l’étape précédente, et compte ses nuits en étincelles', () => {
     const s = decoder(JSON.stringify({ version: 3, son: false, nuits: 30, victoires: 4, record: 3, meilleurTemps: 91, indicesVus: ['cire'] }));
-    expect(sansMalle(s)).toEqual(sansMalle({ ...sauvegardeVide(), son: false, nuits: 30, record: 3, indicesVus: ['cire'], lampes: 3, etincelles: 40 }));
+    expect(sansMalle(s)).toEqual(sansMalle({ ...sauvegardeVide(), son: false, nuits: 30, rues: auxCendres(30), record: 3, indicesVus: ['cire'], lampes: 3, etincelles: 40 }));
   });
 
   it('refuse les talents, armes et profondeurs impossibles', () => {
@@ -69,6 +72,17 @@ describe('la sauvegarde', () => {
     expect(s.habitants.ciriere).toEqual({ etape: 4, progres: 0, vu: false });
     expect(s.monuments).toEqual(['pont']);
     expect(s.presage).toBeNull(); // la veuve du guet n'est pas rentrée
+  });
+
+  it('range les nuits déjà vécues aux Cendres, et n’ouvre que les quartiers gagnés', () => {
+    const s = decoder(JSON.stringify({ version: 6, nuits: 9, victoires: 2, lampes: 21 }));
+    expect(s.rues).toEqual({ ...sauvegardeVide().rues, cendres: { nuits: 9, aubes: 2 } });
+    expect(s.quartier).toBe('cendres');
+    expect(quartiersOuverts(s)).toEqual(['cendres', 'canaux']);
+    const choisir = (quartier: string): string => decoder(JSON.stringify({ ...s, quartier })).quartier;
+    expect(choisir('canaux')).toBe('canaux');
+    expect(choisir('gare')).toBe('cendres');
+    expect(choisir('nulle part')).toBe('cendres');
   });
 
   it('porte toujours la version courante', () => {

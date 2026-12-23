@@ -13,7 +13,7 @@ import { Interface, type Gains, type Vue } from './interface/interface';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { JAUGES, Rendu } from './rendu/rendu';
-import { armeOuverte, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, porter, remettre, saluer, trouvailles } from './moteur/cite';
+import { armeOuverte, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, porter, quartierOuvert, quartiersOuverts, remettre, saluer, trouvailles } from './moteur/cite';
 import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
@@ -66,7 +66,7 @@ let gel = 0;
 /** Reprise en douceur après un choix : la vitesse remonte de 0,25 à 1. */
 let elan = 1;
 let finDans = 0;
-let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [] };
+let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [], quartiers: [] };
 
 /** Un niveau gagné éclaire la rue un court instant, puis viennent les cartes (s). */
 let attenteChoix = 0;
@@ -91,7 +91,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
   jouer() {
     son.reveiller();
     partie = new Partie(nouvelleGraine(), {
-      arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage, nuits: save.nuits,
+      arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage, nuits: save.nuits, quartier: save.quartier,
       pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
     });
     rendu.recommencer(partie);
@@ -104,7 +104,10 @@ const ui = new Interface(document.querySelector('#interface')!, {
     ui.entrerEnJeu();
     ui.indiquer('marcher');
     ui.indiquer('lueur');
-    if (save.nuits > 0) ui.indiquer('ailleurs');
+    if (save.nuits > 0) {
+      ui.nommer(partie.quartier.nom, partie.quartier.phrase);
+      ui.indiquer('ailleurs');
+    }
   },
   pause: suspendre,
   reprendre() {
@@ -156,6 +159,11 @@ const ui = new Interface(document.querySelector('#interface')!, {
   },
   descendre(profondeur) {
     save.profondeur = Math.min(save.profondeurMax, Math.max(1, profondeur));
+    enregistrer(save);
+  },
+  allerA(id) {
+    if (!quartierOuvert(save, id)) return;
+    save.quartier = id;
     enregistrer(save);
   },
   apprendre(id) {
@@ -262,15 +270,20 @@ function conclure(victoire: boolean, attente = victoire ? 5.6 : 1.9): void {
   save.record = Math.max(save.record, partie.nbAllumes);
   const nuit = partie.nuit;
   const ouvertes = IDS_ARMES.filter((id) => armeOuverte(id, save));
+  const rouverts = quartiersOuverts(save);
   const presents = IDS_HABITANTS.filter((id) => estRevenu(save, id));
   const avances = compterNuit(save, nuit); // d'abord ceux qui étaient déjà là
   const objets = trouvailles(new Alea(nouvelleGraine()), nuit, save, partie.presage.objets);
   save.lampes += partie.nbAllumes;
+  const rue = save.rues[partie.quartier.id];
+  rue.nuits++;
+  if (victoire) rue.aubes++;
   gains = {
     etincelles: partie.etincelles,
     armes: IDS_ARMES.filter((id) => armeOuverte(id, save) && !ouvertes.includes(id)),
     profondeur: victoire && partie.profondeur === save.profondeurMax,
     objets, avances,
+    quartiers: quartiersOuverts(save).filter((id) => !rouverts.includes(id)),
     retours: IDS_HABITANTS.filter((id) => estRevenu(save, id) && !presents.includes(id)),
   };
   save.etincelles += gains.etincelles;
@@ -350,6 +363,24 @@ function recevoir(e: Evenement): void {
       break;
     case 'larme':
       ui.indiquer('veuve', true);
+      break;
+    case 'maree':
+      ui.indiquer('maree', true);
+      break;
+    case 'sifflet':
+      ui.indiquer('train', true);
+      break;
+    case 'frisson':
+      ui.indiquer('cloches', true);
+      break;
+    case 'pierre':
+      if (e.frappe) ui.indiquer('statues', true);
+      break;
+    case 'main':
+      ui.indiquer('mains', true);
+      break;
+    case 'plongeon':
+      ui.indiquer('plongeon', true);
       break;
     case 'renaissance':
       gel = 0.12;

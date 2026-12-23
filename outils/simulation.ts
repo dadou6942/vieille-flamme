@@ -7,6 +7,7 @@
 import { IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from '../src/donnees/armes';
 import type { BilanNuit } from '../src/donnees/cite';
 import type { IdObjet, Grade, Piece } from '../src/donnees/objets';
+import type { IdQuartier } from '../src/donnees/quartier';
 import type { IdPresage } from '../src/donnees/presages';
 import { IDS_TALENTS, TALENTS, type RangsTalents } from '../src/donnees/talents';
 import { Partie, PAS } from '../src/moteur/partie';
@@ -27,6 +28,8 @@ const pieces: Piece[] = (TENUES[tenue[0]!] ?? []).map((id) => ({ id, grade: Numb
 const presage = (process.argv[9] ?? null) as IdPresage | null;
 /** Nuits déjà vécues (variable NUITS) : 0 pour la toute première, sans rien de nouveau. */
 const nuits = Number(process.env.NUITS ?? 0);
+/** Le quartier où l'on descend (variable QUARTIER). */
+const quartier = (process.env.QUARTIER ?? 'cendres') as IdQuartier;
 const LIMITE = 780;
 
 const talents = Object.fromEntries(IDS_TALENTS.map((id) => [id, Math.min(rang, TALENTS[id].prix.length)])) as RangsTalents;
@@ -38,8 +41,8 @@ if (!process.argv[3]) console.log('style      aubes %  durée(v) durée(d) nivea
 for (const style of STYLES) {
   const s = { v: [] as number[], d: [] as number[], niveau: [] as number[], ombres: [] as number[], vie: [] as number[], lampes: [] as number[], max: [] as number[], etinc: [] as number[], combat: [] as number[], reste: [] as number[], arrivee: [] as number[], evo: [] as number[], bilan: [] as BilanNuit[], perte: [[], [], [], [], []] as number[][] };
   for (let n = 0; n < N; n++) {
-    const p = new Partie(DEBUT + n, { arme, talents, profondeur, pieces, presage, nuits });
-    const pilote = new Pilote(style, n);
+    const p = new Partie(DEBUT + n, { arme, talents, profondeur, pieces, presage, nuits, quartier });
+    const pilote = new Pilote(style, n, p.quartier);
     let entree: Entree = { x: 0, y: 0 };
     let somme = 0;
     let pas = 0;
@@ -58,7 +61,7 @@ for (const style of STYLES) {
       pas++;
       for (const e of p.relever()) {
         if (e.type === 'touche' && p.reverberes.some((r) => r.enCours)) subi += e.perte;
-        if (e.type === 'gardien' && e.ennemi === 'veilleur') arrivee = p.temps;
+        if (e.type === 'gardien' && e.ennemi !== 'mere') arrivee = p.temps;
         if (e.type === 'allume') {
           s.perte[p.nbAllumes - 1]!.push(subi);
           subi = 0;

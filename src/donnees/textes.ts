@@ -44,7 +44,7 @@ export const TEXTES = {
   },
   victoire: {
     titre: 'L’aube',
-    phrases: ['Il tenait encore sa lanterne. Elle était vide.', 'Le soleil n’est pas revenu. Mais il fait jour.'],
+    phrase: 'Le soleil n’est pas revenu. Mais il fait jour.',
     bouton: 'Repartir dans la Nuit',
   },
   retour: 'Revenir à la cité',
@@ -55,7 +55,18 @@ export const TEXTES = {
   encore: (n: number): string => `Encore ${n} réverbère${n > 1 ? 's' : ''} à rallumer`,
   verrou: (nom: string, n: number): string => `${nom} : encore ${n} réverbère${n > 1 ? 's' : ''} à rallumer, toutes nuits comptées`,
   debloquee: (nom: string): string => `Tu peux maintenant partir avec : ${nom}`,
-  profondeur: (n: number): string => (n === 1 ? 'Première nuit' : `Nuit plus profonde · ${n}`),
+  profondeur: (n: number): string => (n === 1 ? 'Nuit ordinaire' : `Nuit profonde · ${n}`),
+  ou: {
+    titre: 'Où aller',
+    changer: (nom: string): string => `Quartier : ${nom}. Changer`,
+    ferme: (n: number, avant: string): string => `Encore ${n} réverbère${n > 1 ? 's' : ''}, ou une aube ${avant}`,
+    aubes: (n: number): string => (n === 0 ? 'Aucune aube encore' : `${n} aube${n > 1 ? 's' : ''}`),
+    neuf: 'Nouveau',
+    moins: 'Moins profonde',
+    plus: 'Plus profonde',
+    profondeur: 'Une nuit plus profonde est plus dure, et mieux payée.',
+    ouvert: (nom: string): string => `Un quartier se rouvre : ${nom}`,
+  },
   profondeurOuverte: 'Une nuit plus profonde s’est ouverte, plus dure et mieux payée.',
   atelier: {
     titre: 'L’atelier',
@@ -141,6 +152,7 @@ export const TEXTES = {
 export type IdIndice =
   | 'marcher' | 'lueur' | 'cire' | 'fiole' | 'coup' | 'reverbere' | 'revenir' | 'refuge' | 'moucheur' | 'mime' | 'afflux'
   | 'veuve' | 'ancien' | 'coffret' | 'derniere' | 'geste' | 'brulure' | 'evolution'
+  | 'maree' | 'mains' | 'plongeon' | 'train' | 'cloches' | 'statues'
   | 'ailleurs' | 'sonneur' | 'jumelles' | 'porteur' | 'mere' | 'procession' | 'marchand';
 
 /** Indices courts, montrés une seule fois chacun, au moment où ils servent. */
@@ -159,9 +171,15 @@ export const INDICES: Record<IdIndice, string> = {
   veuve: 'Une Veuve de suie. Ses larmes sont lentes : fais un pas de côté.',
   ancien: 'Un Ancien. Il est lourd de cire.',
   coffret: 'Une lueur dorée : un coffret est caché par là.',
-  derniere: 'Plus qu’une lampe. Quand elle prendra, le Veilleur viendra.',
+  derniere: 'Plus qu’une lampe. Quand elle prendra, quelqu’un viendra.',
   geste: 'Ses coups s’annoncent au sol. Sors de la marque.',
-  brulure: 'Attire-le près d’une lampe allumée : sa lumière le brûle.',
+  brulure: 'Attire le gardien près d’une lampe allumée : sa lumière le brûle.',
+  maree: 'L’eau va monter. Éloigne-toi des quais, ou tiens-toi sur un pont.',
+  mains: 'Une main dans l’eau. Sors du cercle, et ne traîne pas au bord.',
+  train: 'Les rails chantent : un train arrive. Il emporte aussi les ombres.',
+  cloches: 'Une cloche tombée va répondre. Sors du cercle, laisses-y les ombres.',
+  statues: 'Elle a bougé. Ta lumière les fige, mais de près, elles frappent.',
+  plongeon: 'Il s’enfonce. Il ressortira sous tes pieds : cours.',
   evolution: 'Une arme prête à évoluer paraîtra au prochain niveau.',
   ailleurs: 'Les lampes éteintes changent de place d’une nuit à l’autre.',
   sonneur: 'Un Sonneur. Sa cloche presse les autres : va le faire taire.',
@@ -173,7 +191,11 @@ export const INDICES: Record<IdIndice, string> = {
 };
 
 /** Les grands : leur nom sur la jauge, et ce qui s'écrit quand ils sortent des pavés. */
-export const GRANDS: Partial<Record<TypeEnnemi, { nom: string; entree: string }>> = {
-  veilleur: { nom: 'Le Veilleur Creux', entree: 'Il a gardé la ville si longtemps qu’il n’est plus dedans.' },
+export const GRANDS: Partial<Record<TypeEnnemi, { nom: string; entree: string; fin?: string }>> = {
+  veilleur: { nom: 'Le Veilleur Creux', entree: 'Il a gardé la ville si longtemps qu’il n’est plus dedans.', fin: 'Il tenait encore sa lanterne. Elle était vide.' },
+  passeur: { nom: 'Le Passeur', entree: 'Il a fait traverser tout le monde. Personne ne l’a ramené.', fin: 'Sa barque est repartie sans lui. Elle connaît le chemin.' },
+  chef: { nom: 'Le Chef de gare', entree: 'Il siffle le départ. Il n’y a plus de quai d’arrivée.', fin: 'Sa montre s’est arrêtée. Pour la première fois, il est à l’heure.' },
+  bourdon: { nom: 'Le Bourdon', entree: 'La plus grosse cloche est tombée avec son sonneur dedans.', fin: 'Quelqu’un est sorti par la fêlure. Il a demandé l’heure.' },
+  tailleuse: { nom: 'La Tailleuse', entree: 'Elle taille encore. Plus rien ne pousse que ses ciseaux.', fin: 'Elle a posé ses lames. Une feuille avait repoussé.' },
   mere: { nom: 'La Mère des Veuves', entree: 'Elle a pleuré toute la ville. Il lui reste toi.' },
 };

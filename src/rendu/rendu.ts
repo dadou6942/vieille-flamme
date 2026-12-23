@@ -11,6 +11,12 @@ import { DALLE, Decor } from './decor';
 import { Eclats } from './eclats';
 import { dessinerBrasiers, dessinerCortege, dessinerEtoiles, dessinerFils, dessinerFlammesDeQueue, dessinerSouffle, type Regard } from './effets';
 import { dessinerLampiste, lanterne, type Pose } from './lampiste';
+import { dessinerDangers } from './dangers';
+import { Canaux } from './canaux';
+import { Champs } from './cloches';
+import { Gare } from './gare';
+import { Jardins } from './jardins';
+import type { Lieu } from './lieu';
 import { Lumiere, type Fanal } from './lumiere';
 import { AMBRE, AMBRE_CLAIR, ENCRE, FROID, GLOIRE, GLOIRE_FROIDE, SANG, type Pinceau } from './outils';
 import { Particules } from './particules';
@@ -38,15 +44,19 @@ const GABARIT: Record<TypeEnnemi, { l: number; h: number }> = {
   rampant: { l: 45, h: 60 }, moucheur: { l: 45, h: 80 }, mime: { l: 45, h: 95 },
   veuve: { l: 45, h: 80 }, ancien: { l: 60, h: 80 }, sonneur: { l: 50, h: 125 }, jumelle: { l: 40, h: 70 },
   porteur: { l: 65, h: 85 }, mere: { l: 95, h: 180 }, veilleur: { l: 90, h: 215 },
+  passeur: { l: 110, h: 215 }, chef: { l: 85, h: 215 }, bourdon: { l: 95, h: 200 }, tailleuse: { l: 95, h: 200 },
+};
+
+/** Le vide qui luit dans leur manteau : demi-largeur, hauteur, étendue. */
+const VIDE: Partial<Record<TypeEnnemi, readonly [number, number, number]>> = {
+  mere: [34, 92, 90], passeur: [30, 112, 100], chef: [30, 114, 60], bourdon: [40, 118, 116], tailleuse: [34, 92, 92],
 };
 
 /** Le poids de sa chute : particules, tache, secousse. */
 const POIDS: Record<TypeEnnemi, number> = {
   rampant: 1, moucheur: 1.6, veuve: 1.8, jumelle: 1.5, sonneur: 2.2, mime: 2.6, ancien: 3, porteur: 3.2, mere: 5, veilleur: 5,
+  passeur: 5, chef: 5, bourdon: 5, tailleuse: 5,
 };
-
-/** Couleur de la nuit, multipliée sur les pierres. */
-const NUIT = [140, 164, 226] as const;
 
 export interface Pouce {
   actif: boolean;
@@ -60,6 +70,8 @@ export class Rendu {
   private readonly ctx: Pinceau;
   private quartier: Quartier = QUARTIERS.cendres;
   private decor = new Decor(this.quartier);
+  /** Ce que le quartier a de propre : son eau, ses trains… */
+  private lieu: Lieu | null = null;
   private readonly sil = new Silhouettes();
   private readonly lumiere = new Lumiere();
   readonly particules = new Particules();
@@ -156,6 +168,8 @@ export class Rendu {
     if (p.quartier !== this.quartier) {
       this.quartier = p.quartier;
       this.decor = new Decor(p.quartier);
+      const q = p.quartier;
+      this.lieu = q.eaux ? new Canaux(q, this.decor.eau) : q.voies ? new Gare(q) : q.gardien === 'bourdon' ? new Champs() : q.pelouses ? new Jardins(q) : null;
     }
     this.fanaux.clear();
     this.particules.vider();
@@ -246,6 +260,20 @@ export class Rendu {
         this.illuminer(0.8);
         this.secouer(6);
         break;
+      case 'plongeon':
+        P.gerbe('encre', e.x, e.y, 22, 130, 0.8, 16);
+        E.naitre('anneau', e.x, e.y, 90, 0.8, 'froid');
+        E.naitre('anneau', e.x, e.y, 54, 0.6, 'froid');
+        break;
+      case 'train':
+        this.secouer(5);
+        break;
+      case 'frisson':
+        E.naitre('anneau', e.x, e.y, 110, 0.7, 'froid');
+        break;
+      case 'main':
+        P.gerbe('froid', e.x, e.y, 6, 70, 0.6, 3.4);
+        break;
       case 'gardien':
         P.gerbe('encre', e.x, e.y - 10, 40, 160, 1.4, 26);
         P.gerbe('froid', e.x, e.y - 60, 40, 240, 1.3, 6);
@@ -261,6 +289,8 @@ export class Rendu {
         E.naitre('anneau', e.x, e.y, e.r * 1.25, 0.4, 'froid');
         this.bousculer(j.x - e.x, j.y - e.y, e.r > 100 ? 4 : 2);
         this.secouer(e.r > 100 ? 7 : 3);
+        if (e.genre === 'main') P.gerbe('froid', e.x, e.y - 14, 12, 150, 0.6, 4);
+        if (e.genre === 'cloche') for (const [r, d] of [[1, 0.7], [0.72, 0.95], [0.45, 1.2]] as const) E.naitre('anneau', e.x, e.y, e.r * r, d, 'froid');
         break;
       case 'mortGardien':
         this.spectre = { type: e.ennemi, x: e.x, y: e.y, t: 0 };
@@ -350,7 +380,8 @@ export class Rendu {
     this.animer(p, dt, jx, jy);
 
     const v = p.gardien ?? p.mere;
-    this.entree = v?.intouchable ? 0.06 + 0.94 * borner(v.t / (v.duree * 0.75), 0, 1) ** 0.6 : 1;
+    this.entree = v?.geste === 'entree' ? 0.06 + 0.94 * borner(v.t / (v.duree * 0.75), 0, 1) ** 0.6 : (v?.leve ?? 1);
+    const R: Regard = { c, p, alpha, t: this.horloge, jx, jy, visible: (x, y, r) => this.visible(x - r, y - r, r * 2, r * 2) };
 
     // ── cadre
     const s = this.echelle * this.dpr;
@@ -367,10 +398,12 @@ export class Rendu {
 
     // ── scène, en encre et en pierre
     this.dessinerSol(c);
+    this.lieu?.sol(R);
     this.eclats.dessinerTaches(c);
     this.dessinerOmbresPortees(c, p, alpha, jx, jy);
     this.dessinerBatiments(c);
-    this.dessinerDebout(c, p, alpha, jx, jy);
+    this.dessinerDebout(R);
+    if (this.lieu instanceof Gare) for (const f of this.lieu.fumer(p, dt)) this.particules.naitre('encre', f.x, f.y, Math.random() * 60 - 30, -90, 1.1, 17);
     this.particules.dessinerEncre(c);
     this.dessinerCendres(c);
     this.dessinerSpectre(c, dt);
@@ -378,14 +411,15 @@ export class Rendu {
     // ── lumière
     this.eclairer(p, alpha, jx, jy);
     this.lumiere.appliquer(c);
-    this.dessinerDangers(c, p);
+    dessinerDangers(c, p.dangers, this.horloge, R.visible);
 
     // ── ce qui brille par soi-même
     c.globalCompositeOperation = 'lighter';
     this.dessinerFenetres(c, p);
     this.dessinerLueurs(c, p);
+    this.lieu?.lueurs(R);
     this.dessinerYeux(c, p, alpha);
-    this.dessinerFeux(c, p, alpha, jx, jy);
+    this.dessinerFeux(R);
     this.dessinerRencontres(c, p);
     this.particules.dessinerFeux(c);
     this.eclats.dessiner(c);
@@ -555,7 +589,8 @@ export class Rendu {
       c.fill();
     }
     for (const r of p.reverberes) eventail(r.x, r.y, 3.4, 90, 1);
-    for (const r of this.quartier.ronds) eventail(r.x, r.y, r.type === 'puits' ? 22 : 5, 90, 1);
+    for (const r of this.quartier.ronds) if (r.type !== 'statue') eventail(r.x, r.y, r.type === 'puits' ? 22 : r.type === 'cloche' ? 40 : r.type === 'fontaine' ? 52 : 5, 90, 1);
+    for (const s of p.statues?.statues ?? []) eventail(s.x, s.y, 11, 90, 1);
     c.globalAlpha = 1;
     // l'ombre du Lampiste, à ses pieds
     c.beginPath();
@@ -563,12 +598,13 @@ export class Rendu {
     c.fill();
   }
 
-  private dessinerDebout(c: Pinceau, p: Partie, alpha: number, jx: number, jy: number): void {
+  private dessinerDebout(R: Regard): void {
+    const { c, p, alpha, jx, jy } = R;
     type Piece = { y: number; f: () => void };
     const pieces: Piece[] = [];
     for (let i = 0; i < this.quartier.ronds.length; i++) {
       const r = this.quartier.ronds[i]!;
-      if (!this.visible(r.x - 60, r.y - 122, 120, 140)) continue;
+      if ((r.type !== 'puits' && r.type !== 'arbre') || !this.visible(r.x - 60, r.y - 122, 120, 140)) continue;
       pieces.push({
         y: r.y + (r.type === 'puits' ? 10 : 0),
         f: () => {
@@ -584,8 +620,9 @@ export class Rendu {
       const x = melanger(e.ox, e.x, alpha);
       const y = melanger(e.oy, e.y, alpha);
       const g = GABARIT[e.type];
+      if (e.maitre && this.entree <= 0.02) continue;
       if (!this.visible(x - g.l, y - g.h, g.l * 2, g.h + 12)) continue;
-      pieces.push({ y, f: () => this.dessinerOmbre(c, e, x, y, jx, jy) });
+      pieces.push({ y, f: () => this.dessinerOmbre(c, e, x, y - (e.maitre?.altitude ?? 0), jx, jy) });
     }
     for (const q of p.coffrets) {
       if (!q.pris && this.visible(q.x - 20, q.y - 30, 40, 40)) pieces.push({ y: q.y, f: () => c.drawImage(this.sil.coffret, q.x - 20, q.y - 30, 40, 34) });
@@ -628,6 +665,7 @@ export class Rendu {
     for (const q of p.arsenal.cierges) {
       if (this.visible(q.x - 10, q.y - 24, 20, 26)) pieces.push({ y: q.y, f: () => c.drawImage(this.sil.cierge, q.x - 10, q.y - 24, 20, 26) });
     }
+    this.lieu?.debout(R, (y, f) => pieces.push({ y, f: () => f(c) }));
     pieces.push({
       y: jy,
       f: () => {
@@ -658,7 +696,7 @@ export class Rendu {
       return s[Math.floor(((t * 0.7 + e.phase) % 1) * s.length)]!;
     }
     if (e.type === 'ancien') return this.sil.ancien[Math.floor(((t * 0.8 + e.phase) % 1) * this.sil.ancien.length)]!;
-    if (e.type === 'veilleur' || e.type === 'mere') {
+    if (e.maitre) {
       const s = this.sil.grand(e.type, e.etat === 'geste');
       return s[Math.floor(((t * 0.6) % 1) * s.length)]!;
     }
@@ -757,9 +795,9 @@ export class Rendu {
     const mort = 1 - this.extinction;
     // la nuit est bleue, mais on y voit : jamais d'écran noir en jeu
     const base = (0.4 + 0.6 * mort) * (1 + 0.025 * p.nbAllumes);
-    const r = Math.round(melanger(NUIT[0] * base, 236, a));
-    const v = Math.round(melanger(NUIT[1] * base, 196, a));
-    const b = Math.round(melanger(NUIT[2] * base, 158, a));
+    const r = Math.round(melanger(this.quartier.nuit[0] * base, 236, a));
+    const v = Math.round(melanger(this.quartier.nuit[1] * base, 196, a));
+    const b = Math.round(melanger(this.quartier.nuit[2] * base, 158, a));
     L.ouvrir(this.gx, this.gy, this.vl, this.vh, `rgb(${r},${v},${b})`);
 
     const vacille = 1 + (Math.sin(this.horloge * 9.1) * 0.5 + Math.sin(this.horloge * 23.7) * 0.3 + Math.sin(this.horloge * 4.3) * 0.4) * 0.012;
@@ -895,11 +933,12 @@ export class Rendu {
       if (e.hate > 0) taille *= 1.35;
       if (e.maitre) {
         // le vide, sous le manteau, luit
+        if (this.entree <= 0.02 || e.maitre.altitude) continue;
         c.globalAlpha = (0.32 + 0.1 * Math.sin(this.horloge * 2.3)) * this.entree;
-        if (e.type === 'mere') c.drawImage(GLOIRE_FROIDE, x - 34, y - 92, 68, 90);
-        else c.drawImage(GLOIRE_FROIDE, x - 46, y - 128, 92, 124);
-        taille = (e.type === 'mere' ? 1.8 : 2.6) * this.entree;
-        if (e.maitre.geste === 'creux' || e.maitre.geste === 'voile') taille *= 1.4;
+        const V = VIDE[e.type] ?? [46, 128, 124];
+        c.drawImage(GLOIRE_FROIDE, x - V[0], y - V[1], V[0] * 2, V[2]);
+        taille = (e.type === 'veilleur' ? 2.6 : 1.8) * this.entree;
+        if (e.etat === 'geste') taille *= 1.3;
       }
       c.globalAlpha = 1 - e.lum * 0.35;
       const l = 26 * taille;
@@ -912,7 +951,8 @@ export class Rendu {
 
   // ───────────────────────── feu ─────────────────────────
 
-  private dessinerFeux(c: Pinceau, p: Partie, alpha: number, jx: number, jy: number): void {
+  private dessinerFeux(R: Regard): void {
+    const { c, p, alpha, jx, jy } = R;
     // cire
     for (const q of p.cires) {
       const x = melanger(q.ox, q.x, alpha);
@@ -950,7 +990,6 @@ export class Rendu {
       c.globalCompositeOperation = 'lighter';
     }
     this.dessinerArmes(c, p, alpha, jx, jy);
-    const R: Regard = { c, p, alpha, t: this.horloge, jx, jy, visible: (x, y, r) => this.visible(x - r, y - r, r * 2, r * 2) };
     dessinerBrasiers(R);
     dessinerSouffle(R);
     dessinerFlammesDeQueue(R);
@@ -1140,44 +1179,7 @@ export class Rendu {
     c.globalAlpha = 1;
   }
 
-  // ───────────────────────── le Veilleur ─────────────────────────
-
-  /** Les coups annoncés : une marque sombre bordée de froid, qui se remplit. Pleine, elle frappe. */
-  private dessinerDangers(c: Pinceau, p: Partie): void {
-    for (const d of p.dangers) {
-      if (!this.visible(d.x - d.r, d.y - d.r, d.r * 2, d.r * 2)) continue;
-      const t = borner(d.t / d.delai, 0, 1);
-      const forme = (r: number): void => {
-        c.beginPath();
-        if (d.forme === 'cone') {
-          c.moveTo(d.x, d.y);
-          c.arc(d.x, d.y, r, d.angle - d.demi, d.angle + d.demi);
-          c.closePath();
-        } else c.arc(d.x, d.y, r, 0, T);
-      };
-      if (d.frappe) {
-        c.globalAlpha = 0.55 * (1 - borner((d.t - d.delai) / 0.35, 0, 1));
-        c.fillStyle = '#e6eeff';
-        forme(d.r);
-        c.fill();
-        continue;
-      }
-      c.globalAlpha = 0.42;
-      c.fillStyle = ENCRE;
-      forme(d.r);
-      c.fill();
-      c.globalAlpha = 0.36 + 0.2 * t;
-      c.fillStyle = FROID;
-      forme(d.r * t);
-      c.fill();
-      c.globalAlpha = 0.95;
-      c.strokeStyle = '#eef3ff';
-      c.lineWidth = 2.2;
-      forme(d.r);
-      c.stroke();
-    }
-    c.globalAlpha = 1;
-  }
+  // ───────────────────────── les grands ─────────────────────────
 
   /** Vaincu, il ne tombe pas : il s'éclaire, puis il n'y a plus personne. */
   private dessinerSpectre(c: Pinceau, dt: number): void {
@@ -1395,7 +1397,10 @@ export class Rendu {
     };
     // la lampe la plus proche se voit d'abord ; les deux suivantes restent en retrait
     const eteints = p.reverberes.filter((r) => !r.allume).sort((a, b) => Math.hypot(a.x - jx, a.y - jy) - Math.hypot(b.x - jx, b.y - jy));
-    eteints.slice(0, 3).forEach((r, i) => guide(r.x, r.y, i ? 0.42 : 1));
+    eteints.slice(0, 3).forEach((r, i) => {
+      const q = p.versLeBut(r.x, r.y);
+      guide(q.x, q.y, i ? 0.42 : 1);
+    });
     for (const q of p.coffrets) if (!q.pris && (p.plan || Math.hypot(q.x - jx, q.y - jy) < COFFRET.lueur)) guide(q.x, q.y, 0.75, true);
     const { procession, marchand } = p.rencontres;
     if (marchand && Math.hypot(marchand.x - jx, marchand.y - jy) < MARCHAND.lueur) guide(marchand.x, marchand.y, 0.75, true);

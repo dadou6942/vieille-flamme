@@ -1,4 +1,5 @@
 import type { TypeEnnemi } from '../donnees/ennemis';
+import { bourdon, chef, passeur, tailleuse } from './grands';
 import { cuire, RES, serie, trait, yeux, type Image } from './encre';
 import { calque, ENCRE, teinter, type Pinceau } from './outils';
 import { chien, civiere, jumelle, marchand, mere, pleureuse, porteur, sonneur } from './visiteurs';
@@ -477,6 +478,14 @@ function encensoir(): HTMLCanvasElement {
   return toile;
 }
 
+/** Les gardiens : leur dessin, sa place, et l'ombre à leurs pieds. */
+const CADRES: Partial<Record<TypeEnnemi, { dessin: (c: Pinceau, p: number, leve: number) => void; l: number; h: number; sol: number }>> = {
+  passeur: { dessin: passeur, l: 250, h: 236, sol: 0 },
+  chef: { dessin: chef, l: 130, h: 220, sol: 34 },
+  bourdon: { dessin: bourdon, l: 170, h: 200, sol: 48 },
+  tailleuse: { dessin: tailleuse, l: 160, h: 220, sol: 46 },
+};
+
 export class Silhouettes {
   private readonly contours = new WeakMap<Image, HTMLCanvasElement>();
 
@@ -519,10 +528,19 @@ export class Silhouettes {
   readonly veilleur = serie(6, (p) => cuire(150, 214, 76, 206, (c) => veilleur(c, p, 0, 1), 34));
   readonly veilleurArme = serie(4, (p) => cuire(150, 214, 76, 206, (c) => veilleur(c, p, 1, 1.5), 34));
 
+  /** Les gardiens des quartiers, dessinés le jour où on les rencontre. */
+  private readonly gardiens: Partial<Record<TypeEnnemi, [Image[], Image[]]>> = {};
+
   /** Les grands ont deux poses : la marche, et le geste. */
   grand(type: TypeEnnemi, geste: boolean): Image[] {
     if (type === 'mere') return geste ? this.mereLevee : this.mere;
-    return geste ? this.veilleurArme : this.veilleur;
+    if (type === 'veilleur') return geste ? this.veilleurArme : this.veilleur;
+    const G = CADRES[type]!;
+    this.gardiens[type] ??= [
+      serie(6, (p) => cuire(G.l, G.h, G.l / 2, G.h - 12, (c) => G.dessin(c, p, 0), G.sol)),
+      serie(4, (p) => cuire(G.l, G.h, G.l / 2, G.h - 12, (c) => G.dessin(c, p, 1), G.sol)),
+    ];
+    return this.gardiens[type][geste ? 1 : 0];
   }
 
   readonly yeux: Record<TypeEnnemi, HTMLCanvasElement> = {
@@ -585,6 +603,36 @@ export class Silhouettes {
         c.fill();
       }
     }),
+    // deux fentes au fond du capuchon
+    passeur: yeux((c) => {
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.ellipse(s * 2.5, 0, 1.7, 0.8, s * -0.3, 0, T);
+        c.fill();
+      }
+    }),
+    // un rond, un trait : il a gardé son monocle
+    chef: yeux((c) => {
+      c.beginPath();
+      c.ellipse(-2.8, 0, 1.2, 1.5, 0, 0, T);
+      c.ellipse(3, 0, 2.5, 2.5, 0, 0, T);
+      c.fill();
+    }),
+    // ils sont dans la fêlure
+    bourdon: yeux((c) => {
+      for (const [x, y] of [[-3.6, 1], [0.4, -1.6], [4, 1.6]] as const) {
+        c.beginPath();
+        c.ellipse(x, y, 1.5, 1.9, 0, 0, T);
+        c.fill();
+      }
+    }),
+    tailleuse: yeux((c) => {
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.ellipse(s * 2.5, 0, 1.5, 0.6, 0, 0, T);
+        c.fill();
+      }
+    }),
     veilleur: yeux((c) => {
       for (const s of [-1, 1]) {
         c.beginPath();
@@ -606,5 +654,9 @@ export class Silhouettes {
     porteur: { x: 2, y: -34 },
     mere: { x: 1, y: -116 },
     veilleur: { x: 0, y: -137 },
+    passeur: { x: 12, y: -128 },
+    chef: { x: 3, y: -136 },
+    bourdon: { x: 11, y: -72 },
+    tailleuse: { x: 3, y: -131 },
   };
 }

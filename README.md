@@ -15,15 +15,15 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 3. Entre les nuits | Équipement à quatre grades et fusion par trois, la cité qui se rallume, ses trois habitants et leurs demandes, les présages | Joué ; l’envie de revenir s’essoufflait, d’où la suite |
 | 4. Finition | Réglages, code de sauvegarde, mesure de fluidité, boîte à musique, effets francs, scènes d’évolution et de coffret | En ligne (0.4) |
 | 5. La nuit s’épaissit | Lampes changeantes, procession et marchand, quatre ombres nouvelles, deux armes, accords, cartes fêlées | En ligne (0.5) |
-| 6. Nouveaux quartiers | Les Canaux, la Gare morte, le Champ des cloches, les Hauts Jardins | En cours |
-| 7. L’histoire | Vitrail, étoiles, habitants, carnet, dernière nuit | À venir |
+| 6. Nouveaux quartiers | Les Canaux, la Gare morte, le Champ des cloches, les Hauts Jardins, chacun avec son danger et son gardien | En ligne (0.6) |
+| 7. L’histoire | Vitrail, étoiles, habitants, carnet, mode sans fin, dernière nuit | En cours |
 
 ## Jouer
 
 - **Glisser** le pouce n’importe où : marcher. **Lâcher** : s’arrêter, et rien d’autre.
 - Les armes frappent seules. Le fil clair autour du Lampiste est la portée de la lanterne.
 - **Rallumer les cinq réverbères** en restant dans leur cercle, même sans bouger. On peut en sortir et y revenir, rien n’est perdu.
-- **Vaincre le Veilleur Creux**, qui vient au cinquième. Ses coups s’annoncent au sol, et la lumière d’une lampe allumée le brûle.
+- **Vaincre le gardien**, qui vient au cinquième : aux Cendres, le Veilleur Creux. Ses coups s’annoncent au sol, et la lumière d’une lampe allumée le brûle.
 - **Ramasser la cire** : barre pleine, une amélioration à choisir parmi trois. On porte trois armes et trois objets.
 - **Faire évoluer une arme** : au niveau 5, avec l’objet qui lui répond. La carte dit lequel.
 - **Ouvrir les coffrets** : trois par nuit, signalés par une lueur dorée. Chacun renferme une, deux ou trois flammes : autant de cartes à prendre.
@@ -39,6 +39,18 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 - **Les Jumelles** tendent un fil entre elles, puis balaient la rue. En vaincre une le rompt.
 - **Le Porteur** est un cercueil lent et solide. Quand il cède, tout ce qu’il portait en sort.
 - **La Mère des Veuves** vient sous la troisième lampe : le premier grand combat de la nuit. Elle laisse un coffret.
+
+Quand la cité a retrouvé assez de lampes, ou dès qu’une aube s’est levée sur le quartier d’avant, on peut descendre ailleurs :
+
+| Quartier | Lampes | Ce que la rue y fait | Qui attend sous la cinquième |
+|---|---|---|---|
+| **Les Cendres** | 0 | Rien que la Nuit | Le Veilleur Creux |
+| **Les Canaux** | 20 | On ne passe que par les ponts ; l’eau monte à heures fixes, et des mains en sortent | Le Passeur |
+| **La Gare morte** | 45 | Des trains passent encore, à l’heure. Les rails chantent avant | Le Chef de gare |
+| **Le Champ des cloches** | 75 | Les cloches tombées répondent quand on se bat près d’elles | Le Bourdon |
+| **Les Hauts Jardins** | 110 | Des statues approchent, mais jamais dans ta lumière | La Tailleuse |
+
+Le train et les cloches frappent aussi les ombres : le danger de la rue est une arme pour qui sait l’attendre.
 
 Entre les nuits, tout se gagne en jouant, même une nuit perdue :
 
@@ -75,14 +87,14 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 
 | Dossier | Rôle |
 |---|---|
-| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues, quartier. `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts` |
-| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs accords, `veilleur.ts` et `mere.ts` pour les grands, `visiteurs.ts` pour le Sonneur et les Jumelles, `rencontres.ts` pour la procession et le marchand, `cite.ts` pour ce qui se passe entre les nuits |
-| `src/rendu/` | Canvas 2D : décor et silhouettes dessinés en code, carte de lumière, particules. `cite.ts` pour le panorama de la ville |
+| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts` |
+| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs accords, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Sonneur et les Jumelles, `rencontres.ts` pour la procession et le marchand, `cite.ts` pour ce qui se passe entre les nuits |
+| `src/rendu/` | Canvas 2D : décor et silhouettes dessinés en code, carte de lumière, particules. `canaux.ts`, `gare.ts`, `cloches.ts` et `jardins.ts` pour ce qu’un quartier a de propre, `cite.ts` pour le panorama de la ville |
 | `src/son/` | Musique, ambiance et effets synthétisés (WebAudio) |
 | `src/interface/` | Jauges, écrans, choix d’amélioration, atelier, malle, cité, réglages |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
 
-Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la profondeur, l’équipement et le présage : `… cloche 2 3 a1 ailes`. `NUITS=5` devant la commande joue une nuit déjà connue, avec ses rencontres et ses ombres nouvelles.
+Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la profondeur, l’équipement et le présage : `… cloche 2 3 a1 ailes`. `NUITS=5` devant la commande joue une nuit déjà connue, avec ses rencontres et ses ombres nouvelles ; `QUARTIER=gare` la joue ailleurs qu’aux Cendres (`canaux`, `gare`, `cloches`, `jardins`).
 
 ## Choix de conception
 
@@ -163,6 +175,16 @@ Refaite après l’étape 3, qui la montrait vieillie : une seule police ancienn
 - **Une seule carte fêlée à la fois**, trois par nuit au plus, et jamais à la place d’une évolution prête.
 - **Le Chien de cire reste près de toi** : il fond hors du cercle. C’est une arme pour qui avance.
 - **Le Soufflet souffle là où l’on marche**, donc souvent là où l’ombre n’est pas encore. Il laisse un feu bref sur les pavés, pour que ce qui poursuit le traverse ; sans cela, il ne servait qu’à ceux qui foncent.
+
+### Les quartiers
+
+- **Un danger par quartier, un seul.** Il vient de la rue et non d’une ombre de plus : la foule, les armes et les cinq lampes restent les mêmes, c’est la façon de marcher qui change.
+- **Tout s’annonce, et tout peut s’éviter.** L’eau prévient trois secondes avant de monter et laisse les ponts au sec ; les rails chantent quatre secondes avant le train ; une cloche se remplit d’un anneau clair avant de répondre ; une statue lève le bras avant de frapper. Un test le vérifie pour chacun.
+- **Le cercle d’une lampe protège ici aussi** : ni main ni statue n’y vient. C’est toujours la règle du deuxième essai.
+- **On peut choisir où descendre, à chaque nuit**, sur une seule feuille, avec la profondeur au même endroit. Un quartier fermé dit combien de lampes il lui manque.
+- **Quatre gardiens nouveaux, trois ou quatre gestes chacun**, tirés de leur métier : la rame et la nasse, le sifflet et l’aiguille de l’horloge, le glas et le répons des cloches voisines, les ciseaux et les ronces.
+- **Même difficulté qu’aux Cendres**, à talents égaux : ce sont les nuits profondes qui durcissent, dans tous les quartiers.
+- **Cinq plans dessinés à la main**, et des lampes, des porches et des coffrets que des tests savent tous atteignables à pied.
 
 ### Le reste
 

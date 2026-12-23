@@ -8,16 +8,18 @@ import { IDS_TALENTS, prixTalent, TALENTS, type IdTalent } from '../donnees/tale
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type IdHabitant } from '../donnees/cite';
 import { EMPLACEMENTS_OBJETS, GRADES, IDS_EMPLACEMENTS, OBJETS, type Piece } from '../donnees/objets';
 import { PRESAGES } from '../donnees/presages';
+import { IDS_QUARTIERS, QUARTIERS, type IdQuartier } from '../donnees/quartier';
 import { GRANDS, INDICES, TEXTES, type IdIndice } from '../donnees/textes';
-import { armeOuverte, citeAppelle, demandeDe, demandePrete, estRevenu, malleAppelle, monumentsPrets, prochainMonument, quiConfie } from '../moteur/cite';
+import { armeOuverte, citeAppelle, demandeDe, demandePrete, estRevenu, malleAppelle, monumentsPrets, prochainMonument, quartierNeuf, quartierOuvert, quiConfie } from '../moteur/cite';
 import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
 import { ecranCite, ecranMalle, vignette, type ActionsCite } from './cite';
-import { fermerFeuille, ouvrirFeuille } from './feuille';
+import { fermerFeuille, ouvrirFeuille, repeindreFeuille } from './feuille';
 import { copierDepuis, ouvrirReglages, type ActionsReglages } from './reglages';
 import { sceneAccord, sceneCoffret, sceneEvolution } from './scenes';
 import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
+import { VIGNETTES } from './vignettes';
 
 /** Les armes que des lampes rallumées ouvrent, dans l'ordre. */
 const PAR_LAMPES = IDS_ARMES.filter((id) => ARMES[id].depart !== undefined);
@@ -41,6 +43,8 @@ export interface Gains {
   etincelles: number;
   armes: IdArme[];
   profondeur: boolean;
+  /** Les quartiers que cette nuit a rouverts. */
+  quartiers: IdQuartier[];
   objets: Piece[];
   /** Habitants dont la demande a avancé, et ce qui vient de changer dans la ville. */
   avances: IdHabitant[];
@@ -63,6 +67,7 @@ export interface Actions extends ActionsCite, Pick<ActionsReglages, 'regler' | '
   /** Ce qu'on prépare au seuil. */
   prendreArme(id: IdArme): void;
   descendre(profondeur: number): void;
+  allerA(id: IdQuartier): void;
   apprendre(id: IdTalent): boolean;
   basculerSon(): boolean;
 }
@@ -235,10 +240,7 @@ export class Interface {
       if ('armes' in b.dataset) this.montrerArmes(e);
       if ('malle' in b.dataset) this.montrerMalle();
       if ('cite' in b.dataset) this.montrerCite();
-      if (b.dataset.pas) {
-        this.actions.descendre(s.profondeur + Number(b.dataset.pas));
-        this.rafraichirPreparatifs(e);
-      }
+      if ('ou' in b.dataset) this.montrerQuartiers(e);
     });
     this.hud.hidden = true;
     this.effacerIndices();
@@ -265,6 +267,45 @@ export class Interface {
       this.actions.prendreArme(id);
       this.rafraichirPreparatifs(seuil);
       fermerFeuille();
+    });
+  }
+
+  /** Les quartiers, leur danger, et la profondeur de la nuit si une aube en a ouvert une. */
+  private montrerQuartiers(seuil: HTMLElement): void {
+    const s = this.save;
+    const O = TEXTES.ou;
+    const ligne = (id: IdQuartier): string => {
+      const q = QUARTIERS[id];
+      const ouvert = quartierOuvert(s, id);
+      const avant = IDS_QUARTIERS[IDS_QUARTIERS.indexOf(id) - 1];
+      const etat = ouvert ? (quartierNeuf(s, id) ? `<b class="nouveau">${O.neuf}</b>` : `<b>${O.aubes(s.rues[id].aubes)}</b>`) : '';
+      return `
+        <li><button class="lieu-dit" data-quartier="${id}" aria-pressed="${s.quartier === id}" ${ouvert ? '' : 'aria-disabled="true"'}>
+          <span class="gravure">${VIGNETTES[id]}</span>
+          <span><strong>${q.nom}</strong><small>${ouvert ? q.danger : O.ferme(q.ouverture - s.lampes, avant ? QUARTIERS[avant].ou : '')}</small>${etat}</span>
+          ${ouvert ? `<i class="choix-fait">${COCHE}</i>` : `<i class="cadenas">${CADENAS}</i>`}
+        </button></li>`;
+    };
+    const profondeur = (): string => (s.profondeurMax > 1
+      ? `<div class="profondeur"><button class="rond" data-pas="-1" aria-label="${O.moins}" ${s.profondeur <= 1 ? 'disabled' : ''}>−</button><span role="status">${TEXTES.profondeur(s.profondeur)}</span><button class="rond" data-pas="1" aria-label="${O.plus}" ${s.profondeur >= s.profondeurMax ? 'disabled' : ''}>+</button></div><p class="note">${O.profondeur}</p>`
+      : '');
+    const corps = (): string => `<h2>${O.titre}</h2><ul>${IDS_QUARTIERS.map(ligne).join('')}</ul>${profondeur()}`;
+    const f = ouvrirFeuille(O.titre, 'quartiers', corps());
+    f.addEventListener('click', (ev) => {
+      const b = (ev.target as Element).closest<HTMLElement>('[data-quartier], [data-pas]');
+      if (!b) return;
+      const { pas } = b.dataset;
+      if (pas) {
+        this.actions.descendre(s.profondeur + Number(pas));
+        repeindreFeuille(corps());
+        f.querySelector<HTMLElement>(`[data-pas="${pas}"]`)?.focus({ preventScroll: true });
+      } else {
+        const id = b.dataset.quartier as IdQuartier;
+        if (!quartierOuvert(s, id)) return;
+        this.actions.allerA(id);
+        fermerFeuille();
+      }
+      this.rafraichirPreparatifs(seuil);
     });
   }
 
@@ -306,23 +347,22 @@ export class Interface {
     this.montrer(ecranCite(this.save, this.actions, () => this.montrerMalle()), 'cite');
   }
 
-  /** Ce qu'on emporte, d'un coup d'œil, et la profondeur de la nuit si une aube en a ouvert une. */
+  /** Ce qu'on emporte et où l'on va, d'un coup d'œil. */
   private preparatifs(): string {
     const s = this.save;
     const place = (k: (typeof IDS_EMPLACEMENTS)[number]): string => {
       const p = s.portes[k];
       return `<button data-malle aria-label="${EMPLACEMENTS_OBJETS[k]} : ${p ? `${OBJETS[p.id].nom}, ${GRADES[p.grade]}` : TEXTES.porteRien}">${p ? vignette(p) : '<span class="objet vide"></span>'}<small>${EMPLACEMENTS_OBJETS[k]}</small></button>`;
     };
-    const presage = s.presage ? `<small>${PRESAGES[s.presage].nom}</small>` : '';
-    const profondeur = s.profondeurMax > 1 || presage
-      ? `<div class="profondeur"><button class="rond" data-pas="-1" aria-label="Moins profonde" ${s.profondeur <= 1 ? 'disabled' : ''}>−</button><span>${TEXTES.profondeur(s.profondeur)}${presage}</span><button class="rond" data-pas="1" aria-label="Plus profonde" ${s.profondeur >= s.profondeurMax ? 'disabled' : ''}>+</button></div>`
-      : '';
+    const q = QUARTIERS[s.quartier];
+    const nuit = [TEXTES.profondeur(s.profondeur), ...(s.presage ? [PRESAGES[s.presage].nom] : [])].join(' · ');
+    const neuf = IDS_QUARTIERS.some((id) => quartierNeuf(s, id));
     return `
       <div class="bagage">
         <button class="depart" data-armes aria-label="${TEXTES.changerArme(ARMES[s.arme].nom)}"><span class="objet g2">${ICONES[s.arme]}<i>${CHANGER}</i></span><small>${ARMES[s.arme].nom}</small></button>
         ${IDS_EMPLACEMENTS.map(place).join('')}
       </div>
-      ${profondeur}`;
+      <button class="destination ${neuf ? 'neuf' : ''}" data-ou aria-label="${TEXTES.ou.changer(q.nom)}"><span class="gravure">${VIGNETTES[s.quartier]}</span><span><strong>${q.nom}</strong><small>${nuit}</small></span>${CHEVRON}</button>`;
   }
 
   private rafraichirPreparatifs(e: HTMLElement): void {
@@ -513,7 +553,7 @@ export class Interface {
   montrerFin(p: Partie, victoire: boolean, gains: Gains): void {
     const t = victoire ? TEXTES.victoire : TEXTES.defaite;
     const texte = victoire
-      ? TEXTES.victoire.phrases.join('<br>')
+      ? `${GRANDS[p.quartier.gardien]!.fin}<br>${TEXTES.victoire.phrase}`
       : TEXTES.defaite.phrases[Math.floor(Math.random() * TEXTES.defaite.phrases.length)]!;
     const b = TEXTES.bilan;
     const s = this.save;
@@ -521,6 +561,7 @@ export class Interface {
     const nouvelles = [
       ...gains.retours.map((id) => C.rentre(HABITANTS[id].nom, HABITANTS[id].metier)),
       ...gains.armes.map((id) => TEXTES.debloquee(ARMES[id].nom)),
+      ...gains.quartiers.map((id) => TEXTES.ou.ouvert(QUARTIERS[id].nom)),
       ...(gains.profondeur ? [TEXTES.profondeurOuverte] : []),
     ];
     const suivis = gains.avances.map((id) => {

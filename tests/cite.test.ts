@@ -10,7 +10,7 @@ import {
 import { decoder, sauvegardeVide, type Sauvegarde } from '../src/sauvegarde';
 
 const nuit = (n: Partial<BilanNuit> = {}): BilanNuit => ({
-  ombres: 0, veuves: 0, anciens: 0, fioles: 0, coffrets: 0, evolutions: 0, cire: 0, lampes: 0, vieMin: 0, aube: false, profondeur: 1, presage: false, ...n,
+  ombres: 0, veuves: 0, anciens: 0, fioles: 0, coffrets: 0, evolutions: 0, cire: 0, lampes: 0, vieMin: 0, aube: false, profondeur: 1, presage: false, quartier: 'cendres', ...n,
 });
 const avec = (s: Partial<Sauvegarde>): Sauvegarde => ({ ...sauvegardeVide(), ...s });
 

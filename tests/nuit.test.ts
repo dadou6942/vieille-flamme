@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { IDS_AMELIORATIONS, type IdAmelioration } from '../src/donnees/ameliorations';
 import { ENNEMIS, PLAFOND_ENNEMIS, VEILLEUR } from '../src/donnees/ennemis';
 import { cirePourNiveau } from '../src/donnees/lampiste';
-import { QUARTIERS, REVERBERE } from '../src/donnees/quartier';
+import { IDS_QUARTIERS, QUARTIERS, REVERBERE } from '../src/donnees/quartier';
 import { RYTHME, STAGNATION, VAGUES } from '../src/donnees/vagues';
 import { Champ } from '../src/moteur/champ';
 import { dansRect } from '../src/moteur/geometrie';
@@ -271,7 +271,8 @@ describe('la Nuit', () => {
   it('donne des chiffres sensés à chaque ombre', () => {
     for (const [type, f] of Object.entries(ENNEMIS)) {
       expect(f.vie).toBeGreaterThan(0);
-      if (type !== 'veilleur') expect(f.cire).toBeGreaterThan(0);
+      // un gardien n'a pas de cire : après lui, c'est l'aube
+      if (!IDS_QUARTIERS.some((id) => QUARTIERS[id].gardien === type)) expect(f.cire).toBeGreaterThan(0);
       expect(f.morsure).toBeLessThan(20);
     }
   });

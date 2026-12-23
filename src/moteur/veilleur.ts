@@ -130,7 +130,13 @@ export function dansDanger(d: Danger, x: number, y: number, marge = 0): boolean 
   const dx = x - d.x;
   const dy = y - d.y;
   const dist = Math.hypot(dx, dy);
+  if (d.forme === 'couloir') {
+    const long = dx * Math.cos(d.angle) + dy * Math.sin(d.angle);
+    const cote = Math.abs(dy * Math.cos(d.angle) - dx * Math.sin(d.angle));
+    return long > -marge && long < d.r + marge && cote < d.demi + marge;
+  }
   if (dist > d.r + marge) return false;
+  if (d.forme === 'anneau') return dist > d.demi - marge;
   if (d.forme === 'rond') return true;
   return dist < ENNEMIS.veilleur.rayon + 4 || ecartAngle(Math.atan2(dy, dx), d.angle) < d.demi + marge / Math.max(40, dist);
 }

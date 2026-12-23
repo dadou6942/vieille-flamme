@@ -1,6 +1,7 @@
 import { ARMES, IDS_ARMES } from '../src/donnees/armes';
 import { estFelee, estOffre, type IdCarte } from '../src/donnees/ameliorations';
 import { FELEES } from '../src/donnees/felees';
+import { TRAIN } from '../src/donnees/fleaux';
 import { QUARTIERS, REVERBERE, type Quartier } from '../src/donnees/quartier';
 import { Champ } from '../src/moteur/champ';
 import type { Danger, Entree, Larme } from '../src/moteur/types';
@@ -28,10 +29,15 @@ export interface Vue extends Point {
   fils: { x1: number; y1: number; x2: number; y2: number; vx: number; vy: number }[];
 }
 
+/** Un train qui approche se lit au sol, comme un coup annoncé. */
+export const voiesChaudes = (p: Partie): Danger[] => (p.train?.rames ?? []).filter((r) => p.train!.alerte(r) > 0.35).map((r) => ({
+  forme: 'couloir', genre: 'rail', x: 0, y: r.voie.c, r: p.quartier.largeur, demi: TRAIN.demi + 6, angle: 0, t: 1, delai: 2, degats: TRAIN.degats, frappe: false,
+}));
+
 export const voir = (p: Partie): Vue => ({
   x: p.joueur.x, y: p.joueur.y, vie: p.vie / p.stats.vieMax, niveau: p.niveau, temps: p.temps,
   ennemis: p.ennemis, cires: p.cires, fioles: p.fioles, reverberes: p.reverberes,
-  coffrets: p.coffrets, larmes: p.larmes, dangers: p.dangers, veilleur: (p.gardien ?? p.mere)?.e ?? null,
+  coffrets: p.coffrets, larmes: p.larmes, dangers: [...p.dangers, ...voiesChaudes(p)], veilleur: (p.gardien ?? p.mere)?.e ?? null,
   fils: p.ennemis.filter((e) => e.lien && e.id < e.lien.id && (e.etat === 'balaie' || e.etat === 'tend'))
     .map((e) => ({ x1: e.x, y1: e.y, x2: e.lien!.x, y2: e.lien!.y, vx: e.viseX, vy: e.viseY })),
 });
@@ -76,7 +82,7 @@ export class Pilote {
 
   /** `detour` : par où commence la promenade. */
   constructor(private readonly style: Style, private detour = 0, private readonly q: Quartier = QUARTIERS.cendres) {
-    this.champ = new Champ(q.largeur, q.hauteur, q.batiments, 40, 14);
+    this.champ = new Champ(q.largeur, q.hauteur, [...q.batiments, ...(q.eaux ?? [])], 40, 14);
     this.detours = q.id === 'cendres' ? DETOURS : [q.depart, ...q.reverberes, ...q.porches];
   }
 
@@ -99,7 +105,16 @@ export class Pilote {
       const dx = v.x - d.x;
       const dy = v.y - d.y;
       const n = Math.hypot(dx, dy) || 1;
-      if (d.forme === 'rond') {
+      if (d.forme === 'anneau') {
+        // par où c'est le plus court : dedans ou dehors
+        const s = n - d.demi < d.r - n ? -1 : 1;
+        fx += (dx / n) * s;
+        fy += (dy / n) * s;
+      } else if (d.forme === 'couloir') {
+        const s = dy * Math.cos(d.angle) - dx * Math.sin(d.angle) >= 0 ? 1 : -1;
+        fx -= Math.sin(d.angle) * s;
+        fy += Math.cos(d.angle) * s;
+      } else if (d.forme === 'rond') {
         fx += dx / n;
         fy += dy / n;
       } else {
@@ -119,7 +134,12 @@ export class Pilote {
       fx += px * s + f.vx * 0.5;
       fy += py * s + f.vy * 0.5;
     }
-    return fx || fy ? this.norme(fx, fy) : null;
+    if (!fx && !fy) return null;
+    const e = this.norme(fx, fy);
+    // acculé à un mur ou à l'eau : le longer
+    if (!this.champ.estBloque(v.x + e.x * 34, v.y + e.y * 34)) return e;
+    const cotes = [{ x: -e.y, y: e.x }, { x: e.y, y: -e.x }].filter((q) => !this.champ.estBloque(v.x + q.x * 34, v.y + q.y * 34));
+    return cotes[0] ?? { x: -e.x, y: -e.y };
   }
 
   private viser(v: Vue): Entree {
@@ -206,7 +226,7 @@ export class Pilote {
       const ex = v.x - e.x;
       const ey = v.y - e.y;
       const n = Math.hypot(ex, ey) || 1;
-      if (e.type === 'veilleur' || e.type === 'mere' || e.etat === 'feinte' || n > 80) continue;
+      if (e === (b as unknown) || e.etat === 'feinte' || n > 80) continue;
       fx += (ex / n) * 0.7;
       fy += (ey / n) * 0.7;
     }

@@ -265,7 +265,7 @@ export class Arsenal {
       const d = alea.entre(40, 95) * stats.zone;
       x += Math.cos(a) * d;
       y += Math.sin(a) * d;
-      if (this.p.murs.some((m) => dansRect(x, y, m, 6))) ({ x, y } = j);
+      if (this.p.obstacles.some((m) => dansRect(x, y, m, 6))) ({ x, y } = j);
     }
     this.planter(x, y, C.duree, C.rayon, C.brulure, C.eclat);
   }
@@ -398,7 +398,7 @@ export class Arsenal {
       this.depot += depot;
       const x = j.x + Math.cos(o.angle) * o.portee * foyer;
       const y = j.y + Math.sin(o.angle) * o.portee * foyer;
-      if (!this.p.murs.some((m) => dansRect(x, y, m, 4))) this.brasiers.push({ x, y, t: 0, duree: brule, rayon: rayon * (S.demi / 0.55) ** 0.5 * stats.zone, brulure: S.sol * stats.degats, eclat: 0, tic: 0 });
+      if (!this.p.obstacles.some((m) => dansRect(x, y, m, 4))) this.brasiers.push({ x, y, t: 0, duree: brule, rayon: rayon * (S.demi / 0.55) ** 0.5 * stats.zone, brulure: S.sol * stats.degats, eclat: 0, tic: 0 });
     }
     if (o.t < o.duree) return;
     this.souffle = null;

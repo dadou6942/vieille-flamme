@@ -5,6 +5,8 @@
 import { mkdirSync } from 'node:fs';
 import { chromium, devices } from '@playwright/test';
 import { estFelee } from '../src/donnees/ameliorations';
+import { TRAIN } from '../src/donnees/fleaux';
+import { QUARTIERS, type IdQuartier } from '../src/donnees/quartier';
 import { choisirCarte, Pilote, type Style, type Vue } from './pilote';
 
 const style = (process.argv[2] ?? 'moyen') as Style;
@@ -30,7 +32,8 @@ const cdp = await ctx.newCDPSession(page);
 const { width, height } = page.viewportSize()!;
 const base = { x: width / 2, y: height * 0.76 };
 let pose = false;
-const pilote = new Pilote(style);
+const quartier = QUARTIERS[((sauvegarde ? JSON.parse(sauvegarde) : {}) as { quartier?: IdQuartier }).quartier ?? 'cendres'];
+const pilote = new Pilote(style, 0, quartier);
 let n = 1;
 const prises = new Set<string>();
 const prendre = async (nom: string): Promise<void> => {
@@ -39,7 +42,7 @@ const prendre = async (nom: string): Promise<void> => {
   await page.screenshot({ path: `${dossier}/${String(n++).padStart(2, '0')}-${nom}.png` });
 };
 
-interface Instantane extends Vue { etat: string; phase: string; temps: number; progres: number; inspire: boolean; reveil: boolean; onde: boolean; morts: number; allumes: number; carte: { choix: import('../src/donnees/ameliorations').IdCarte[]; niveaux: import('../src/donnees/ameliorations').Niveaux }; geste: string; phaseV: number; evoluee: boolean; marchand: boolean; procession: boolean; la: string[] }
+interface Instantane extends Vue { etat: string; phase: string; temps: number; progres: number; inspire: boolean; reveil: boolean; onde: boolean; morts: number; allumes: number; carte: { choix: import('../src/donnees/ameliorations').IdCarte[]; niveaux: import('../src/donnees/ameliorations').Niveaux }; geste: string; phaseV: number; evoluee: boolean; rames: number[]; marchand: boolean; procession: boolean; la: string[] }
 const lire = (): Promise<Instantane> => page.evaluate(() => {
   const l = (window as unknown as { lampiste: { partie: import('../src/moteur/partie').Partie; etat: string } }).lampiste;
   const p = l.partie;
@@ -54,6 +57,7 @@ const lire = (): Promise<Instantane> => page.evaluate(() => {
     coffrets: p.coffrets.map(({ x, y, pris }) => ({ x, y, pris })),
     larmes: p.larmes.map(({ x, y, vx, vy }) => ({ x, y, vx, vy })),
     dangers: p.dangers.map((d) => ({ ...d })),
+    rames: (p.train?.rames ?? []).filter((r) => p.train!.alerte(r) > 0.35).map((r) => r.voie.c),
     fils: p.ennemis.filter((e) => e.lien && e.id < e.lien.id && (e.etat === 'balaie' || e.etat === 'tend')).map((e) => ({ x1: e.x, y1: e.y, x2: e.lien!.x, y2: e.lien!.y, vx: e.viseX, vy: e.viseY })),
     marchand: p.offrande === 'marchand', procession: !!p.rencontres.procession, la: [...new Set(p.ennemis.filter((e) => Math.hypot(e.x - p.joueur.x, e.y - p.joueur.y) < 170).map((e) => e.type))],
     veilleur: grand && !grand.e.mort ? { x: grand.e.x, y: grand.e.y } : null,
@@ -72,6 +76,8 @@ const debut = Date.now();
 let v = await lire();
 while ((Date.now() - debut) / 1000 < limite) {
   v = await lire();
+  v.dangers.push(...v.rames.map((c) => ({ forme: 'couloir' as const, x: 0, y: c, r: quartier.largeur, demi: TRAIN.demi + 6, angle: 0, t: 1, delai: 2, degats: 1, frappe: false })));
+  if (v.rames.length) await prendre('train');
   if (v.etat === 'fin') break;
   if (v.etat === 'choix') {
     if (pose) { await toucher('touchEnd'); pose = false; }
@@ -82,7 +88,7 @@ while ((Date.now() - debut) / 1000 < limite) {
       await page.locator('[data-refuser]').tap();
       continue;
     }
-    if (!v.carte.choix.length) {
+    if (!v.carte.choix.length || await page.locator('.scene').count()) {
       // une scène se joue : évolution, accord
       await prendre(await page.locator('.scene.accord').count() ? 'scene-accord' : 'scene-evolution');
       await page.waitForTimeout(700);

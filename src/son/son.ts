@@ -151,9 +151,9 @@ export class Son {
     o.stop(t + duree + 0.05);
   }
 
-  private souffle(type: BiquadFilterType, f0: number, f1: number, volume: number, duree: number, inverse = false): void {
+  private souffle(type: BiquadFilterType, f0: number, f1: number, volume: number, duree: number, inverse = false, retard = 0): void {
     const ctx = this.ctx!;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + retard;
     const s = ctx.createBufferSource();
     s.buffer = this.bruit;
     const f = ctx.createBiquadFilter();
@@ -330,12 +330,71 @@ export class Son {
         else if (e.geste === 'larmes') this.note(622.25, 'triangle', 0.08, 1, 0, 0.8, 0.6);
         else if (e.geste === 'voile') this.souffle('bandpass', 700, 180, 0.3, 1.1, true);
         else if (e.geste === 'filles') [311.13, 293.66, 233.08].forEach((f, i) => this.note(f, 'triangle', 0.07, 0.9, i * 0.17, 0.8));
+        else if (e.geste === 'rame') this.souffle('bandpass', 300, 1100, 0.24, 0.95, true);
+        else if (e.geste === 'nasse') [146.83, 138.59].forEach((f) => this.note(f, 'triangle', 0.11, 1.2, 0, 0.7, 0.8));
+        else if (e.geste === 'vagues') this.souffle('lowpass', 200, 1400, 0.3, 1.1, true);
+        else if (e.geste === 'plonge') return;
+        else if (e.geste === 'taille') [0, 0.3].forEach((r) => { this.note(2093, 'triangle', 0.05, 0.16, r, 0.4, 0.7); this.souffle('highpass', 2600, 5200, 0.14, 0.12, false, r); });
+        else if (e.geste === 'ronces' || e.geste === 'haie') this.souffle('bandpass', 180, 900, 0.32, 1.1, true);
+        else if (e.geste === 'semis') for (let i = 0; i < 6; i++) this.note(880 + i * 60, 'triangle', 0.035, 0.08, i * 0.08, 0.4, 0.7);
+        else if (e.geste === 'glas') [0, 0.42].forEach((r) => this.note(82.41, 'triangle', 0.16, 0.9, r, 0.6));
+        else if (e.geste === 'bond') this.souffle('lowpass', 180, 1600, 0.34, 0.9, true);
+        else if (e.geste === 'tessons') [415.3, 466.16, 392].forEach((f, i) => this.note(f, 'triangle', 0.07, 0.5, i * 0.1, 0.5, 1.3));
+        else if (e.geste === 'repons') this.cloche(155.56, 0.16);
+        else if (e.geste === 'sifflet') [1864.66, 1975.53].forEach((f) => this.note(f, 'triangle', 0.06, 0.7, 0, 0.5, 1.02));
+        else if (e.geste === 'aiguille') [0, 0.24, 0.48].forEach((r) => this.note(1046.5, 'square', 0.03, 0.05, r, 0.3, 0.8));
+        else if (e.geste === 'quai') [392, 493.88, 587.33].forEach((f, i) => this.note(f, 'triangle', 0.07, 0.7, i * 0.16, 0.7));
         else if (e.geste === 'fauche') this.souffle('bandpass', 380, 1500, 0.24, 1, true);
         else this.note(e.geste === 'appel' ? 110 : 164.81, 'sawtooth', 0.08, 1.2, 0, 0.7, 0.7);
         break;
       case 'fracas':
+        if (e.genre === 'cloche') {
+          this.cloche(73.42, 0.34);
+          this.note(110, 'triangle', 0.14, 2.4, 0, 0.7, 0.98);
+          break;
+        }
+        if (e.genre === 'main') {
+          this.souffle('bandpass', 1300, 420, 0.24, 0.22);
+          this.note(196, 'sine', 0.1, 0.16, 0, 0.2, 0.55);
+          break;
+        }
         this.souffle('lowpass', 1500, 70, e.r > 100 ? 0.45 : 0.24, 0.4);
         this.note(52, 'sine', e.r > 100 ? 0.34 : 0.18, 0.4, 0, 0, 0.6);
+        break;
+      case 'maree':
+        // un grondement qui gonfle, et une corne au loin
+        this.souffle('lowpass', 130, 620, 0.32, 3.4, true);
+        this.note(87.31, 'triangle', 0.16, 2.6, 0, 0.8);
+        this.note(130.81, 'triangle', 0.07, 2.4, 0.2, 0.8);
+        break;
+      case 'main':
+        // quelque chose affleure
+        [523.25, 392, 466.16].forEach((f, i) => this.note(f, 'sine', 0.06, 0.12, i * 0.09, 0.4, 1.5));
+        this.souffle('bandpass', 500, 1500, 0.14, 0.6, true);
+        break;
+      case 'sifflet':
+        // le sifflet, loin sur la ligne, puis les rails qui chantent
+        [[554.37, 0], [698.46, 0.02], [554.37, 0.5], [698.46, 0.52]].forEach(([f, r]) => this.note(f!, 'triangle', 0.07, r! < 0.4 ? 0.34 : 1.1, r!, 0.9, 0.97));
+        this.souffle('bandpass', 2400, 3600, 0.07, 3.6, true);
+        break;
+      case 'train':
+        this.souffle('lowpass', 260, 1500, 0.6, 1.1);
+        for (let i = 0; i < 9; i++) this.souffle('lowpass', 420, 90, 0.4, 0.09, false, i * 0.105);
+        this.note(46, 'sawtooth', 0.22, 1.2, 0, 0.2, 0.9);
+        break;
+      case 'frisson':
+        // le bronze gronde avant de répondre
+        this.souffle('lowpass', 110, 420, 0.3, 1.4, true);
+        [146.83, 155.56].forEach((f) => this.note(f, 'triangle', 0.08, 1.5, 0, 0.5));
+        break;
+      case 'pierre':
+        // de la pierre qui racle, ou qui lève le bras
+        this.souffle('bandpass', e.frappe ? 320 : 210, e.frappe ? 760 : 150, e.frappe ? 0.34 : 0.2, e.frappe ? 0.6 : 0.42, e.frappe);
+        if (e.frappe) this.note(98, 'square', 0.05, 0.3, 0, 0.3, 0.8);
+        break;
+      case 'plongeon':
+        this.souffle('lowpass', 2200, 110, 0.42, 1);
+        [196, 155.56, 110].forEach((f, i) => this.note(f, 'sine', 0.12, 0.4, i * 0.12, 0.3, 0.7));
         break;
       case 'phase':
         this.cloche(116.54, 0.2);
