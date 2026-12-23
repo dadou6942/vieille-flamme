@@ -28,9 +28,9 @@
   /* bande qu'iOS oublie parfois en bas de l'écran (src/ecran.ts) : les fonds la couvrent, les boutons restent au-dessus */
   --manque: 0px;
   --sol: calc(var(--bas) + var(--manque));
-  /* la barre d'onglets flotte au-dessus du bord */
-  --marge-bas: max(10px, var(--bas));
-  --barre: calc(60px + var(--marge-bas) + 15px + var(--manque));
+  /* la barre d'onglets flotte au-dessus du bord, assez haut pour le pouce qui tient le téléphone */
+  --marge-bas: calc(var(--bas) + 18px);
+  --barre: calc(62px + var(--marge-bas) + 15px + var(--manque));
   --service: 'Bricolage Grotesque', system-ui, 'Segoe UI', sans-serif;
   --recit: 'IM Fell English', 'Iowan Old Style', Palatino, Georgia, serif;
   --titre: 'IM Fell English SC', Georgia, serif;
@@ -269,7 +269,7 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
   right: 0;
   bottom: var(--marge-bas);
   width: min(100% - 20px - var(--gauche) - var(--droite), 440px);
-  height: 60px;
+  height: 62px;
   margin: 0 auto;
   padding: 5px;
   display: grid;
@@ -981,6 +981,8 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 
 /* téléphone couché : les trois cartes côte à côte */
 @media (max-height: 500px) and (orientation: landscape) {
+  /* couché, la hauteur est rare et les pouces sont sur les côtés */
+  :root { --marge-bas: max(10px, var(--bas)); }
   .choix > :first-child { margin-top: 0; }
   .choix { justify-content: center; }
   .cartes { grid-template-columns: repeat(3, 1fr); max-width: 860px; }
