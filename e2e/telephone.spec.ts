@@ -128,8 +128,21 @@ async function revenirAvec(page: Page, save: object): Promise<void> {
   await page.goto('./?essai&graine=11');
 }
 
-/** Les quatre lieux entre deux nuits, sous le pouce. */
-const onglet = (page: Page, nom: 'Partir' | 'Atelier' | 'Malle' | 'Cité') => page.getByRole('navigation').getByRole('button', { name: new RegExp(`^${nom}`) });
+/** Un doigt qui balaie l'écran, d'un point à un autre, puis se lève. */
+async function balayer(page: Page, [x0, y0]: [number, number], [x1, y1]: [number, number], arret = 0): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const envoyer = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await envoyer('touchStart', x0, y0);
+  for (let i = 1; i <= 8; i++) {
+    await envoyer('touchMove', x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * i) / 8);
+    await page.waitForTimeout(12);
+  }
+  if (arret) await page.waitForTimeout(arret);
+  await envoyer('touchEnd');
+}
+
+/** Les cinq lieux entre deux nuits, sous le pouce ; le départ au milieu. */
+const onglet = (page: Page, nom: 'Partir' | 'Atelier' | 'Malle' | 'Cité' | 'Recueil') => page.getByRole('navigation').getByRole('button', { name: new RegExp(`^${nom}`) });
 
 test('les onglets mènent partout, et une feuille ouverte se referme', async ({ page }) => {
   await revenirAvec(page, { lampes: 9, etincelles: 30 });
@@ -150,6 +163,49 @@ test('les onglets mènent partout, et une feuille ouverte se referme', async ({ 
   const bouton = await page.getByRole('button', { name: 'Entrer dans la Nuit' }).boundingBox();
   const barre = await page.getByRole('navigation').boundingBox();
   expect(bouton!.y + bouton!.height).toBeLessThanOrEqual(barre!.y);
+  // le départ est au milieu de l'écran
+  const partir = await onglet(page, 'Partir').boundingBox();
+  expect(Math.abs(partir!.x + partir!.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
+});
+
+test('on passe d’un lieu à l’autre en glissant de côté', async ({ page }) => {
+  await revenirAvec(page, { version: VERSION, lampes: 9 });
+  const ici = (nom: Parameters<typeof onglet>[1]) => expect(onglet(page, nom)).toHaveAttribute('aria-current', 'page');
+  await ici('Partir');
+  await balayer(page, [320, 300], [60, 310]);
+  await ici('Cité');
+  await expect(page.locator('.ecran')).toHaveCount(1); // l'écran quitté ne reste pas derrière
+  await balayer(page, [320, 200], [60, 205]);
+  await ici('Recueil');
+  await expect(page.locator('.ecran')).toHaveCount(1);
+  await balayer(page, [320, 200], [60, 205]); // plus rien de ce côté
+  await ici('Recueil');
+  await balayer(page, [100, 200], [150, 200], 200); // un doigt qui hésite ne tourne pas la page
+  await ici('Recueil');
+  await balayer(page, [60, 200], [320, 205]);
+  await ici('Cité');
+});
+
+test('la feuille de la cité se tire jusqu’en haut, puis se rabat', async ({ page }) => {
+  await revenirAvec(page, { version: VERSION, lampes: 58, nuits: 20 });
+  await onglet(page, 'Cité').tap();
+  const haut = () => page.locator('.plan').evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  const ecran = page.viewportSize()!.height;
+  await expect.poll(haut).toBeGreaterThan(ecran * 0.3);
+  await expect(page.getByRole('button', { name: 'Agrandir' })).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('.cite').evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+  await balayer(page, [200, ecran * 0.7], [200, ecran * 0.35]);
+  await expect.poll(haut).toBeLessThan(30);
+  // en haut, le doigt fait défiler la liste
+  await balayer(page, [200, ecran * 0.7], [200, ecran * 0.35], 150);
+  await expect.poll(() => page.locator('.gens').evaluate((e) => e.scrollTop)).toBeGreaterThan(80);
+  expect(await haut()).toBeLessThan(30);
+  // la poignée la rabat, et la touche aussi
+  await balayer(page, [200, 30], [200, ecran * 0.6]);
+  await expect.poll(haut).toBeGreaterThan(ecran * 0.3);
+  await page.getByRole('button', { name: 'Agrandir' }).tap();
+  await expect.poll(haut).toBeLessThan(30);
+  await expect(page.getByRole('button', { name: 'Réduire' })).toBeVisible();
 });
 
 test('un téléphone couché garde une image et tous ses boutons', async ({ page }) => {
@@ -265,18 +321,30 @@ const lireSave = (page: Page): Promise<Record<string, unknown>> => page.evaluate
 test('dans la malle, trois objets pareils en font un meilleur, qu’on porte la nuit suivante', async ({ page }) => {
   await revenirAvec(page, { lampes: 8, malle: { gabardine: [3, 0, 0, 0], chapeau: [1, 1, 0, 0] }, portes: { habit: { id: 'gabardine', grade: 0 }, coiffe: { id: 'chapeau', grade: 0 } } });
   await onglet(page, 'Malle').tap();
-  await page.getByRole('button', { name: /Gabardine cirée, Cendre, porté/ }).tap();
+  await page.locator('.casier [data-objet=gabardine]').tap();
   await page.getByRole('button', { name: 'Fondre les trois' }).tap();
-  await expect(page.getByRole('dialog')).toContainText('Habit · Braise');
+  // la fiche dit à quelle place va l'objet
+  await expect(page.getByRole('button', { name: /^Habit\. Voir les habits/ })).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('Braise');
   await page.locator('.feuille .fermer').tap();
-  await expect(page.getByRole('button', { name: /Gabardine cirée, Braise, porté/ })).toBeVisible();
-  await page.getByRole('button', { name: /Chapeau à large bord, Braise/ }).tap();
-  await page.getByRole('button', { name: 'Porter', exact: true }).tap();
-  await expect(page.getByRole('dialog').getByText('Porté', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Habit : Gabardine cirée, Braise. Changer' })).toBeVisible();
+  // une place ouvre tout ce qui peut y aller, et rien d'autre
+  await page.getByRole('button', { name: 'Coiffe : Chapeau à large bord, Cendre. Changer' }).tap();
+  const coiffes = page.getByRole('dialog', { name: 'Coiffes' });
+  await expect(coiffes.locator('li')).toHaveCount(4); // deux chapeaux, puis deux coiffes pas encore trouvées
+  await expect(coiffes).not.toContainText('Gabardine');
+  await expect(coiffes).toContainText('Pas encore trouvé');
+  await coiffes.getByRole('button', { name: 'Porter : Chapeau à large bord, Braise' }).tap();
+  await expect(coiffes.locator('li').first()).toContainText('Porté');
+  await expect(coiffes.locator('li').first()).toContainText('Braise');
   await page.locator('.feuille .fermer').tap();
-  await expect(page.getByRole('button', { name: /Chapeau à large bord, Braise, porté/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Coiffe : Chapeau à large bord, Braise. Changer' })).toBeVisible();
   expect(await lireSave(page)).toMatchObject({ malle: { gabardine: [0, 1, 0, 0], chapeau: [1, 1, 0, 0] }, portes: { coiffe: { id: 'chapeau', grade: 1 } } });
   await onglet(page, 'Partir').tap();
+  // depuis le départ aussi, on touche une place et on choisit
+  await page.getByRole('button', { name: /^Souvenir : / }).tap();
+  await expect(page.getByRole('dialog', { name: 'Souvenirs' })).toContainText('Pas encore trouvé');
+  await page.locator('.feuille .fermer').tap();
   await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
   await expect.poll(async () => (await lire(page)).vie).toBe(136); // 100, 16 du chapeau, 20 de la gabardine
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.toucher(30, 0, 0); });
@@ -461,11 +529,11 @@ test('deux armes évoluées en réveillent une troisième', async ({ page }) => 
   await expect(page.locator('.eveils')).toContainText('Midi');
 });
 
-test('le ciel, le carnet et le vitrail s’ouvrent dans la cité, et un verre se pose', async ({ page }) => {
+test('le ciel, le carnet et le vitrail s’ouvrent dans le recueil, et un verre se pose', async ({ page }) => {
   await revenirAvec(page, { version: VERSION, lampes: 96, nuits: 20, victoires: 4, etincelles: 200, talents: { coeur: 5, poigne: 5, optique: 5, jambes: 5 }, carnet: { rampant: 4000, mime: 3 }, vitrail: [0] });
   // ce qui était déjà fait a rallumé ses étoiles
-  await onglet(page, 'Cité').tap();
-  await expect(page.locator('[data-page=ciel]')).not.toContainText('0 / 30');
+  await onglet(page, 'Recueil').tap();
+  await expect(page.locator('[data-page=ciel]')).toContainText(/[1-9]\d* étoiles? rallumées? sur 30/);
   await page.locator('[data-page=ciel]').tap();
   await expect(page.getByRole('heading', { name: 'La Lanterne' })).toBeVisible();
   await expect(page.locator('.feuille')).toContainText('Premier matin');

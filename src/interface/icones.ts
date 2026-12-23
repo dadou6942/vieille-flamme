@@ -3,7 +3,7 @@ import type { IdAmelioration } from '../donnees/ameliorations';
 import type { IdArme } from '../donnees/armes';
 import type { IdHabitant } from '../donnees/cite';
 import type { IdFelee } from '../donnees/felees';
-import type { IdObjet } from '../donnees/objets';
+import type { Emplacement, IdObjet } from '../donnees/objets';
 import type { IdOffre } from '../donnees/rencontres';
 import type { IdTalent } from '../donnees/talents';
 
@@ -223,11 +223,15 @@ export const FENETRE_NOIRE = `<svg viewBox="0 0 72 92" aria-hidden="true"><path 
 
 /** Les onglets : des formes pleines, qu'on reconnaît du coin de l'œil. */
 const plein = (corps: string): string => `<svg viewBox="0 0 28 28" fill="currentColor" stroke="none" aria-hidden="true">${corps}</svg>`;
-export const PAGES = {
-  ciel: plein('<path d="M10 1.500c1.100 6 3.500 8.400 9.500 9.500-6 1.100-8.400 3.500-9.500 9.500-1.100-6-3.500-8.400-9.500-9.500 6-1.100 8.400-3.500 9.500-9.500z"/><path d="M21.500 14c.6 3.400 2 4.800 5.500 5.500-3.500.7-4.900 2.100-5.500 5.500-.6-3.400-2-4.800-5.500-5.500 3.500-.7 4.900-2.100 5.500-5.500z"/>'),
-  carnet: plein('<path fill-rule="evenodd" d="M7 1.500h15A2.500 2.500 0 0 1 24.500 4v20a2.500 2.500 0 0 1-2.500 2.500H7zM11 20c0-7 1.700-11 4.800-11s4.700 4 4.700 11l-2.300-1.700-2.400 1.700-2.400-1.700z"/><rect x="2.5" y="4.500" width="6" height="2.200" rx="1.1"/><rect x="2.5" y="10" width="6" height="2.200" rx="1.1"/><rect x="2.5" y="15.500" width="6" height="2.200" rx="1.1"/><rect x="2.5" y="21" width="6" height="2.200" rx="1.1"/>'),
-  vitrail: plein('<path fill-rule="evenodd" d="M14 1a13 13 0 1 0 .01 0zM14 10a4 4 0 1 0 .01 0zM14 3.300l2 4.200a7 7 0 0 0-4 0zM22 7l-1.800 4.300a7 7 0 0 0-2.700-2.700zM24.700 14l-4.300 2a7 7 0 0 0 0-4zM22 21l-4.500-1.600a7 7 0 0 0 2.700-2.700zM14 24.700l-2-4.200a7 7 0 0 0 4 0zM6 21l1.800-4.300a7 7 0 0 0 2.700 2.700zM3.300 14l4.300-2a7 7 0 0 0 0 4zM6 7l4.500 1.600a7 7 0 0 0-2.700 2.700z"/>'),
-} as const;
+/** La rosace, pour l'atelier qui y mène aussi. */
+export const VITRAIL = plein('<path fill-rule="evenodd" d="M14 1a13 13 0 1 0 .01 0zM14 10a4 4 0 1 0 .01 0zM14 3.300l2 4.200a7 7 0 0 0-4 0zM22 7l-1.800 4.300a7 7 0 0 0-2.700-2.700zM24.700 14l-4.300 2a7 7 0 0 0 0-4zM22 21l-4.500-1.600a7 7 0 0 0 2.700-2.700zM14 24.700l-2-4.200a7 7 0 0 0 4 0zM6 21l1.800-4.300a7 7 0 0 0 2.700 2.700zM3.300 14l4.300-2a7 7 0 0 0 0 4zM6 7l4.500 1.600a7 7 0 0 0-2.700 2.700z"/>');
+/** Une forme par place : ce qu'on y met se reconnaît sans lire. */
+export const ICONES_PLACES: Record<Emplacement, string> = {
+  coiffe: plein('<path d="M8.700 4.700c3.400-1.200 7.200-1.200 10.600 0l-.7 8.800c-3 .9-6.200.9-9.200 0z"/><path d="M9.200 15.300c3.200.9 6.400.9 9.600 0l.1 1.800c1.900.4 4.100.2 6.600-.6-1.700 4.200-6.200 6.300-11.500 6.300S4.200 20.700 2.500 16.500c2.500.8 4.700 1 6.600.6z"/>'),
+  habit: plein('<path d="M10.200 2.500L14 6.800l3.800-4.300 5.300 2.700c1 .5 1.500 1.300 1.700 2.400l1.200 8.200-3.900.7-.9-4.600.8 13.600h-7.100V9.700h-1.800v15.800H6l.8-13.600-.9 4.600-3.900-.7 1.200-8.200c.2-1.100.7-1.900 1.700-2.400z"/>'),
+  outil: plein('<path fill-rule="evenodd" d="M9.200 2.500a6.700 6.700 0 0 1 6.100 9.500l10 9.200-3.200 3.500-2.200-2-1.900 2-2.500-2.300 1.900-2-4.900-4.500A6.700 6.700 0 1 1 9.200 2.500zM9.200 6.200a3 3 0 1 0 .01 0z"/>'),
+  souvenir: plein('<path fill-rule="evenodd" d="M4.500 2h2.700c1 3.800 3.500 6.200 6.800 6.200S19.800 5.800 20.800 2h2.700c-.9 4.700-3.900 7.900-7.900 8.700v1.100a7.300 7.300 0 1 1-3.200 0v-1.100C8.400 9.900 5.400 6.700 4.500 2zM14 14.900c-1.200-1.700-4.200-1.200-4.200 1.300 0 1.900 1.900 3.200 4.200 5 2.300-1.800 4.200-3.100 4.200-5 0-2.500-3-3-4.200-1.300z"/>'),
+};
 export const ONGLETS = {
   // la lanterne qu'on décroche en partant
   seuil: plein('<path d="M14 1.500a3.6 3.6 0 0 1 3.6 3.600h-2a1.6 1.6 0 0 0-3.2 0h-2A3.6 3.6 0 0 1 14 1.500zM6.2 10.600L14 5.800l7.8 4.800v1.900H6.200z"/><path fill-rule="evenodd" d="M7.4 13.800h13.200l-1.3 9.700H8.700zM14 22c3.6-2.3 1.9-4.9 0-7.4-1.9 2.5-3.6 5.1 0 7.400z"/><rect x="7" y="24.6" width="14" height="2.2" rx="1.1"/>'),
@@ -235,11 +239,14 @@ export const ONGLETS = {
   atelier: plein('<path d="M14.3 2.200l9.3 6.600a1.2 1.2 0 0 1 .3 1.700l-2.7 3.700a1.2 1.2 0 0 1-1.7.3L10.2 7.900a1.2 1.2 0 0 1-.3-1.700l2.7-3.700a1.2 1.2 0 0 1 1.7-.3z"/><path d="M13 12l3.3 2.4-7 9.600H5.200z"/><rect x="2.5" y="24.6" width="23" height="2.2" rx="1.1"/>'),
   malle: plein('<path d="M2.5 11.500C2.5 6.8 5 4.5 9 4.500h10c4 0 6.5 2.3 6.5 7v1H17v-1.700h-6v1.700H2.500z"/><path d="M2.5 14.300H11v2.900h6v-2.900h8.500v8a1.7 1.7 0 0 1-1.7 1.700H4.200a1.7 1.7 0 0 1-1.7-1.700z"/>'),
   cite: plein('<path fill-rule="evenodd" d="M1.5 24V13.200L6 7.700l4.5 5.500V24zM5 15v3.200h2.100V15z"/><path fill-rule="evenodd" d="M12 24V9.300l5-7.5 5 7.500V24zM15.9 10.800V15H18v-4.200zM15.9 17.500v3.600H18v-3.600z"/><path d="M23.5 24V12.500l3 3V24z"/>'),
+  // un livre où l'on a rangé des ombres
+  recueil: plein('<path fill-rule="evenodd" d="M7 1.500h15A2.500 2.500 0 0 1 24.500 4v20a2.500 2.500 0 0 1-2.500 2.500H7zM11 20c0-7 1.700-11 4.800-11s4.700 4 4.700 11l-2.300-1.700-2.400 1.700-2.400-1.700z"/><rect x="2.5" y="4.500" width="6" height="2.200" rx="1.1"/><rect x="2.5" y="10" width="6" height="2.200" rx="1.1"/><rect x="2.5" y="15.500" width="6" height="2.200" rx="1.1"/><rect x="2.5" y="21" width="6" height="2.200" rx="1.1"/>'),
 } as const;
 
 const trait24 = (corps: string): string => svg(corps, '0 0 24 24');
 export const CROIX = trait24('<path d="M6 6l12 12M18 6L6 18" stroke-width="2.4"/>');
 export const CHEVRON = trait24('<path d="M9 5l7 7-7 7" stroke-width="2.4"/>');
+export const HAUSSE = trait24('<path d="M5 15l7-7 7 7" stroke-width="2.6"/>');
 export const FLECHE = trait24('<path d="M4 12h15M13 6l6 6-6 6" stroke-width="2.4"/>');
 export const COCHE = trait24('<path d="M5 12.500l5 5L19.5 7" stroke-width="2.8"/>');
 export const CHANGER = trait24('<path d="M4 9h14M14 5l4 4-4 4M20 15H6M10 11l-4 4 4 4" stroke-width="2.2"/>');

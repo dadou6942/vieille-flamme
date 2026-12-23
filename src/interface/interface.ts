@@ -9,20 +9,24 @@ import { JOUEUR } from '../donnees/lampiste';
 import { IDS_PASSIFS, PASSIFS } from '../donnees/passifs';
 import { IDS_TALENTS, prixTalent, TALENTS, type IdTalent } from '../donnees/talents';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type IdHabitant } from '../donnees/cite';
-import { EMPLACEMENTS_OBJETS, GRADES, IDS_EMPLACEMENTS, OBJETS, type Piece } from '../donnees/objets';
+import { IDS_EMPLACEMENTS, type Emplacement, type Piece } from '../donnees/objets';
 import { PRESAGES } from '../donnees/presages';
 import { IDS_QUARTIERS, QUARTIERS, type IdLieu, type IdQuartier } from '../donnees/quartier';
 import { GRANDS, INDICES, TEXTES, type IdIndice } from '../donnees/textes';
 import { VERRES } from '../donnees/vitrail';
-import { armeOuverte, avanceeDe, citeAppelle, demandeDe, demandePrete, derniereOuverte, estRevenu, lampesManquantes, lieuOuvert, malleAppelle, monumentsPrets, peutPoser, prochainMonument, quartierNeuf, quartierOuvert, quartiersOuverts, quiConfie, sansAube, vitrailOuvert } from '../moteur/cite';
+import { armeOuverte, avanceeDe, citeAppelle, demandeDe, demandePrete, derniereOuverte, estRevenu, lampesManquantes, lieuOuvert, malleAppelle, monumentsPrets, peutPoser, prochainMonument, quartierNeuf, quartierOuvert, quartiersOuverts, quiConfie, recueilAppelle, sansAube, vitrailOuvert } from '../moteur/cite';
 import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
-import { ouvrirVitrail } from './pages';
-import { ecranCite, ecranMalle, vignette, type ActionsCite } from './cite';
+import { ouvrirVitrail, type ActionsPages } from './pages';
+import { ecranCite, type ActionsCite } from './cite';
+import { suivreLeDoigt } from './gestes';
+import { boutonPlace, ecranMalle, type ActionsMalle } from './malle';
+import { ouvrirPlace, vignette } from './objets';
+import { ecranRecueil } from './recueil';
 import { fermerFeuille, ouvrirFeuille, repeindreFeuille } from './feuille';
 import { copierDepuis, ouvrirReglages, type ActionsReglages } from './reglages';
 import { sceneAccord, sceneCoffret, sceneEvolution } from './scenes';
-import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, LUNE, OMBRE, ONGLETS, PAGES, PAUSE, REGLAGES, SON_NON, SON_OUI } from './icones';
+import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ETINCELLE, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
 import { VIGNETTES } from './vignettes';
 
@@ -42,8 +46,8 @@ const manqueAubes = (s: Sauvegarde): string => TEXTES.derniere.aubes(sansAube(s)
 /** Ce qu'on regarde entre deux nuits : cela décide du cadrage de la ville. */
 export type Vue = 'premier' | 'seuil' | 'cite' | 'finale';
 
-/** Les quatre lieux entre deux nuits, toujours sous le pouce. */
-const LIEUX = ['seuil', 'atelier', 'malle', 'cite'] as const;
+/** Les cinq lieux entre deux nuits, de gauche à droite. Le départ est au milieu ; on passe de l'un à l'autre en glissant. */
+const LIEUX = ['atelier', 'malle', 'seuil', 'cite', 'recueil'] as const;
 export type Lieu = (typeof LIEUX)[number];
 
 /** Ce qu'une nuit vient de changer pour les suivantes. */
@@ -69,7 +73,7 @@ export interface Restee extends Pick<Gains, 'etincelles' | 'etoiles' | 'pages'> 
   neuf: boolean;
 }
 
-export interface Actions extends ActionsCite, Pick<ActionsReglages, 'regler' | 'reprendrePartie'> {
+export interface Actions extends ActionsCite, ActionsMalle, ActionsPages, Pick<ActionsReglages, 'regler' | 'reprendrePartie'> {
   mesurer(): void;
   arreterMesure(): void;
   regarder(vue: Vue): void;
@@ -115,6 +119,9 @@ export class Interface {
   private readonly onglets: HTMLElement;
   private readonly medaille: HTMLElement;
   private ecran: HTMLElement | null = null;
+  private ici: Lieu | null = null;
+  /** Où le doigt a laissé l'écran quand il a tourné la page (px). */
+  private laisse = 0;
   private dernier = { v: -1, c: -1, n: -1, l: -1, t: -1, g: -1, basse: false };
   private finIndice = 0;
   private finLieu = 0;
@@ -181,8 +188,15 @@ export class Interface {
   }
 
   private montrer(e: HTMLElement, lieu?: Lieu): void {
+    const avant = this.ecran;
+    const sens = lieu && this.ici ? Math.sign(LIEUX.indexOf(lieu) - LIEUX.indexOf(this.ici)) : 0;
+    const tourne = avant !== null && sens !== 0 && !document.documentElement.hasAttribute('data-calme');
+    if (tourne) this.ecran = null; // il part tout seul
     this.fermer();
+    if (tourne) this.tourner(avant, e, sens);
+    this.laisse = 0;
     this.ecran = e;
+    this.ici = lieu ?? null;
     this.racine.dataset.ecran = '';
     this.onglets.hidden = !lieu;
     if (lieu) {
@@ -191,20 +205,61 @@ export class Interface {
         else b.removeAttribute('aria-current');
       }
       this.signaler();
+      this.feuilleter(e, lieu);
     }
     this.racine.insertBefore(e, this.onglets);
+  }
+
+  /** L'écran quitté s'en va d'un côté pendant que l'autre arrive, à partir de là où le doigt l'a laissé. */
+  private tourner(avant: HTMLElement, e: HTMLElement, sens: number): void {
+    avant.inert = true;
+    avant.setAttribute('aria-hidden', 'true');
+    avant.classList.remove('arrive', 'glisse');
+    avant.classList.add('part');
+    void avant.offsetWidth; // la transition part de la position actuelle
+    avant.style.translate = `${-100 * sens}% 0`;
+    e.style.setProperty('--de', `calc(${100 * sens}% + ${this.laisse}px)`);
+    e.classList.add('arrive');
+    setTimeout(() => avant.remove(), 300);
+  }
+
+  /** Glisser de côté mène au lieu voisin. */
+  private feuilleter(e: HTMLElement, lieu: Lieu): void {
+    const i = LIEUX.indexOf(lieu);
+    const voisin = (dx: number): Lieu | undefined => LIEUX[i - Math.sign(dx)];
+    suivreLeDoigt(e, {
+      saisir: (dx, dy) => {
+        if (Math.abs(dx) < Math.abs(dy) * 1.2) return false;
+        e.classList.add('glisse');
+        return true;
+      },
+      suivre: (dx) => {
+        // au bout de la rangée, rien à tourner : l'écran résiste
+        this.laisse = voisin(dx) ? dx : dx * 0.18;
+        e.style.translate = `${this.laisse}px 0`;
+      },
+      lacher: (dx, _, vx) => {
+        const vers = voisin(dx);
+        const elan = Math.abs(vx) > 0.3 && Math.sign(vx) === Math.sign(dx);
+        if (vers && (elan || (Math.abs(dx) > e.clientWidth * 0.3 && vx * dx >= 0))) return this.aller(vers);
+        this.laisse = 0;
+        e.classList.remove('glisse');
+        e.style.translate = '';
+      },
+    });
   }
 
   fermer(): void {
     fermerFeuille(false);
     this.ecran?.remove();
     this.ecran = null;
+    this.ici = null;
     this.onglets.hidden = true;
     delete this.racine.dataset.ecran;
   }
 
   aller(lieu: Lieu): void {
-    ({ seuil: () => this.montrerSeuil(), atelier: () => this.montrerAtelier(), malle: () => this.montrerMalle(), cite: () => this.montrerCite() })[lieu]();
+    ({ seuil: () => this.montrerSeuil(), atelier: () => this.montrerAtelier(), malle: () => this.montrerMalle(), cite: () => this.montrerCite(), recueil: () => this.montrerRecueil() })[lieu]();
   }
 
   /** Une braise sur l'onglet où quelque chose attend. */
@@ -216,6 +271,7 @@ export class Interface {
       atelier: IDS_TALENTS.some((id) => (prixTalent(id, s.talents) ?? Infinity) <= s.etincelles),
       malle: malleAppelle(s),
       cite: citeAppelle(s),
+      recueil: recueilAppelle(s),
     };
     for (const b of this.onglets.querySelectorAll<HTMLElement>('[data-onglet]')) {
       const k = b.dataset.onglet as Lieu;
@@ -258,7 +314,7 @@ export class Interface {
       if (!b) return;
       if ('jouer' in b.dataset) this.actions.jouer();
       if ('armes' in b.dataset) this.montrerArmes(e);
-      if ('malle' in b.dataset) this.montrerMalle();
+      if (b.dataset.emplacement) ouvrirPlace(s, b.dataset.emplacement as Emplacement, this.actions, () => this.rafraichirPreparatifs(e));
       if ('cite' in b.dataset) this.montrerCite();
       if ('ou' in b.dataset) this.montrerQuartiers(e);
       if ('place' in b.dataset) {
@@ -379,6 +435,7 @@ export class Interface {
   }
 
   montrerMalle(): void {
+    this.actions.regarder('seuil');
     this.montrer(ecranMalle(this.save, this.actions), 'malle');
   }
 
@@ -387,20 +444,21 @@ export class Interface {
     this.montrer(ecranCite(this.save, this.actions, () => this.montrerMalle()), 'cite');
   }
 
+  montrerRecueil(): void {
+    this.actions.regarder('seuil');
+    this.montrer(ecranRecueil(this.save, this.actions), 'recueil');
+  }
+
   /** Ce qu'on emporte et où l'on va, d'un coup d'œil. */
   private preparatifs(): string {
     const s = this.save;
-    const place = (k: (typeof IDS_EMPLACEMENTS)[number]): string => {
-      const p = s.portes[k];
-      return `<button data-malle aria-label="${EMPLACEMENTS_OBJETS[k]} : ${p ? `${OBJETS[p.id].nom}, ${GRADES[p.grade]}` : TEXTES.porteRien}">${p ? vignette(p) : '<span class="objet vide"></span>'}<small>${EMPLACEMENTS_OBJETS[k]}</small></button>`;
-    };
     const q = QUARTIERS[s.quartier];
     const nuit = s.quartier === 'place' ? TEXTES.derniere.nuit : [TEXTES.profondeur(s.profondeur), ...(s.presage ? [PRESAGES[s.presage].nom] : [])].join(' · ');
     const neuf = IDS_QUARTIERS.some((id) => quartierNeuf(s, id)) || (derniereOuverte(s) && !s.fin && s.quartier !== 'place');
     return `
       <div class="bagage">
         <button class="depart" data-armes aria-label="${TEXTES.changerArme(ARMES[s.arme].nom)}"><span class="objet g2">${ICONES[s.arme]}<i>${CHANGER}</i></span><small>${ARMES[s.arme].nom}</small></button>
-        ${IDS_EMPLACEMENTS.map(place).join('')}
+        ${IDS_EMPLACEMENTS.map((k) => boutonPlace(s, k)).join('')}
       </div>
       <button class="destination ${neuf ? 'neuf' : ''}" data-ou aria-label="${TEXTES.ou.changer(q.nom)}"><span class="gravure">${VIGNETTES[s.quartier]}</span><span><strong>${q.nom}</strong><small>${nuit}</small></span>${CHEVRON}</button>`;
   }
@@ -429,7 +487,7 @@ export class Interface {
       <section class="ecran lieux atelier">
         <header class="tete"><h2>${A.titre}</h2><span class="puce" role="status" aria-label="${s.etincelles} ${A.monnaie}">${ETINCELLE}${s.etincelles}</span></header>
         <p class="chapeau">${A.sous}</p>
-        ${vitrailOuvert(s) ? `<button class="vers-vitrail ${peutPoser(s) ? 'pret' : ''}" data-vitrail>${PAGES.vitrail}<span><b>${TEXTES.vitrail.titre}</b><small>${TEXTES.vitrail.compte(s.vitrail.length, VERRES.length)}</small></span>${CHEVRON}</button>` : ''}
+        ${vitrailOuvert(s) ? `<button class="vers-vitrail ${peutPoser(s) ? 'pret' : ''}" data-vitrail>${VITRAIL}<span><b>${TEXTES.vitrail.titre}</b><small>${TEXTES.vitrail.compte(s.vitrail.length, VERRES.length)}</small></span>${CHEVRON}</button>` : ''}
         <ul class="talents">${IDS_TALENTS.map(ligne).join('')}</ul>
       </section>`);
     e.querySelector('[data-vitrail]')?.addEventListener('click', () => ouvrirVitrail(s, this.actions, () => {

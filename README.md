@@ -19,6 +19,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 7. Entre les nuits | Vitrail, trente étoiles, carnet des ombres, deux habitants de plus, nuit blanche | En ligne (0.7) |
 | 8. L’histoire | La dernière nuit, sur la Grand-Place, et une vraie fin | En ligne (1.0) |
 | 9. Les couleurs | Une rue qui n’est plus grise : la pierre, les toits et la lumière repeints, une teinte par quartier | En ligne (1.1) |
+| 10. Les menus | Le départ au milieu de cinq onglets, une malle rangée par place, une cité qu’on tire jusqu’en haut pour la lire, un recueil | En ligne (1.2) |
 
 ## Jouer
 
@@ -98,7 +99,7 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 | `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs accords, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Sonneur et les Jumelles, `rencontres.ts` pour la procession et le marchand, `derniere.ts` pour la dernière nuit, `cite.ts` pour ce qui se passe entre les nuits |
 | `src/rendu/` | Canvas 2D : décor et silhouettes dessinés en code, carte de lumière, particules. `canaux.ts`, `gare.ts`, `cloches.ts`, `jardins.ts` et `place.ts` pour ce qu’un lieu a de propre, `derniere.ts` pour les habitants dehors, `cite.ts` pour le panorama de la ville |
 | `src/son/` | Musique, ambiance et effets synthétisés (WebAudio) |
-| `src/interface/` | Jauges, écrans, choix d’amélioration, atelier, malle, cité, réglages |
+| `src/interface/` | Jauges, écrans, choix d’amélioration, atelier, malle, cité, recueil, réglages. `gestes.ts` pour le doigt qui glisse |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
 
 Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la profondeur, l’équipement et le présage : `… cloche 2 3 a1 ailes`. `NUITS=5` devant la commande joue une nuit déjà connue, avec ses rencontres et ses ombres nouvelles ; `QUARTIER=gare` la joue ailleurs qu’aux Cendres (`canaux`, `gare`, `cloches`, `jardins`, ou `place` pour la dernière nuit) ; `VITRAIL=25` pose les verres, et `BLANCHE=1` reste dehors après l’aube.
@@ -154,11 +155,14 @@ Les règles actuelles :
 
 Refaite après l’étape 3, qui la montrait vieillie : une seule police ancienne partout, chiffres compris, des cadres à filets empilés, de gros boutons « Revenir » et des listes de texte. L’univers et les dessins n’ont pas changé.
 
-- **Quatre onglets fixes sous le pouce** (Partir, Atelier, Malle, Cité) remplacent les allers-retours. Un point ambre signale l’endroit où quelque chose attend.
+- **Cinq onglets fixes sous le pouce, le départ au milieu** : Atelier, Malle, **Partir**, Cité, Recueil. Le bouton central est plus grand, et le jeu s’ouvre dessus. On passe d’un lieu à l’autre en touchant ou en glissant de côté. Un point ambre signale l’endroit où quelque chose attend.
+- **Une place, une liste.** Toucher la coiffe, dans la malle ou au départ, ouvre toutes les coiffes : celle qu’on porte, les autres avec leur effet et un bouton « Porter », puis celles qui restent à trouver. La réserve est rangée dans les quatre mêmes casiers, et la fiche d’un objet commence par sa place. Une place vide montre en creux ce qui y va ; un point dit que mieux attend en réserve.
+- **La cité a deux hauteurs.** À mi-écran, on voit la ville ; tirée vers le haut, la feuille prend tout l’écran et la liste défile. La poignée et sa flèche font la même chose d’un toucher. Les feuilles de détail se tirent vers le bas pour se fermer.
+- **Les gestes ne volent rien à la page** (`src/interface/gestes.ts`) : on attend de savoir où va le doigt avant de le suivre, un doigt qui hésite ne change rien, et tout ce qui se glisse se touche aussi.
 - **Deux voix.** La gravure (*IM Fell English*) raconte : titres, noms, phrases. Une linéale (*Bricolage Grotesque*) sert : chiffres, boutons, effets, conseils.
 - **Des surfaces pleines plutôt que des cadres.** Chaque image est posée sur une tuile dont la couleur dit la famille ou le grade.
 - **L’ambre plein est réservé** au geste principal de l’écran et à ce qui attend. Il reste la couleur de la flamme.
-- **Le détail monte du bas** dans une feuille, là où est le pouce. Toucher à côté la referme. La fonte s’y lit en image : trois places, une flèche, le résultat.
+- **Le détail monte du bas** dans une feuille, là où est le pouce. Toucher à côté, ou la tirer vers le bas, la referme. La fonte s’y lit en image : trois places, une flèche, le résultat.
 - **En jeu, tout part de la médaille du niveau** : la vie et la cire s’y accrochent. Un conseil est une étiquette ; une phrase du récit reste gravée sur la rue.
 - **La taille de l’écran se relit à chaque image** (`src/ecran.ts`). Sur iPhone, Safari annonce une rotation avant d’en connaître le résultat, et peut mesurer la page trop courte de la hauteur de la barre d’état : l’image s’étirait, avec une bande vide en bas. Un test joue ce scénario. Et comme rien ne se dessine hors de la page, la racine fait `100vh` quand le jeu est installé : la page grandit alors à tout l’écran une demi-seconde après l’ouverture ([mesures et explication](https://github.com/LivingSparks10/ios-pwa-status-bar-gap)).
 - **Ce qui a été regardé** : l’organisation des écrans de jeux de téléphone récents (Survivor.io, Archero 2, Bonfire Survivors, Pokémon JCC Pocket, mo.co) et la sobriété de *Hollow Knight: Silksong* et de *Warhammer Survivors*. Des principes seulement : aucun visuel, icône, texte ou nom n’en vient.
@@ -204,7 +208,7 @@ La rue paraissait grise et fade. Mesuré sur des captures, l’accueil avait moi
 
 ### Entre les nuits
 
-- **Trois pages, toutes dans la cité.** Le ciel, le carnet et le vitrail sont trois tuiles en haut de l’onglet : pas un onglet de plus, et un point ambre quand l’une attend quelque chose.
+- **Trois pages, dans le recueil.** Le ciel, le carnet et le vitrail étaient trois tuiles serrées en haut de la cité, qui repoussaient ses habitants. Ils ont leur onglet, chacun avec son image, qui se remplit avec eux.
 - **Un défi décrit une façon de jouer**, pas une corvée : une seule arme, une carte fêlée, la rue qui travaille à ta place. Ceux qui se comptent disent où l’on en est, et ce qui était déjà fait compte dès la mise à jour.
 - **Les verres du bord valent peu, les huit pétales changent quelque chose** : une fiole en poche, un coffret de plus, une autre idée. Un verre ne tient que si ceux qui le portent sont posés. Le tout pèse moins que les talents.
 - **Le carnet donne un vrai conseil.** Le point faible d’une ombre se lit après l’avoir vaincue une fois, au moment où il sert.

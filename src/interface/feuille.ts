@@ -1,4 +1,5 @@
 import { TEXTES } from '../donnees/textes';
+import { suivreLeDoigt } from './gestes';
 import { CROIX } from './icones';
 import { el, insecable } from './outils';
 
@@ -7,7 +8,7 @@ let rendreA: HTMLElement | null = null;
 
 const ENDORMIS = '.ecran, .onglets';
 
-/** Un panneau qui monte du bas de l'écran, au-dessus de ce qu'on regardait. Toucher à côté le referme. */
+/** Un panneau qui monte du bas de l'écran, au-dessus de ce qu'on regardait. Toucher à côté, ou le tirer vers le bas, le referme. */
 export function ouvrirFeuille(nom: string, classe: string, corps: string): HTMLElement {
   fermerFeuille(false);
   const racine = document.querySelector<HTMLElement>('#interface')!;
@@ -19,6 +20,21 @@ export function ouvrirFeuille(nom: string, classe: string, corps: string): HTMLE
         <div class="corps">${corps}</div>
       </div>
     </div>`);
+  const panneau = e.querySelector<HTMLElement>('.panneau')!;
+  const tirable = (dx: number, dy: number, cible: Element): boolean => dy > Math.abs(dx) && panneau.scrollTop <= 0 && !cible.closest('textarea, input');
+  suivreLeDoigt(panneau, {
+    saisir: tirable,
+    retenir: tirable,
+    suivre(_, dy) {
+      panneau.style.transition = 'none';
+      panneau.style.translate = `0 ${Math.max(0, dy)}px`;
+    },
+    lacher(_, dy, _vx, vy) {
+      panneau.style.transition = '';
+      if (dy > 40 && (vy > 0.35 || (dy > 130 && vy > -0.1))) fermerFeuille();
+      panneau.style.translate = '';
+    },
+  });
   rendreA = document.activeElement as HTMLElement | null;
   e.addEventListener('click', (ev) => {
     if ((ev.target as Element).closest('[data-fermer]')) fermerFeuille();

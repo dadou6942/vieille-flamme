@@ -233,7 +233,9 @@ export function remplirCarnet(s: Sauvegarde, tues: Partial<Record<TypeEnnemi, nu
 
 /** Y a-t-il quelqu'un à voir dans la cité ? */
 export const citeAppelle = (s: Sauvegarde): boolean =>
-  IDS_HABITANTS.some((id) => estRevenu(s, id) && (!s.habitants[id].vu || demandePrete(s, id))) || monumentsPrets(s).length > 0 || s.etoiles.length > s.etoilesVues || peutPoser(s);
+  IDS_HABITANTS.some((id) => estRevenu(s, id) && (!s.habitants[id].vu || demandePrete(s, id))) || monumentsPrets(s).length > 0;
+/** Une étoile qu'on n'a pas encore regardée, ou de quoi poser un verre. */
+export const recueilAppelle = (s: Sauvegarde): boolean => s.etoiles.length > s.etoilesVues || peutPoser(s);
 export const malleAppelle = (s: Sauvegarde): boolean => fontesPossibles(s).length > 0 || mieuxRange(s);
 
 export const presagesOuverts = (s: Sauvegarde): IdPresage[] => IDS_PRESAGES.filter((id) => presageOuvert(s, id));

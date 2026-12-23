@@ -2,7 +2,9 @@ import type { Effets } from './passifs';
 
 /** Ce que le Lampiste porte d'une nuit à l'autre. Un objet par emplacement. */
 export type Emplacement = 'coiffe' | 'habit' | 'outil' | 'souvenir';
-export const EMPLACEMENTS_OBJETS: Record<Emplacement, string> = { coiffe: 'Coiffe', habit: 'Habit', outil: 'Outil', souvenir: 'Souvenir' };
+/** Le nom d'une place, seule puis à plusieurs. */
+export const EMPLACEMENTS_OBJETS: Record<Emplacement, readonly [string, string]> = { coiffe: ['Coiffe', 'Coiffes'], habit: ['Habit', 'Habits'], outil: ['Outil', 'Outils'], souvenir: ['Souvenir', 'Souvenirs'] };
+export const OU_SE_PORTE: Record<Emplacement, string> = { coiffe: 'Une seule, sur la tête', habit: 'Un seul, sur le dos', outil: 'Un seul, dans la main', souvenir: 'Un seul, contre le cœur' };
 export const IDS_EMPLACEMENTS = Object.keys(EMPLACEMENTS_OBJETS) as Emplacement[];
 
 /** Le grade d'un objet, du plus froid au plus chaud. Trois objets identiques en font un du grade suivant. */

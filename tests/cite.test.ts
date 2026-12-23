@@ -4,7 +4,7 @@ import { direPouvoir, direStat, GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS,
 import { IDS_PRESAGES, PRESAGES } from '../src/donnees/presages';
 import { Alea } from '../src/moteur/alea';
 import {
-  ajouter, armeOuverte, citeAppelle, compterNuit, demandeDe, demandePrete, estPorte, estRevenu, fondre, fontesPossibles, malleAppelle,
+  ajouter, armeOuverte, citeAppelle, compterNuit, demandeDe, demandePrete, estPorte, estRevenu, fondre, fontesPossibles, malleAppelle, recueilAppelle,
   monumentsPrets, objetsTrouvables, peutFondre, porter, portes, presagesOuverts, prixComplement, prochainMonument, quiConfie, remettre, saluer, trouvailles,
 } from '../src/moteur/cite';
 import { decoder, sauvegardeVide, type Sauvegarde } from '../src/sauvegarde';
@@ -141,6 +141,11 @@ describe('les habitants', () => {
     expect(estRevenu(s, 'fondeur')).toBe(false);
     expect(citeAppelle(s)).toBe(true);
     s.habitants.ciriere.vu = true;
+    expect(citeAppelle(s)).toBe(false);
+    // une étoile neuve appelle au recueil, pas à la cité
+    expect(recueilAppelle(s)).toBe(false);
+    s.etoiles = [0];
+    expect(recueilAppelle(s)).toBe(true);
     expect(citeAppelle(s)).toBe(false);
   });
 
