@@ -34,11 +34,12 @@ layout(location=3) in uvec4 aQuoi;
 uniform vec4 uCible;
 out vec2 uv;
 out vec4 teinte;
-flat out uvec4 quoi;
+// le même pour toute la forme. Surtout pas « flat » : sur iPhone, chaque paquet repasserait par une étape de calcul, qui coupe la passe en deux
+out vec4 quoi;
 void main() {
   uv = aUv;
   teinte = aTeinte;
-  quoi = aQuoi;
+  quoi = vec4(aQuoi);
   gl_Position = vec4(aOu * uCible.xy + uCible.zw, 0., 1.);
 }`;
 
@@ -49,57 +50,70 @@ void main() {
 export const FRAGMENT_PINCEAU = `${TETE}
 in vec2 uv;
 in vec4 teinte;
-flat in uvec4 quoi;
+in vec4 quoi;
 ${Array.from({ length: UNITES }, (_, i) => `uniform sampler2D T${i};`).join('\n')}
 uniform sampler2D uNuancier;
 uniform sampler2D uBruit;
-uniform float uTemps;
 uniform float uEchelle;
 layout(location=0) out vec4 couleur;
 layout(location=1) out vec4 relief;
-vec4 lire(uint n, vec2 p) {
-${Array.from({ length: UNITES }, (_, i) => `  if (n == ${i}u) return textureLod(T${i}, p, 0.);`).join('\n')}
+vec4 lire(int n, vec2 p) {
+${Array.from({ length: UNITES }, (_, i) => `  if (n == ${i}) return textureLod(T${i}, p, 0.);`).join('\n')}
   return vec4(0.);
 }
 void main() {
   vec4 t;
   relief = vec4(0.);
-  uint g = quoi.y;
-  if (g == 0u) {
-    t = lire(quoi.x, uv) * teinte;
-    if (quoi.w == 1u) relief = vec4(lire(quoi.x, uv + vec2(.5, 0.)).rgb * t.a, t.a);
-  } else if (g == 1u) t = teinte;
-  else if (g == 2u) t = teinte * clamp(uv.y - abs(uv.x), 0., 1.);
-  else if (g == 3u) t = texture(uNuancier, vec2(uv.x * (255. / 256.) + .5 / 256., (float(quoi.x) + .5) / 256.)) * teinte;
-  else if (g == 4u) t = texture(uNuancier, vec2(min(1., length(uv)) * (255. / 256.) + .5 / 256., (float(quoi.x) + .5) / 256.)) * teinte;
-  else if (g == 6u) {
+  int g = int(quoi.y + .5), n0 = int(quoi.x + .5);
+  bool profond = quoi.w > .5;
+  if (g == 0) {
+    t = lire(n0, uv) * teinte;
+    if (profond) relief = vec4(lire(n0, uv + vec2(.5, 0.)).rgb * t.a, t.a);
+  } else if (g == 1) t = teinte;
+  else if (g == 2) t = teinte * clamp(uv.y - abs(uv.x), 0., 1.);
+  else if (g == 3) t = texture(uNuancier, vec2(uv.x * (255. / 256.) + .5 / 256., (quoi.x + .5) / 256.)) * teinte;
+  else if (g == 4) t = texture(uNuancier, vec2(min(1., length(uv)) * (255. / 256.) + .5 / 256., (quoi.x + .5) / 256.)) * teinte;
+  else {
     // une ombre qui se consume : le feu monte, ronge au hasard, et laisse un bord de braise
-    vec4 i = lire(quoi.x, uv);
-    vec2 p = uv * vec2(quoi.w == 1u ? 2. : 1., 1.) * teinte.b * 1.9 + teinte.g * vec2(7.3, 3.1);
+    vec4 i = lire(n0, uv);
+    vec2 p = uv * vec2(profond ? 2. : 1., 1.) * teinte.b * 1.9 + teinte.g * vec2(7.3, 3.1);
     float n = texture(uBruit, p).z * .55 + texture(uBruit, p * 3.1).z * .45;
     n = clamp((n - .5) * 2.4 + .5, 0., 1.);
     float reste = n * .5 + (1. - uv.y) * .5 - teinte.r * 1.16 + .08;
     float la = smoothstep(0., .02, reste) * i.a * teinte.a;
     float braise = la * smoothstep(.17, .0, reste) * smoothstep(0., .12, teinte.r) * 1.9;
-    if (quoi.z == 1u) t = vec4(mix(vec3(1., .3, .06), vec3(1., .86, .5), smoothstep(.07, .01, reste)) * braise, braise);
+    if (quoi.z > .5) t = vec4(mix(vec3(1., .3, .06), vec3(1., .86, .5), smoothstep(.07, .01, reste)) * braise, braise);
     else {
       t = vec4(i.rgb * la / max(i.a, .001), la);
-      if (quoi.w == 1u) relief = vec4(lire(quoi.x, uv + vec2(.5, 0.)).rgb * la, la);
+      if (profond) relief = vec4(lire(n0, uv + vec2(.5, 0.)).rgb * la, la);
     }
-  } else {
-    // l'eau : une houle lente, et ses lignes de niveau gravées au burin, qui se rompent et se reforment
-    vec2 p = uv * vec2(.42, 1.5);
-    vec4 a = texture(uBruit, p * .0021 + uTemps * vec2(.0036, .0016));
-    vec4 b = texture(uBruit, p * .0052 - uTemps * vec2(.0052, -.0022));
-    vec4 d = texture(uBruit, uv * .0016 + uTemps * vec2(-.002, .003));
-    float h = (a.z * .66 + b.z * .34) * 13. + uTemps * .05;
-    float ligne = abs(fract(h) - .5) / max(fwidth(h), .0001);
-    float trait = (1. - smoothstep(.35, 1.25, ligne)) * smoothstep(.5, .62, d.z * .55 + b.z * .45);
-    float creux = smoothstep(.34, .66, a.z);
-    t = vec4(mix(mix(vec3(.12, .25, .34), vec3(.23, .43, .51), creux), vec3(.78, .92, .95), trait * .62), 1.) * teinte;
-    relief = vec4(clamp((a.xy + b.xy * .7 - .85) * .34 + .5, 0., 1.), .48, 1.) * t.a;
   }
-  couleur = vec4(t.rgb * uEchelle, t.a * (1. - float(quoi.z)));
+  couleur = vec4(t.rgb * uEchelle, t.a * (1. - quoi.z));
+}`;
+
+/** L'eau vivante a son propre nuanceur : le pinceau de tous les jours reste léger. */
+export const FRAGMENT_EAU = `${TETE}
+in vec2 uv;
+in vec4 teinte;
+in vec4 quoi;
+uniform sampler2D uBruit;
+uniform float uTemps;
+uniform float uEchelle;
+layout(location=0) out vec4 couleur;
+layout(location=1) out vec4 relief;
+void main() {
+  // l'eau : une houle lente, et ses lignes de niveau gravées au burin, qui se rompent et se reforment
+  vec2 p = uv * vec2(.42, 1.5);
+  vec4 a = texture(uBruit, p * .0021 + uTemps * vec2(.0036, .0016));
+  vec4 b = texture(uBruit, p * .0052 - uTemps * vec2(.0052, -.0022));
+  vec4 d = texture(uBruit, uv * .0016 + uTemps * vec2(-.002, .003));
+  float h = (a.z * .66 + b.z * .34) * 13. + uTemps * .05;
+  float ligne = abs(fract(h) - .5) / max(fwidth(h), .0001);
+  float trait = (1. - smoothstep(.35, 1.25, ligne)) * smoothstep(.5, .62, d.z * .55 + b.z * .45);
+  float creux = smoothstep(.34, .66, a.z);
+  vec4 t = vec4(mix(mix(vec3(.12, .25, .34), vec3(.23, .43, .51), creux), vec3(.78, .92, .95), trait * .62), 1.) * teinte;
+  relief = vec4(clamp((a.xy + b.xy * .7 - .85) * .34 + .5, 0., 1.), .48, 1.) * t.a;
+  couleur = vec4(t.rgb * uEchelle, t.a);
 }`;
 
 export const SOMMET_PLEIN = `${TETE}
@@ -144,6 +158,8 @@ void main() {
   vec2 p = vec2(lx / uTaille.x, uv.y);
   if (!droite) { c = lire(p); return; }
   vec4 ici = lire(p);
+  // autour d'un corps, le vide n'a pas de relief
+  if (uGenre == 2 && ici.a < .004) { c = vec4(.5, .5, .5, 1.); return; }
   vec2 g = vec2(0.);
   float poids = 0., cavite = 0.;
   float R = (uGenre == 2 ? 6.5 : 2.6) * uEchelle;
@@ -180,109 +196,162 @@ void main() {
   c = vec4(clamp(pente * .5 + .5, 0., 1.), matiere, 1.);
 }`;
 
-/** La scène d'encre et de pierre, prise dans la lumière. */
-export const FRAGMENT_LUMIERE = `${TETE}
-#define CLAIR ${ECHELLE_CLAIR.toFixed(3)}
+/** Étendue des directions gardées dans la carte des lampes. */
+const PENTE_MAX = '5.6';
+
+/**
+ * La carte des lampes, en petit : ce que la lumière a de doux n'a pas besoin de tous les pixels de l'écran.
+ * Sa grille est celle de la carte de lumière, tenue au sol : rien ne tremble quand la caméra avance.
+ * Trois images : la clarté ; d'où elle vient, et le ciel ; combien de chaud, combien de froid, sa hauteur, et la brume.
+ */
+export const FRAGMENT_LAMPES = `${TETE}
 in vec2 uv;
-uniform sampler2D uScene;
-uniform sampler2D uRelief;
 uniform sampler2D uCarte;
 uniform sampler2D uBruit;
-uniform vec4 uVue;       // coin et taille de la fenêtre, en unités du monde
-uniform vec4 uCadre;     // où tombe la fenêtre dans la carte de lumière : décalage, étendue
+uniform vec4 uMonde;     // coin et taille de la carte, en unités du monde
 uniform vec2 uPasCarte;
 uniform vec3 uNuit;
-uniform vec3 uLune;      // d'où vient la lune
 uniform float uTemps;
 uniform float uBrume;
-uniform vec3 uTeinteBrume;
-uniform float uMouille;
 uniform int uNb;
 uniform vec4 uFeux[${FEUX}];    // x, y, hauteur, rayon
 uniform vec4 uTeintes[${FEUX}]; // couleur, force
-out vec4 c;
+layout(location=0) out vec4 clarte;
+layout(location=1) out vec4 sens;
+layout(location=2) out vec4 part;
 vec3 carte(vec2 p) {
   vec2 d = uPasCarte * .75;
   return (textureLod(uCarte, p, 0.).rgb * 2. + textureLod(uCarte, p + d, 0.).rgb + textureLod(uCarte, p - d, 0.).rgb
     + textureLod(uCarte, p + vec2(d.x, -d.y), 0.).rgb + textureLod(uCarte, p + vec2(-d.x, d.y), 0.).rgb) / 6.;
 }
 void main() {
-  vec4 a = textureLod(uScene, uv, 0.);
-  vec3 r = textureLod(uRelief, uv, 0.).rgb;
-  vec2 monde = uVue.xy + uv * uVue.zw;
-  vec3 lum = carte(uCadre.xy + uv * uCadre.zw);
-  float corps = max(0., r.b - .5) * 2.;
-  float lustre = r.b < .5 ? r.b * 2. : 0.;
-  float eau = smoothstep(.88, .92, lustre);
-  vec2 pente = (r.rg - .5) * 2.;
-  if (length(pente) < .02) pente = vec2(0.);
-  if (eau > 0. && corps <= 0.) {
-    // une flaque frissonne
-    vec4 o = texture(uBruit, monde * vec2(.012, .02) + uTemps * vec2(.016, .011));
-    pente += (o.xy - .5) * .22 * eau;
-  }
-  vec3 N = normalize(vec3(pente * 1.15, 1.));
+  vec2 monde = uMonde.xy + uv * uMonde.zw;
   // la nuit n'est pas égale : de grands nuages passent devant la lune
   float ciel = texture(uBruit, monde * vec2(.00052, .0007) + uTemps * vec2(.0011, .0004)).z;
   ciel = clamp((ciel - .5) * 2.4 + .5, 0., 1.);
-  lum += uNuit * (ciel - .55) * .42;
-  // ce que la nuit donne, et ce que les lampes ajoutent
-  float feu = clamp(dot(max(vec3(0.), lum - uNuit), vec3(1.2, .8, .2)), 0., 1.);
-  float cote = clamp(dot(N, uLune) / uLune.z, .5, 1.7);
-  float somme = .0001, accord = 0.;
-  vec3 eclat = vec3(0.), lisere = vec3(0.);
+  vec3 lum = carte(uv) + uNuit * (ciel - .55) * .42;
+  vec3 dir = vec3(0.);
+  float chaud = 0., froid = 0., haut = 0.;
   for (int i = 0; i < ${FEUX}; i++) {
     if (i >= uNb) break;
     vec4 f = uFeux[i];
     vec3 vers = vec3(f.xy - monde, f.z);
-    float d = length(vers.xy);
-    float att = clamp(1. - d / f.w, 0., 1.);
+    float att = clamp(1. - length(vers.xy) / f.w, 0., 1.);
     att *= att * uTeintes[i].a;
-    if (att <= .001) continue;
     vec3 L = normalize(vers);
-    float plat = max(L.z, .34);
-    accord += att * clamp(max(0., dot(N, L)) / plat, 0., 2.4);
-    somme += att;
-    if (lustre > 0.) {
-      vec3 H = normalize(L + vec3(0., .18, 1.));
-      float s = pow(max(0., dot(N, H)), mix(26., 150., eau));
-      // juste sous la lampe, tout brillerait d'un coup : on garde le dessin de la pierre
-      s *= 1. - .72 * smoothstep(.45, .95, L.z) * (1. - eau);
-      // sur l'eau, la lampe s'étire vers celui qui regarde
-      float trainee = eau * exp(-abs(vers.x) * .055) * smoothstep(0., 30., -vers.y + 30.) * (.35 + .65 * N.x * N.x * 9.);
-      eclat += uTeintes[i].rgb * att * (s * (lustre * .9 + eau * 1.6) + trainee * .55);
-    }
-    if (corps > 0.) lisere += uTeintes[i].rgb * att * pow(max(0., dot(pente, normalize(vers.xy + vec2(0., -14.)))), 1.5) * 2.6;
+    dir += att * L / max(L.z, .34);
+    haut += att * L.z;
+    if (uTeintes[i].r > .8) chaud += att; else froid += att;
   }
-  float mele = clamp(somme * 1.6, 0., 1.) * feu;
-  float sens = mix(cote, accord / somme, mele);
-  sens = mix(1., sens, .92);
-  vec3 col = a.rgb * lum * sens * 1.1;
-  // l'encre et les ombres boivent la lumière
-  float mat = smoothstep(.03, .22, dot(a.rgb, vec3(.3, .55, .15)));
-  // la lune accroche l'arête des pavés et des tuiles
-  vec3 clair = uNuit * 1.5 + .12;
-  float rase = pow(max(0., dot(N, normalize(uLune + vec3(0., 0., 1.)))), 34.);
-  col += clair * mat * rase * lustre * (.26 + .6 * uMouille) * (1. - eau * .55) * (.4 + ciel) * (1. - feu * .7);
-  col += eclat * mat * (.35 + .65 * feu) * (.55 + .75 * uMouille);
-  // un corps : son bord prend la lampe d'un côté, la lune de l'autre
-  col += lisere * corps + clair * corps * pow(max(0., dot(pente, normalize(uLune.xy))), 1.4) * .8 * (1. - feu * .55);
+  float somme = max(chaud + froid, .0001);
   // la brume, plus épaisse loin des lampes
-  if (uBrume > 0.) {
-    vec2 p = monde * .0011;
-    float n = texture(uBruit, p + uTemps * vec2(.0022, .0009)).z * .58 + texture(uBruit, p * 2.3 - uTemps * vec2(.0036, .0006)).z * .42;
-    n = (n - .5) * 2.7 + .5;
-    float b = smoothstep(.42, 1.05, n) * uBrume * (1. - feu * .8) * (r.b > .495 ? .4 : 1.); // elle ne cache pas ce qui vient
-    col = mix(col, uTeinteBrume * (lum * .85 + .1), b);
-  }
-  c = vec4(col * CLAIR, 1.);
+  vec2 p = monde * .0011;
+  float n = texture(uBruit, p + uTemps * vec2(.0022, .0009)).z * .58 + texture(uBruit, p * 2.3 - uTemps * vec2(.0036, .0006)).z * .42;
+  float brume = smoothstep(.42, 1.05, (n - .5) * 2.7 + .5) * uBrume;
+  clarte = vec4(lum * .8, 1.);
+  sens = vec4(dir.xy / (somme * ${PENTE_MAX}) + .5, dir.z / somme, ciel);
+  part = vec4(chaud * .5, froid * .5, haut / somme, brume);
 }`;
 
-/** La ville vue de l'autre rive : le ciel, son soleil mort, les nuages, et l'eau qui renvoie tout. */
-export const FRAGMENT_VILLE = `${TETE}
+/** La scène d'encre et de pierre, prise dans la lumière. Seuls l'eau et le bord des corps regardent chaque lampe une à une. */
+export const FRAGMENT_LUMIERE = `${TETE}
 #define CLAIR ${ECHELLE_CLAIR.toFixed(3)}
 in vec2 uv;
 uniform sampler2D uScene;
+uniform sampler2D uRelief;
+uniform sampler2D uClarte;
+uniform sampler2D uSens;
+uniform sampler2D uPart;
+uniform sampler2D uBruit;
+uniform vec4 uVue;       // coin et taille de la fenêtre, en unités du monde
+uniform vec4 uCadre;     // où tombe la fenêtre dans la carte de lumière : décalage, étendue
+uniform vec3 uNuit;
+uniform vec3 uLune;      // d'où vient la lune
+uniform vec3 uRase;      // à mi-chemin de la lune et de l'œil
+uniform float uTemps;
+uniform vec3 uTeinteBrume;
+uniform float uMouille;
+uniform vec3 uChaud;
+uniform vec3 uFroid;
+uniform int uNb;
+uniform vec4 uFeux[${FEUX}];
+uniform vec4 uTeintes[${FEUX}];
+out vec4 c;
+void main() {
+  vec4 a = textureLod(uScene, uv, 0.);
+  vec3 r = textureLod(uRelief, uv, 0.).rgb;
+  vec2 q = uCadre.xy + uv * uCadre.zw;
+  vec3 lum = textureLod(uClarte, q, 0.).rgb * 1.25;
+  vec4 s = textureLod(uSens, q, 0.);
+  vec4 k = textureLod(uPart, q, 0.);
+  float corps = max(0., r.b - .5) * 2.;
+  float lustre = r.b < .5 ? r.b * 2. : 0.;
+  float eau = smoothstep(.88, .92, lustre);
+  float somme = (k.r + k.g) * 2.;
+  vec2 monde = uVue.xy + uv * uVue.zw;
+  vec2 pente = (r.rg - .5) * 2.;
+  if (dot(pente, pente) < .0004) pente = vec2(0.);
+  if (eau > 0.) {
+    // une flaque frissonne
+    vec4 o = textureLod(uBruit, monde * vec2(.012, .02) + uTemps * vec2(.016, .011), 0.);
+    pente += (o.xy - .5) * .22 * eau;
+  }
+  vec3 N = normalize(vec3(pente * 1.15, 1.));
+  // ce que la nuit donne, et ce que les lampes ajoutent
+  float feu = clamp(dot(max(vec3(0.), lum - uNuit), vec3(1.2, .8, .2)), 0., 1.);
+  float cote = clamp(dot(N, uLune) / uLune.z, .5, 1.7);
+  vec3 D = vec3((s.xy - .5) * ${PENTE_MAX}, s.z);
+  float mele = clamp(somme * 1.6, 0., 1.) * feu;
+  float sens = mix(1., mix(cote, clamp(dot(N, D), 0., 2.4), mele), .92);
+  vec3 col = a.rgb * lum * sens * 1.1;
+  // l'encre et les ombres boivent la lumière
+  float mat = smoothstep(.03, .22, dot(a.rgb, vec3(.3, .55, .15)));
+  vec3 clair = uNuit * 1.5 + .12;
+  vec3 eclat = vec3(0.);
+  if (lustre > 0.) {
+    // la lune accroche l'arête des pavés et des tuiles
+    float x = max(0., dot(N, uRase));
+    x *= x; x *= x; x *= x; x *= x; x *= x;
+    col += clair * mat * x * lustre * (.26 + .6 * uMouille) * (1. - eau * .55) * (.4 + s.a) * (1. - feu * .7);
+    // la pierre luit sous la lampe qui domine ; entre deux lampes, elle hésite et s'éteint
+    vec3 M = vec3(D.xy * max(k.b, .34), k.b);
+    float net = dot(M, M);
+    vec3 L = M * inversesqrt(max(net, 1e-4));
+    float e = max(0., dot(N, normalize(L + vec3(0., .18, 1.))));
+    e *= e; float e8 = e * e; e8 *= e8;
+    // juste sous la lampe, tout brillerait d'un coup : on garde le dessin de la pierre
+    eclat = (uChaud * k.r + uFroid * k.g) * 2. * e8 * e8 * e8 * e * min(1., net * net) * (1. - .72 * smoothstep(.45, .95, L.z)) * lustre * .9 * (1. - eau);
+  }
+  if (somme > .002 && (eau > 0. || corps > .02)) {
+    vec3 lisere = vec3(0.);
+    for (int i = 0; i < ${FEUX}; i++) {
+      if (i >= uNb) break;
+      vec4 f = uFeux[i];
+      vec3 vers = vec3(f.xy - monde, f.z);
+      float att = clamp(1. - length(vers.xy) / f.w, 0., 1.);
+      att *= att * uTeintes[i].a;
+      if (att <= .002) continue;
+      if (eau > 0.) {
+        vec3 H = normalize(normalize(vers) + vec3(0., .18, 1.));
+        // sur l'eau, la lampe s'étire vers celui qui regarde
+        float trainee = exp(-abs(vers.x) * .055) * smoothstep(0., 30., 30. - vers.y) * (.35 + 5.85 * N.x * N.x);
+        eclat += uTeintes[i].rgb * att * eau * (pow(max(0., dot(N, H)), 150.) * 2.5 + trainee * .55);
+      } else lisere += uTeintes[i].rgb * att * pow(max(0., dot(pente, normalize(vers.xy + vec2(0., -14.)))), 1.5) * 2.6;
+    }
+    // un corps : son bord prend la lampe
+    col += lisere * corps;
+  }
+  col += eclat * mat * (.35 + .65 * feu) * (.55 + .75 * uMouille);
+  // et de l'autre côté, la lune
+  if (corps > .02) col += clair * corps * pow(max(0., dot(pente, normalize(uLune.xy))), 1.4) * .8 * (1. - feu * .55);
+  // la brume ne cache pas ce qui vient
+  col = mix(col, uTeinteBrume * (lum * .85 + .1), k.a * (1. - feu * .8) * (r.b > .495 ? .4 : 1.));
+  c = vec4(col * CLAIR, 1.);
+}`;
+
+/** Le ciel de la ville, son soleil mort et ses nuages. Il bouge si lentement qu'on ne le repeint que quelques fois par seconde. */
+export const FRAGMENT_CIEL = `${TETE}
+in vec2 uv;
 uniform sampler2D uBruit;
 uniform vec2 uTaille;
 uniform float uEau;      // la ligne d'eau, en pixels
@@ -290,7 +359,6 @@ uniform float uUnite;    // pixels par unité de la ville
 uniform vec3 uSoleil;    // centre et rayon, en pixels
 uniform float uChaud;    // sa couronne : froide, puis chaude à mesure que la ville se rallume
 uniform float uJour;
-uniform float uEclat;    // part des fenêtres allumées
 uniform float uTemps;
 out vec4 c;
 float hasard(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -338,14 +406,33 @@ vec3 ciel(vec2 p) {
   col = mix(col, eclaire * (.82 + .3 * trait), nuage * (d < 1. ? .5 : .62));
   return col;
 }
+void main() { c = vec4(ciel(uv * uTaille) * .5, 1.); }`;
+
+/** La ville vue de l'autre rive : elle se pose sur son ciel, et l'eau renvoie tout. */
+export const FRAGMENT_VILLE = `${TETE}
+#define CLAIR ${ECHELLE_CLAIR.toFixed(3)}
+in vec2 uv;
+uniform sampler2D uScene;
+uniform sampler2D uCiel;
+uniform sampler2D uBruit;
+uniform vec2 uTaille;
+uniform float uEau;
+uniform float uUnite;
+uniform float uJour;
+uniform float uEclat;    // part des fenêtres allumées
+uniform float uTemps;
+out vec4 c;
 vec3 tout(vec2 p) {
-  vec4 s = textureLod(uScene, clamp(p / uTaille, 0., 1.), 0.);
+  vec2 q = clamp(p / uTaille, 0., 1.);
+  vec4 s = textureLod(uScene, q, 0.);
   float m = max(s.r, max(s.g, s.b));
-  return ciel(p) * (1. - s.a) + s.rgb * (1. + .8 * smoothstep(.72, 1., m));
+  return textureLod(uCiel, q, 0.).rgb * 2. * (1. - s.a) + s.rgb * (1. + .8 * smoothstep(.72, 1., m));
 }
 void main() {
   vec2 p = uv * uTaille;
   float prof = (p.y - uEau) / uUnite;
+  // plus bas, le quai cache tout
+  if (prof > 110.) { c = vec4(0., 0., 0., 1.); return; }
   vec2 u = p / uUnite;
   vec3 col;
   if (prof < 0.) col = tout(p);
@@ -382,7 +469,7 @@ void main() {
   c = vec4(col * CLAIR, 1.);
 }`;
 
-/** Ce qui déborde de clarté, réduit de moitié. */
+/** Ce qui déborde de clarté, réduit au quart : quatre lectures y couvrent seize pixels. */
 export const FRAGMENT_SEUIL = `${TETE}
 in vec2 uv;
 uniform sampler2D uImage;
@@ -434,6 +521,7 @@ uniform sampler2D uBruit;
 uniform vec2 uTaille;
 uniform float uTemps;
 uniform float uDebord;
+uniform float uSeuil;
 uniform float uCadre;
 uniform float uGrain;
 uniform vec3 uOmbres;
@@ -461,7 +549,9 @@ void main() {
     col.r = textureLod(uImage, q + s, 0.).r;
     col.b = textureLod(uImage, q - s, 0.).b;
   }
-  col = (col + textureLod(uHalo, q, 0.).rgb * uDebord) * 2.;
+  // le cœur d'une lueur, puis ce qui en déborde
+  vec3 coeur = col * smoothstep(uSeuil, uSeuil * 2., max(col.r, max(col.g, col.b)));
+  col = (col + (coeur + textureLod(uHalo, q, 0.).rgb * .86) * uDebord) * 2.;
   // les clairs s'arrondissent au lieu de brûler, et gardent leur teinte
   float m = max(col.r, max(col.g, col.b));
   if (m > .62) {

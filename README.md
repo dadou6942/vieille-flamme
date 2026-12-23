@@ -25,6 +25,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 13. Les objets | Armes, équipement, cartes, talents, onglets, coffre et personnage : soixante-cinq illustrations en volume à la place des icônes au trait | En ligne (1.5) |
 | 14. Le mouvement | Un héros articulé et son écharpe, des ombres qui brûlent en mourant, un temps propre à chaque quartier, des oiseaux qui s’envolent | En ligne (1.6) |
 | 15. La finition | Une nuit interrompue se reprend, un vrai chargement, des passages d’un lieu à l’autre, une icône peinte, les licences, une image pour les liens | En ligne (2.0) |
+| 16. La vitesse | La même image pour deux à trois fois moins de travail, une finesse qui suit le téléphone et s’en souvient, une mesure qui dit où part le temps | En ligne (2.1) |
 
 ## Jouer
 
@@ -212,7 +213,7 @@ Le jeu était dessiné par le canevas du navigateur : de beaux traits, mais à p
 
 - **Un pinceau qui imite l’autre** (`gl/pinceau.ts`). Il a les gestes du canevas (tracés, traits, dégradés, découpes) mais remplit des triangles et les envoie par paquets : une quinzaine d’appels pour une rue pleine. Tout le code de dessin marche avec l’un ou l’autre, sans savoir lequel il tient.
 - **Le relief se lit dans la gravure.** Un trait d’encre est un creux, une pierre claire est une bosse : à la première apparition d’une image, un nuanceur en tire la pente et la matière. Les toits ont en plus leurs versants, les silhouettes s’arrondissent vers leurs bords.
-- **La lumière part vraiment des lampes** (`FRAGMENT_LUMIERE`). Douze à la fois, plus la lune : elle accroche l’arête des pavés, dore le bord des ombres du bon côté, traîne sur l’eau et les flaques. La brume et les nuages passent dessus, mais jamais sur ce qui attaque.
+- **La lumière part vraiment des lampes** (`FRAGMENT_LAMPES`, puis `FRAGMENT_LUMIERE`). Douze à la fois, plus la lune : elle accroche l’arête des pavés, dore le bord des ombres du bon côté, traîne sur l’eau et les flaques. La brume et les nuages passent dessus, mais jamais sur ce qui attaque.
 - **Les ombres portées sont les silhouettes elles-mêmes**, couchées au sol à l’opposé de chaque lampe.
 - **Ce qui brille déborde** (halos en cascade), et les clairs s’arrondissent au lieu de virer au blanc. La clarté médiane de la rue est la même qu’en 1.3, vérifiée sur captures dans les cinq quartiers.
 - **L’accueil a un ciel** : couronne du soleil mort, nuages gravés, étoiles, et la ville reflétée dans le fleuve.
@@ -220,6 +221,17 @@ Le jeu était dessiné par le canevas du navigateur : de beaux traits, mais à p
 - `?rendu=gl` et `?rendu=2d` forcent l’un ou l’autre. La mesure de fluidité dit lequel a servi.
 
 Deux idées écartées : un moteur tout fait (Pixi, Phaser), qui aurait demandé de refaire tous les dessins pour les mêmes nuanceurs à écrire ; et des lumières calculées à la définition de l’écran, invisibles à l’œil sous le flou de la lanterne.
+
+### La vitesse
+
+Mesurée sur un iPhone, la 2.0.1 ne tenait que 37 images par seconde en pleine qualité, avec 20 ombres comme avec 300 : ce n’était pas le jeu qui coûtait, mais chaque pixel de l’écran. La 1.3, au canevas, en tenait 60. La 2.1 rend la même image pour deux à trois fois moins de travail, dans la rue comme à l’accueil. La comparaison est faite sur une carte imitée par le processeur : le gain exact sur un téléphone se lit avec la mesure des réglages.
+
+- **Ce qui est doux se calcule en petit.** Clarté, direction des lampes, nuages et brume tiennent dans une carte vingt fois plus petite que l’écran, posée sur la même grille que la carte de lumière, donc immobile au sol. Chaque pixel la lit au lieu d’interroger douze lampes. Seuls l’eau et le bord des silhouettes les regardent encore une à une, parce que cela se verrait.
+- **Les halos partent du quart de l’écran**, et le cœur des lueurs est repris à pleine finesse au moment de l’étalonnage.
+- **Rien de « flat » dans le pinceau.** Ces valeurs qui ne varient pas d’un bout à l’autre d’une forme obligent Safari à réécrire chaque paquet dans une étape de calcul à part. Une valeur ordinaire, identique aux trois sommets, dit la même chose.
+- **On ne peint que ce qui se voit** : l’eau du port par bandes, au lieu d’un plein écran sous toute la ville ; celle de l’accueil jusqu’au quai seulement ; le ciel de l’accueil six fois par seconde, ses nuages n’avançant que d’un pixel ou deux ; et presque rien quand le jeu est en pause.
+- **La finesse suit le téléphone** (`rendu/finesse.ts`). Cinq crans, de 2,2 à 1,2 pixels par point. Si quarante images traînent, le jeu va droit au cran qu’il faut, puis vérifie que cela a servi : un téléphone en économie d’énergie, bridé à 30 images, garde sa belle image. Le cran qui tient est retenu ; un autre jour, on en regagne un, et une nouvelle version repart du plus beau.
+- **La mesure parle davantage** : trois finesses, puis le temps de chaque étape de l’image. Elle s’arrêtait aussi de jouer au premier niveau gagné ; c’est corrigé.
 
 ### Les illustrations
 
@@ -298,7 +310,6 @@ Une fois la rue éclairée, les menus faisaient pauvre : des icônes au trait bl
 
 - **La Fausse lampe** fait douter des lueurs qui guident vers les vraies. On la reconnaît : sa lueur cligne, celle des autres jamais.
 - **Son et installation hors ligne** en version simple : quand la vie baisse, le monde s’étouffe et un cœur se met à battre.
-- **Définition adaptative** : si le téléphone peine, le jeu réduit la finesse de l’image avant de perdre en fluidité.
 - **Code en français**, comme le jeu. Les identifiants ont gardé les premiers noms, voir *Les noms* plus haut.
 - **Rien n’est emprunté** à un autre jeu : dessins, icônes, textes et sons sont produits par le code de ce dépôt. Seules exceptions, deux polices sous licence libre OFL : *IM Fell English* d’Igino Marini et *Bricolage Grotesque* de Mathieu Triay (licences dans `public/licences/`).
 

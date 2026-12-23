@@ -3,7 +3,8 @@ import { K, peindreHalo, POINT, POINT_FROID, RAYON_MAX, type CarteLumiere, type 
 import type { Pinceau } from '../outils';
 import { matiereDe, type Matiere } from './matiere';
 import {
-  ECHELLE_CLAIR, FEUX, FRAGMENT_AGRANDIR, FRAGMENT_FINALE, FRAGMENT_LUMIERE, FRAGMENT_REDUIRE, FRAGMENT_RELIEF, FRAGMENT_SEUIL, FRAGMENT_VILLE, ONDES, programme, SOMMET_PLEIN,
+  ECHELLE_CLAIR, FEUX, FRAGMENT_AGRANDIR, FRAGMENT_CIEL, FRAGMENT_FINALE, FRAGMENT_LAMPES, FRAGMENT_LUMIERE, FRAGMENT_REDUIRE, FRAGMENT_RELIEF, FRAGMENT_SEUIL, FRAGMENT_VILLE, ONDES, programme,
+  SOMMET_PLEIN,
 } from './nuances';
 import { ImageGL, PinceauGL, Surface, type Texture } from './pinceau';
 
@@ -61,16 +62,21 @@ class Passe {
     return this;
   }
 
-  peindre(cible: WebGLFramebuffer | null, l: number, h: number): void {
+  /** `ajouter` : par-dessus ce qui y est déjà. Sinon on efface d'abord : la carte n'a pas à relire l'image d'avant. */
+  peindre(cible: WebGLFramebuffer | null, l: number, h: number, ajouter = false): void {
     const { gl } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, cible);
     gl.viewport(0, 0, l, h);
+    if (!ajouter) gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }
 
 const AMBRE_FEU = [1, 0.72, 0.36] as const;
 const FROID_FEU = [0.55, 0.76, 1] as const;
+
+/** Clarté à partir de laquelle une couleur déborde. */
+const SEUIL = 0.36;
 
 interface Feu { x: number; y: number; z: number; r: number; force: number; froid: boolean }
 
@@ -81,10 +87,12 @@ class LumiereGL implements CarteLumiere {
   gy = 0;
   readonly nuit: [number, number, number] = [0, 0, 0];
   feux: Feu[] = [];
+  /** Même grille que la carte : la clarté adoucie, d'où elle vient, et la brume. */
+  lampes: Surface | null = null;
   private readonly tampon: Surface;
 
   constructor(private readonly m: MoteurGL) {
-    this.tampon = m.surface(RAYON_MAX * 2 * K, RAYON_MAX * 2 * K, 1, false);
+    this.tampon = m.surface(RAYON_MAX * 2 * K, RAYON_MAX * 2 * K);
   }
 
   ouvrir(gx: number, gy: number, l: number, h: number, ambiance: readonly [number, number, number]): void {
@@ -92,7 +100,9 @@ class LumiereGL implements CarteLumiere {
     const hh = Math.ceil(h * K) + 2;
     if (this.surface?.width !== w || this.surface.height !== hh) {
       this.m.jeter(this.surface);
-      this.surface = this.m.surface(w, hh, 1, false);
+      this.surface = this.m.surface(w, hh);
+      this.m.jeter(this.lampes);
+      this.lampes = this.m.surface(w, hh, 3);
     }
     this.gx = Math.floor(gx * K) / K;
     this.gy = Math.floor(gy * K) / K;
@@ -122,7 +132,7 @@ class LumiereGL implements CarteLumiere {
 
   cuire(x: number, y: number, r: number, murs: readonly Rect[]): Fanal {
     const taille = Math.ceil(r * 2 * K);
-    const s = this.m.surface(taille, taille, 1, false);
+    const s = this.m.surface(taille, taille);
     this.peindre(s, x, y, r, murs);
     this.m.pinceau.viser(this.surface);
     return { toile: s, taille, x, y };
@@ -233,7 +243,10 @@ export class MoteurGL {
   private scene: Surface | null = null;
   private claire: Surface | null = null;
   private halos: Surface[] = [];
-  private passes!: Record<'relief' | 'lumiere' | 'seuil' | 'reduire' | 'agrandir' | 'finale' | 'ville', Passe>;
+  /** Le ciel de la ville, et ce qu'il montrait. */
+  private ciel: Surface | null = null;
+  private cielVu: number[] = [];
+  private passes!: Record<'relief' | 'lampes' | 'lumiere' | 'seuil' | 'reduire' | 'agrandir' | 'finale' | 'ciel' | 'ville', Passe>;
   private attente: HTMLCanvasElement[] = [];
   private maximum = 4096;
   private vide!: WebGLVertexArrayObject;
@@ -242,6 +255,9 @@ export class MoteurGL {
   private w = 1;
   private h = 1;
   private vue = { gx: 0, gy: 0, l: 1, h: 1 };
+  /** Pour la mesure seulement : le temps de chaque étape, en faisant attendre la carte à chacune. */
+  chrono: Map<string, number> | null = null;
+  private depuis = 0;
 
   private constructor(private readonly gl: WebGL2RenderingContext, toile: HTMLCanvasElement) {
     toile.addEventListener('webglcontextlost', (e) => {
@@ -259,7 +275,7 @@ export class MoteurGL {
   static ouvrir(toile: HTMLCanvasElement, force = false): MoteurGL | null {
     try {
       if (!force && emulee()) return null;
-      const gl = toile.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: true, powerPreference: 'high-performance' });
+      const gl = toile.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
       return gl ? new MoteurGL(gl, toile) : null;
     } catch (e) {
       console.warn('Carte graphique inutilisable', e);
@@ -273,7 +289,7 @@ export class MoteurGL {
     this.maximum = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     this.textures = new WeakMap();
     this.vivants.clear();
-    this.scene = this.claire = null;
+    this.scene = this.claire = this.ciel = null;
     this.halos = [];
     this.vide = gl.createVertexArray()!;
     this.bruit = gl.createTexture()!;
@@ -281,8 +297,9 @@ export class MoteurGL {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, bruiter());
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     this.passes = {
-      relief: new Passe(gl, FRAGMENT_RELIEF), lumiere: new Passe(gl, FRAGMENT_LUMIERE), seuil: new Passe(gl, FRAGMENT_SEUIL),
-      reduire: new Passe(gl, FRAGMENT_REDUIRE), agrandir: new Passe(gl, FRAGMENT_AGRANDIR), finale: new Passe(gl, FRAGMENT_FINALE), ville: new Passe(gl, FRAGMENT_VILLE),
+      relief: new Passe(gl, FRAGMENT_RELIEF), lampes: new Passe(gl, FRAGMENT_LAMPES), lumiere: new Passe(gl, FRAGMENT_LUMIERE), seuil: new Passe(gl, FRAGMENT_SEUIL),
+      reduire: new Passe(gl, FRAGMENT_REDUIRE), agrandir: new Passe(gl, FRAGMENT_AGRANDIR), finale: new Passe(gl, FRAGMENT_FINALE),
+      ciel: new Passe(gl, FRAGMENT_CIEL), ville: new Passe(gl, FRAGMENT_VILLE),
     };
     this.pinceau = new PinceauGL(gl, (s) => this.texture(s), this.bruit);
     this.lumiere = new LumiereGL(this);
@@ -295,13 +312,16 @@ export class MoteurGL {
     if (w < 2) return;
     this.jeter(this.scene);
     this.jeter(this.claire);
+    this.jeter(this.ciel);
+    this.ciel = null;
     for (const s of this.halos) this.jeter(s);
-    this.scene = this.surface(w, h, 2, true);
-    this.claire = this.surface(w, h, 1, true, true);
+    this.scene = this.surface(w, h, 2);
+    this.claire = this.surface(w, h, 1, true);
     this.claire.echelle = ECHELLE_CLAIR;
     this.halos = [];
-    for (let i = 1; i <= 6; i++) {
-      const s = this.surface(Math.max(4, w >> i), Math.max(4, h >> i), 1, false, true);
+    // ce qui déborde est flou : un seizième des pixels lui suffit
+    for (let i = 2; i <= 6; i++) {
+      const s = this.surface(Math.max(4, w >> i), Math.max(4, h >> i), 1, true);
       this.halos.push(s);
       if (Math.min(s.width, s.height) < 16) break;
     }
@@ -321,23 +341,17 @@ export class MoteurGL {
     return t;
   }
 
-  surface(l: number, h: number, nb: 1 | 2, pochoir: boolean, fin = false): Surface {
+  /** `nb` images d'un coup : une seule, une scène et son relief, ou les trois cartes des lampes. `fin` : la première a dix bits par couleur. */
+  surface(l: number, h: number, nb: 1 | 2 | 3 = 1, fin = false): Surface {
     const { gl } = this;
     const L = Math.ceil(l);
     const H = Math.ceil(h);
-    const textures = Array.from({ length: nb }, () => this.nouvelle(L, H, fin));
+    const textures = Array.from({ length: nb }, (_, i) => this.nouvelle(L, H, fin && !i));
     const tampon = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, tampon);
     textures.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
-    let rb: WebGLRenderbuffer | null = null;
-    if (pochoir) {
-      rb = gl.createRenderbuffer();
-      gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.STENCIL_INDEX8, L, H);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, rb);
-    }
     gl.drawBuffers(textures.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
-    return new Surface(textures[0]!, tampon, L, H, nb, textures[1] ?? null, rb);
+    return new Surface(textures[0]!, tampon, L, H, nb, textures[1] ?? null, textures[2] ?? null);
   }
 
   jeter(s: Surface | null): void {
@@ -346,6 +360,7 @@ export class MoteurGL {
     gl.deleteFramebuffer(s.tampon);
     gl.deleteTexture(s.tex);
     if (s.relief) gl.deleteTexture(s.relief);
+    if (s.tierce) gl.deleteTexture(s.tierce);
     if (s.pochoir) gl.deleteRenderbuffer(s.pochoir);
   }
 
@@ -427,7 +442,7 @@ export class MoteurGL {
       const tex = this.nouvelle(W * 2 + 4, H);
       gl.bindFramebuffer(gl.FRAMEBUFFER, tampon);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-      v = { brut: this.surface(W, H, 1, true), tampon, pret: new ImageGL({ tex, u: W / (W * 2 + 4), v: 1, relief: true }, W, H) };
+      v = { brut: this.surface(W, H), tampon, pret: new ImageGL({ tex, u: W / (W * 2 + 4), v: 1, relief: true }, W, H) };
       this.vivants.set(nom, v);
     }
     const c = this.pinceau;
@@ -442,9 +457,24 @@ export class MoteurGL {
 
   // ───────────────────────── une image ─────────────────────────
 
+  /** Fin d'une étape, pour la mesure : la carte termine tout ce qu'on lui a confié, puis on lit l'heure. */
+  etape(nom: string): void {
+    if (!this.chrono) return;
+    const { gl } = this;
+    this.pinceau.vider();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    const t = performance.now();
+    if (nom) this.chrono.set(nom, (this.chrono.get(nom) ?? 0) + t - this.depuis);
+    this.depuis = t;
+  }
+
   /** La scène commence. */
   commencer(gx: number, gy: number, l: number, h: number): Pinceau {
     this.vue = { gx, gy, l, h };
+    if (this.ciel) {
+      this.jeter(this.ciel);
+      this.ciel = null;
+    }
     for (let i = 0; i < 3 && this.attente.length; i++) this.texture(this.attente.shift()!);
     this.pinceau.temps = this.temps;
     this.pinceau.appels = 0;
@@ -468,11 +498,24 @@ export class MoteurGL {
     const c = this.pinceau;
     c.vider();
     this.neutre();
-    this.passes.ville.prendre().image('uScene', this.scene!.tex).image('uBruit', this.bruit).v('uTaille', this.w, this.h).v('uTemps', this.temps)
-      .v('uEau', v.eau).v('uUnite', v.unite).v('uSoleil', ...v.soleil).v('uChaud', v.chaud).v('uJour', v.jour).v('uEclat', v.eclat)
+    this.repeindreCiel(v);
+    this.passes.ville.prendre().image('uScene', this.scene!.tex).image('uCiel', this.ciel!.tex).image('uBruit', this.bruit).v('uTaille', this.w, this.h).v('uTemps', this.temps)
+      .v('uEau', v.eau).v('uUnite', v.unite).v('uJour', v.jour).v('uEclat', v.eclat)
       .peindre(this.claire!.tampon, this.w, this.h);
     c.viser(this.claire);
     return c;
+  }
+
+  /** Les nuages avancent d'un ou deux pixels par seconde : le ciel ne se repeint que six fois dans ce temps, ou quand le cadre bouge. */
+  private repeindreCiel(v: Panorama): void {
+    const vu = [v.eau, v.unite * 200, ...v.soleil, v.chaud * 100, v.jour * 200];
+    const change = vu.some((x, i) => Math.abs(x - (this.cielVu[i] ?? 1e9)) > 0.3);
+    if (this.ciel && !change && Math.abs(this.temps - this.cielVu[vu.length]!) < 1 / 6) return;
+    this.ciel ??= this.surface(this.w, this.h, 1, true);
+    this.cielVu = [...vu, this.temps];
+    this.passes.ciel.prendre().image('uBruit', this.bruit).v('uTaille', this.w, this.h).v('uTemps', this.temps)
+      .v('uEau', v.eau).v('uUnite', v.unite).v('uSoleil', ...v.soleil).v('uChaud', v.chaud).v('uJour', v.jour)
+      .peindre(this.ciel.tampon, this.w, this.h);
   }
 
   /** Prend la scène dans la lumière. Ce qu'on peint ensuite brille par soi-même. */
@@ -493,14 +536,22 @@ export class MoteurGL {
       T.set([...(f.froid ? FROID_FEU : AMBRE_FEU), f.force], i * 4);
     });
     this.neutre();
-    const lune = [-0.54, -0.48, 0.691];
+    const lune = [-0.54, -0.48, 0.691] as const;
+    const rase = Math.hypot(lune[0], lune[1], lune[2] + 1);
+    const petit = L.lampes!;
+    this.passes.lampes.prendre().image('uCarte', S.tex).image('uBruit', this.bruit)
+      .v('uMonde', L.gx, L.gy, S.width / K, S.height / K).v('uPasCarte', 1 / S.width, 1 / S.height).v('uNuit', ...L.nuit).v('uTemps', this.temps)
+      .v('uBrume', this.richesse ? climat.brume : 0).entier('uNb', feux.length).liste('uFeux', 4, F).liste('uTeintes', 4, T)
+      .peindre(petit.tampon, petit.width, petit.height);
+    this.etape('lampes');
     this.passes.lumiere.prendre()
-      .image('uScene', this.scene!.tex).image('uRelief', this.scene!.relief!).image('uCarte', S.tex).image('uBruit', this.bruit)
+      .image('uScene', this.scene!.tex).image('uRelief', this.scene!.relief!).image('uClarte', petit.tex).image('uSens', petit.relief!).image('uPart', petit.tierce!).image('uBruit', this.bruit)
       .v('uVue', gx, gy, l, h).v('uCadre', ((gx - L.gx) * K) / S.width, ((gy - L.gy) * K) / S.height, (l * K) / S.width, (h * K) / S.height)
-      .v('uPasCarte', 1 / S.width, 1 / S.height).v('uNuit', ...L.nuit).v('uLune', ...lune).v('uTemps', this.temps)
-      .v('uBrume', this.richesse ? climat.brume : 0).v('uTeinteBrume', ...climat.teinteBrume).v('uMouille', climat.mouille)
+      .v('uNuit', ...L.nuit).v('uLune', ...lune).v('uRase', lune[0] / rase, lune[1] / rase, (lune[2] + 1) / rase).v('uTemps', this.temps)
+      .v('uTeinteBrume', ...climat.teinteBrume).v('uMouille', climat.mouille).v('uChaud', ...AMBRE_FEU).v('uFroid', ...FROID_FEU)
       .entier('uNb', feux.length).liste('uFeux', 4, F).liste('uTeintes', 4, T)
       .peindre(this.claire!.tampon, this.w, this.h);
+    this.etape('lumière');
     c.viser(this.claire);
     return c;
   }
@@ -513,9 +564,9 @@ export class MoteurGL {
     const { gl } = this;
     const { reduire, agrandir, seuil, finale } = this.passes;
     const claire = this.claire!;
-    const n = this.richesse === 2 ? this.halos.length : this.richesse ? 4 : 0;
+    const n = this.richesse === 2 ? this.halos.length : this.richesse ? 3 : 0;
     if (n) {
-      seuil.prendre().image('uImage', claire.tex).v('uPas', 0.5 / claire.width, 0.5 / claire.height).v('uSeuil', 0.36).peindre(this.halos[0]!.tampon, this.halos[0]!.width, this.halos[0]!.height);
+      seuil.prendre().image('uImage', claire.tex).v('uPas', 1 / claire.width, 1 / claire.height).v('uSeuil', SEUIL).peindre(this.halos[0]!.tampon, this.halos[0]!.width, this.halos[0]!.height);
       for (let i = 1; i < n; i++) {
         const a = this.halos[i - 1]!;
         reduire.prendre().image('uImage', a.tex).v('uPas', 0.75 / a.width, 0.75 / a.height).peindre(this.halos[i]!.tampon, this.halos[i]!.width, this.halos[i]!.height);
@@ -524,10 +575,11 @@ export class MoteurGL {
       gl.blendFunc(gl.ONE, gl.ONE);
       for (let i = n - 1; i > 0; i--) {
         const a = this.halos[i]!;
-        agrandir.prendre().image('uImage', a.tex).v('uPas', 0.5 / a.width, 0.5 / a.height).v('uForce', 0.86).peindre(this.halos[i - 1]!.tampon, this.halos[i - 1]!.width, this.halos[i - 1]!.height);
+        agrandir.prendre().image('uImage', a.tex).v('uPas', 0.5 / a.width, 0.5 / a.height).v('uForce', 0.86).peindre(this.halos[i - 1]!.tampon, this.halos[i - 1]!.width, this.halos[i - 1]!.height, true);
       }
       gl.disable(gl.BLEND);
     }
+    this.etape('halos');
     for (const o of this.ondes) o.t += dt;
     this.ondes = this.ondes.filter((o) => o.t < o.duree);
     const s = this.w / this.vue.l;
@@ -537,9 +589,10 @@ export class MoteurGL {
       O.set([(o.x - this.vue.gx) * s, (o.y - this.vue.gy) * s, o.r * s * (1 - (1 - t) ** 2.4), o.force * s * (1 - t) ** 1.5], i * 4);
     });
     finale.prendre().image('uImage', claire.tex).image('uHalo', (n ? this.halos[0]! : claire).tex).image('uBruit', this.bruit)
-      .v('uTaille', this.w, this.h).v('uTemps', this.temps % 10).v('uDebord', n ? 0.34 : 0).v('uCadre', cadre).v('uGrain', 0.028)
+      .v('uTaille', this.w, this.h).v('uTemps', this.temps % 10).v('uDebord', n ? 0.34 : 0).v('uSeuil', SEUIL).v('uCadre', cadre).v('uGrain', 0.028)
       .v('uOmbres', ...climat.ombres).v('uClairs', ...climat.clairs).entier('uNb', Math.min(ONDES, this.ondes.length)).liste('uOndes', 4, O)
       .peindre(null, this.w, this.h);
+    this.etape('finale');
     c.viser(null);
     return c;
   }

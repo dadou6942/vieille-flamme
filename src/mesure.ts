@@ -1,11 +1,20 @@
 import { PAS, Partie } from './moteur/partie';
 import type { Rendu } from './rendu/rendu';
 
-/** Les paliers de l'essai : tant d'ombres, à telle définition, pendant tant de secondes. */
-export const PALIERS = [
-  { ombres: 20, qualite: 2, duree: 6 }, { ombres: 150, qualite: 2, duree: 7 },
-  { ombres: 300, qualite: 2, duree: 9 }, { ombres: 300, qualite: 0, duree: 8 },
-] as const;
+interface Palier {
+  ombres: number;
+  /** Part du chemin entre l'image la plus belle (0) et l'image allégée (1). */
+  finesse: number;
+  duree: number;
+  /** On chronomètre chaque étape de l'image, au lieu de compter les images. */
+  etapes?: boolean;
+}
+
+/** Les paliers de l'essai : tant d'ombres, à telle finesse, pendant tant de secondes. */
+export const PALIERS: readonly Palier[] = [
+  { ombres: 20, finesse: 0, duree: 5 }, { ombres: 150, finesse: 0, duree: 5 }, { ombres: 300, finesse: 0, duree: 6 },
+  { ombres: 300, finesse: 0.5, duree: 5 }, { ombres: 300, finesse: 1, duree: 5 }, { ombres: 300, finesse: 0, duree: 4, etapes: true },
+];
 
 /** Ce que l'écran annonce : de quoi comprendre une bande vide ou une image étirée. */
 function releverEcran(): string {
@@ -35,12 +44,15 @@ export class Mesure {
   private t = 0;
   private images: number[] = [];
   private readonly lignes: string[] = [];
-  private readonly qualite: number;
+  private readonly habituel: number;
+  private chrono: Map<string, number> | null = null;
+  private calcul = 0;
+  private prises = 0;
   private premiere = true;
   fini = false;
 
   constructor(private readonly rendu: Rendu) {
-    this.qualite = rendu.qualite;
+    this.habituel = rendu.cran;
     const p = this.partie;
     Object.assign(p.niveaux, { lanterne: 6, encensoir: 6, cierges: 6 });
     this.regler();
@@ -55,8 +67,8 @@ export class Mesure {
   }
 
   private regler(): void {
-    this.rendu.qualite = PALIERS[this.palier]!.qualite;
-    this.rendu.redimensionner();
+    const P = PALIERS[this.palier]!;
+    this.rendu.regler(Math.round(P.finesse * (this.rendu.crans.length - 1)));
     this.premiere = true;
   }
 
@@ -78,11 +90,21 @@ export class Mesure {
       p.faireNaitre(i % 9 ? 'rampant' : 'moucheur', p.joueur.x + Math.cos(a) * d, p.joueur.y + Math.sin(a) * d);
     }
     const tour = this.palier * 2 + this.t * 0.6;
-    for (let n = Math.min(4, Math.max(1, Math.round(dt / PAS))); n > 0; n--) p.avancer(PAS, { x: Math.cos(tour), y: Math.sin(tour) });
+    const debut = performance.now();
+    for (let n = Math.min(4, Math.max(1, Math.round(dt / PAS))); n > 0; n--) {
+      p.avancer(PAS, { x: Math.cos(tour), y: Math.sin(tour) });
+      p.phase = 'jeu'; // un niveau gagné arrêterait tout : ici, personne ne choisit
+    }
     for (const e of p.relever()) this.rendu.recevoir(e, p);
+    // les premières images d'un palier ne comptent pas là non plus
+    if (P.etapes && !this.chrono && this.t > 0.5) this.chrono = this.rendu.chronometrer(true);
+    if (this.chrono) {
+      this.calcul += performance.now() - debut;
+      this.prises++;
+    }
     this.rendu.dessiner(p, 1, Math.min(0.1, dt), null);
     if (this.t < P.duree) return;
-    this.lignes.push(this.dire(P));
+    this.lignes.push(P.etapes ? this.detailler() : this.dire(P));
     this.images = [];
     this.t = 0;
     this.palier++;
@@ -95,16 +117,30 @@ export class Mesure {
     const q = (k: number): number => 1000 * (t[Math.min(t.length - 1, Math.floor(t.length * k))] ?? 0);
     const moyenne = t.reduce((a, b) => a + b, 0) / Math.max(1, t.length);
     const lentes = t.filter((d) => d > 1 / 45).length;
-    return `${P.ombres} ombres${P.qualite < 2 ? ', image allégée' : ''} : ${(1 / moyenne).toFixed(0)} images/s, médiane ${q(0.5).toFixed(1)} ms, 95 % sous ${q(0.95).toFixed(1)} ms, ${Math.round((100 * lentes) / Math.max(1, t.length))} % lentes`;
+    return `${P.ombres} ombres${P.finesse ? (P.finesse < 1 ? ', image moyenne' : ', image allégée') : ''} (${this.rendu.taille}) : ${(1 / moyenne).toFixed(0)} images/s, médiane ${q(0.5).toFixed(1)} ms, 95 % sous ${q(0.95).toFixed(1)} ms, ${Math.round((100 * lentes) / Math.max(1, t.length))} % lentes`;
+  }
+
+  /** Ce que coûte chaque étape d'une image. Attendre la carte a son propre prix : on le retire. */
+  private detailler(): string {
+    if (!this.chrono || !this.prises) return 'étapes : inconnues sans carte graphique';
+    const n = this.prises;
+    const attente = (this.chrono.get('attente') ?? 0) / n;
+    let somme = 0;
+    const dits = [...this.chrono].filter(([k]) => k !== 'attente').map(([k, t]) => {
+      const v = Math.max(0, t / n - attente);
+      somme += v;
+      return `${k} ${v.toFixed(1)}`;
+    });
+    return `étapes en ms, ${PALIERS[this.palier]!.ombres} ombres (${this.rendu.taille}, ${n} images) : ${dits.join(', ')} ; total ${somme.toFixed(1)}, attente ${attente.toFixed(1)}, règles du jeu ${(this.calcul / n).toFixed(1)}`;
   }
 
   arreter(): void {
     this.fini = true;
-    this.rendu.qualite = this.qualite;
-    this.rendu.redimensionner();
+    this.rendu.chronometrer(false);
+    this.rendu.regler(this.habituel);
   }
 
   get texte(): string {
-    return [`MESURE de Noctambre ${__VERSION__}`, releverEcran(), ...this.lignes, `image : ${this.rendu.moteur}, définition habituelle : ${this.qualite} sur 2`].join('\n');
+    return [`MESURE de Noctambre ${__VERSION__}`, releverEcran(), ...this.lignes, `image : ${this.rendu.moteur}, finesse habituelle : cran ${this.habituel + 1} sur ${this.rendu.crans.length}`].join('\n');
   }
 }

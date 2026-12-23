@@ -2,7 +2,7 @@ import earcut from 'earcut';
 import type { Pinceau } from '../outils';
 import { couleur, ranger } from './couleur';
 import { Degrade } from './nuanciers';
-import { FRAGMENT_PINCEAU, programme, SOMMET_PINCEAU, UNITES } from './nuances';
+import { FRAGMENT_EAU, FRAGMENT_PINCEAU, programme, SOMMET_PINCEAU, UNITES } from './nuances';
 
 /** Une image qui vit dans la carte graphique : on y peint, puis on la pose ailleurs. */
 export class Surface {
@@ -10,9 +10,11 @@ export class Surface {
   echelle = 1;
 
   constructor(
-    readonly tex: WebGLTexture, readonly tampon: WebGLFramebuffer, readonly width: number, readonly height: number, readonly nb: 1 | 2,
-    /** La seconde image, quand la scène garde son relief. */
-    readonly relief: WebGLTexture | null = null, readonly pochoir: WebGLRenderbuffer | null = null,
+    readonly tex: WebGLTexture, readonly tampon: WebGLFramebuffer, readonly width: number, readonly height: number, readonly nb: 1 | 2 | 3,
+    /** La seconde image, quand la scène garde son relief ; et la troisième, pour la carte des lampes. */
+    readonly relief: WebGLTexture | null = null, readonly tierce: WebGLTexture | null = null,
+    /** Il ne vient qu'à la première découpe qui en a besoin : l'emporter à chaque passe coûte. */
+    public pochoir: WebGLRenderbuffer | null = null,
   ) {}
 }
 
@@ -113,17 +115,19 @@ export class PinceauGL implements Pinceau {
   private masque = false;
 
   private readonly prog: WebGLProgram;
+  private readonly progEau: WebGLProgram;
+  private readonly lieux: Record<'commun' | 'eau', { cible: WebGLUniformLocation | null; echelle: WebGLUniformLocation | null; temps: WebGLUniformLocation | null }>;
+  /** Le paquet en cours est de l'eau. */
+  private onde = false;
   private readonly vao: WebGLVertexArrayObject;
   private readonly vbo: WebGLBuffer;
   private readonly ibo: WebGLBuffer;
-  private readonly uCible: WebGLUniformLocation | null;
-  private readonly uTemps: WebGLUniformLocation | null;
-  private readonly uEchelle: WebGLUniformLocation | null;
   private readonly nuancier: WebGLTexture;
   private readonly rangs = new Map<string, number>();
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly textureDe: (s: HTMLCanvasElement) => Texture, private readonly bruit: WebGLTexture) {
     this.prog = programme(gl, SOMMET_PINCEAU, FRAGMENT_PINCEAU);
+    this.progEau = programme(gl, SOMMET_PINCEAU, FRAGMENT_EAU);
     this.vao = gl.createVertexArray()!;
     this.vbo = gl.createBuffer()!;
     this.ibo = gl.createBuffer()!;
@@ -137,9 +141,10 @@ export class PinceauGL implements Pinceau {
     gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, pas, 16);
     gl.vertexAttribIPointer(3, 4, gl.UNSIGNED_BYTE, pas, 20);
     gl.bindVertexArray(null);
-    this.uCible = gl.getUniformLocation(this.prog, 'uCible');
-    this.uTemps = gl.getUniformLocation(this.prog, 'uTemps');
-    this.uEchelle = gl.getUniformLocation(this.prog, 'uEchelle');
+    const lieux = (p: WebGLProgram) => ({ cible: gl.getUniformLocation(p, 'uCible'), echelle: gl.getUniformLocation(p, 'uEchelle'), temps: gl.getUniformLocation(p, 'uTemps') });
+    this.lieux = { commun: lieux(this.prog), eau: lieux(this.progEau) };
+    gl.useProgram(this.progEau);
+    gl.uniform1i(gl.getUniformLocation(this.progEau, 'uBruit'), UNITES + 1);
     gl.useProgram(this.prog);
     for (let i = 0; i < UNITES; i++) gl.uniform1i(gl.getUniformLocation(this.prog, `T${i}`), i);
     gl.uniform1i(gl.getUniformLocation(this.prog, 'uNuancier'), UNITES);
@@ -183,6 +188,7 @@ export class PinceauGL implements Pinceau {
     if (this.cible?.nb === 2) {
       gl.clearBufferfv(gl.COLOR, 0, [r, v, b, a]);
       gl.clearBufferfv(gl.COLOR, 1, [0.5, 0.5, 0, 1]);
+      if (this.cible.pochoir) gl.clearBufferiv(gl.STENCIL, 0, [0]);
     } else {
       gl.clearColor(r, v, b, a);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -645,7 +651,7 @@ export class PinceauGL implements Pinceau {
   /** De l'eau vivante : le nuanceur la peint, en coordonnées du monde pour qu'elle ne suive pas la caméra. */
   eau(x: number, y: number, l: number, h: number, force = 1): void {
     const { a, b, c, d, e, f } = this;
-    this.place(4, 6);
+    this.place(4, 6, true);
     const o = Math.round(force * 255);
     const col = (o | (o << 8) | (o << 16) | (o << 24)) >>> 0;
     const quoi = (GENRE.eau << 8) | (1 << 24);
@@ -749,6 +755,16 @@ export class PinceauGL implements Pinceau {
     }
     const { gl } = this;
     this.masque = false;
+    if (!this.cible) {
+      console.warn('À l’écran, on ne découpe que des rectangles droits');
+      return;
+    }
+    if (!this.cible.pochoir) {
+      this.cible.pochoir = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, this.cible.pochoir);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.STENCIL_INDEX8, this.cible.width, this.cible.height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, this.cible.pochoir);
+    }
     gl.clearStencil(0);
     gl.clear(gl.STENCIL_BUFFER_BIT);
     gl.enable(gl.STENCIL_TEST);
@@ -821,11 +837,12 @@ export class PinceauGL implements Pinceau {
   }
 
   /** Fait de la place, et change de paquet si la façon de mêler les couleurs change. */
-  private place(sommets: number, indices: number): void {
+  private place(sommets: number, indices: number, onde = false): void {
     const M = MODES[this.globalCompositeOperation];
     if (!M) throw new Error(`Mélange inconnu : ${this.globalCompositeOperation}`);
-    if (M[0] !== this.mode || this.ns + sommets > MAX_SOMMETS || this.ni + indices > MAX_INDICES) this.vider();
+    if (M[0] !== this.mode || onde !== this.onde || this.ns + sommets > MAX_SOMMETS || this.ni + indices > MAX_INDICES) this.vider();
     this.mode = M[0];
+    this.onde = onde;
   }
 
   private sommet(x: number, y: number, u: number, v: number, col: number, quoi: number): void {
@@ -855,12 +872,15 @@ export class PinceauGL implements Pinceau {
       return;
     }
     const { gl } = this;
-    gl.useProgram(this.prog);
+    // entre-temps, une surface a pu naître et prendre la place
+    this.reprendre();
+    gl.useProgram(this.onde ? this.progEau : this.prog);
+    const u = this.onde ? this.lieux.eau : this.lieux.commun;
     gl.bindVertexArray(this.vao);
     // dans une surface, la première ligne est en haut ; à l'écran, elle est en bas
-    gl.uniform4f(this.uCible, 2 / this.l, this.cible ? 2 / this.h : -2 / this.h, -1, this.cible ? -1 : 1);
-    gl.uniform1f(this.uTemps, this.temps);
-    gl.uniform1f(this.uEchelle, this.cible?.echelle ?? 1);
+    gl.uniform4f(u.cible, 2 / this.l, this.cible ? 2 / this.h : -2 / this.h, -1, this.cible ? -1 : 1);
+    if (this.onde) gl.uniform1f(u.temps, this.temps);
+    gl.uniform1f(u.echelle, this.cible?.echelle ?? 1);
     // les places libres aussi : une image restée là pourrait être celle où l'on peint
     for (let i = 0; i < UNITES; i++) {
       gl.activeTexture(gl.TEXTURE0 + i);

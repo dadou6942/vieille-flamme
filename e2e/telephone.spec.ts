@@ -25,6 +25,13 @@ async function doigt(page: Page) {
   };
 }
 
+/** Un doigt ne choisit pas en moins d'un tiers de seconde : le jeu ignore exprès les touches si rapides. */
+async function choisir(page: Page, carte = '.carte'): Promise<void> {
+  await expect(page.locator(carte).first()).toBeVisible();
+  await page.waitForTimeout(380);
+  await page.locator(carte).first().tap();
+}
+
 async function commencer(page: Page): Promise<void> {
   const erreurs: string[] = [];
   page.on('pageerror', (e) => erreurs.push(String(e)));
@@ -59,8 +66,7 @@ test('la barre de cire annonce le niveau, et se vide quand on choisit', async ({
   await expect(page.locator('.jauge.cire')).toHaveAttribute('aria-valuenow', '80');
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.cireRecue = 5; });
   await expect(page.getByRole('heading', { name: 'Niveau 2' })).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.locator('.carte').first().tap();
+  await choisir(page);
   await expect(page.getByLabel('Niveau 2', { exact: true })).toBeVisible();
   await expect(page.locator('.jauge.cire')).toHaveAttribute('aria-valuenow', '0');
 });
@@ -452,7 +458,7 @@ test('un coffre s’ouvre sur ses flammes, et une évolution se montre avant de 
   await expect(page.getByText('Deux flammes')).toBeVisible();
   for (const reste of ['Choisis, puis encore une', 'La dernière flamme du coffre']) {
     await expect(page.getByText(reste)).toBeVisible();
-    await page.locator('.carte').first().tap();
+    await choisir(page);
   }
   await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
   await page.evaluate(() => {
@@ -460,7 +466,7 @@ test('un coffre s’ouvre sur ses flammes, et une évolution se montre avant de 
     Object.assign(p.niveaux, { lanterne: 5, huile: 1 });
     p.cireRecue = 5;
   });
-  await page.locator('.carte.evolution').tap();
+  await choisir(page, '.carte.evolution');
   await expect(page.locator('.scene strong')).toHaveText('Phare du bout du monde');
   await page.waitForTimeout(1500);
   await page.locator('.scene').tap();
@@ -515,8 +521,7 @@ test('deux armes évoluées en réveillent une troisième', async ({ page }) => 
   });
   await expect(page.locator('.carte')).toHaveCount(3);
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.cireRecue = 0; });
-  await page.waitForTimeout(400);
-  await page.locator('.carte.evolution').first().tap();
+  await choisir(page, '.carte.evolution');
   await expect(page.getByText('Ton arme se souvient')).toBeVisible();
   await page.waitForTimeout(1500);
   await page.locator('.scene').tap();
@@ -676,4 +681,41 @@ test('à propos : ce que le jeu garde, et les licences lisibles sans quitter le 
   await expect(page.locator('.licence')).toContainText('ISC License');
   await page.getByRole('button', { name: 'Retour' }).tap();
   await expect(page.getByRole('heading', { name: 'À propos' })).toBeVisible();
+});
+
+test('un téléphone qui peine : l’image s’allège vite, puis s’en souvient', async ({ page }) => {
+  // une carte trop lente pour la pleine finesse : le temps d'une image suit le nombre de pixels peints
+  await page.addInitScript(() => {
+    const vraie = window.requestAnimationFrame.bind(window);
+    let t = 0;
+    window.requestAnimationFrame = (f) => vraie(() => {
+      const { width } = document.querySelector<HTMLCanvasElement>('#scene')!;
+      t = (t || performance.now()) + Math.max(16.7, 26 * (width / (2 * innerWidth)) ** 2);
+      f(t);
+    });
+  });
+  const largeur = (): Promise<number> => page.evaluate(() => document.querySelector<HTMLCanvasElement>('#scene')!.width / innerWidth);
+  await commencer(page);
+  await expect.poll(largeur, { timeout: 15_000 }).toBeLessThan(1.7);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('noctambre-finesse')), { timeout: 15_000 }).toMatch(/\|2\|/);
+  await page.reload();
+  await expect.poll(largeur).toBeLessThan(1.7);
+});
+
+test('en pause, l’image reste à l’écran sans être repeinte sans cesse', async ({ page }) => {
+  await commencer(page);
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.waitForTimeout(400);
+  const peintes = await page.evaluate(async () => {
+    const { rendu } = (window as unknown as { lampiste: { rendu: { dessiner(...a: unknown[]): void } } }).lampiste;
+    const vrai = rendu.dessiner.bind(rendu);
+    let n = 0;
+    rendu.dessiner = (...a) => { n++; vrai(...a); };
+    let images = 0;
+    await new Promise<void>((fin) => { const f = (): void => { if (++images < 60) requestAnimationFrame(f); else fin(); }; requestAnimationFrame(f); });
+    return n;
+  });
+  expect(peintes).toBeLessThan(6);
+  await page.getByRole('button', { name: 'Reprendre' }).tap();
+  await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
 });

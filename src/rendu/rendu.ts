@@ -25,6 +25,7 @@ import { Gare } from './gare';
 import { Jardins } from './jardins';
 import type { Lieu } from './lieu';
 import { CLIMAT_VILLE, CLIMATS } from './climats';
+import { CRANS, type Cran } from './finesse';
 import { CARTE } from './gl/matiere';
 import type { MoteurGL, Panorama } from './gl/moteur';
 import { PinceauGL, type ImageGL } from './gl/pinceau';
@@ -140,8 +141,8 @@ export class Rendu {
   hautLibre = JAUGES;
   /** Décalage vertical du cadre, en part de la hauteur : un peu plus de vue vers le haut. */
   private readonly cadrage = 0.045;
-  /** 2 = tout ; 1 = sans liserés ni ombres longues ; 0 = définition réduite. */
-  qualite = 2;
+  /** Finesse de l'image : 0, la plus belle. Voir `finesse.ts`. */
+  cran = 0;
 
   /** `gl` : le moteur de la carte graphique, s'il y en a une. */
   constructor(private toile: HTMLCanvasElement, private gl: MoteurGL | null = null) {
@@ -193,11 +194,36 @@ export class Rendu {
     return true;
   }
 
+  get crans(): readonly Cran[] {
+    return CRANS[this.gl ? 'carte' : 'canevas'];
+  }
+
+  /** 2 : tout. 1 : halos courts, sans liserés peints. 0 : ni brume, ni halos, ni ombres longues. */
+  private get qualite(): number {
+    return this.crans[this.cran]!.effets;
+  }
+
+  regler(cran: number): void {
+    this.cran = Math.max(0, Math.min(this.crans.length - 1, cran));
+    this.redimensionner();
+  }
+
+  /** Pour la mesure : le temps de chaque étape de l'image, en millisecondes cumulées. Rien à en dire sans carte graphique. */
+  chronometrer(oui: boolean): Map<string, number> | null {
+    if (!this.gl) return null;
+    return (this.gl.chrono = oui ? new Map() : null);
+  }
+
+  /** Taille de l'image peinte, en pixels. */
+  get taille(): string {
+    return `${this.toile.width}×${this.toile.height}`;
+  }
+
   redimensionner(): void {
     this.largeur = this.toile.clientWidth || window.innerWidth;
     this.hauteur = this.toile.clientHeight || window.innerHeight;
-    const plafond = this.qualite === 2 ? (this.gl ? 2.5 : 2) : this.qualite === 1 ? 1.6 : 1.2;
-    this.dpr = Math.min(window.devicePixelRatio || 1, plafond);
+    this.cran = Math.min(this.cran, this.crans.length - 1);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.crans[this.cran]!.definition);
     this.toile.width = Math.round(this.largeur * this.dpr);
     this.toile.height = Math.round(this.hauteur * this.dpr);
     if (this.gl) {
@@ -512,7 +538,10 @@ export class Rendu {
     this.entree = v?.geste === 'entree' ? 0.06 + 0.94 * borner(v.t / (v.duree * 0.75), 0, 1) ** 0.6 : (v?.leve ?? 1);
     if (gl) {
       gl.temps += dt;
+      gl.etape('');
+      gl.etape('attente');
       this.releverVivants(gl, p);
+      gl.etape('héros');
     }
 
     // ── cadre
@@ -547,6 +576,7 @@ export class Rendu {
     this.air.devant(c, this);
 
     // ── lumière
+    gl?.etape('scène');
     this.eclairer(p, alpha, jx, jy);
     const climat = CLIMATS[this.quartier.id];
     if (gl) {
@@ -570,6 +600,7 @@ export class Rendu {
     if (this.aube > 0) this.dessinerAube(c);
     // ── ce qui doit rester net : après les halos et l'étalonnage
     if (gl) {
+      gl.etape('lueurs');
       gl.finir(climat, dt);
       cadrer(c);
     }
@@ -602,6 +633,7 @@ export class Rendu {
     }
     if (pouce?.actif) this.dessinerPouce(c, pouce);
     gl?.pinceau.vider();
+    gl?.etape('traits nets');
   }
 
   /** Une ombre passe devant lui : on le montre quand même. On ne doit jamais le chercher des yeux. */
@@ -756,7 +788,19 @@ export class Rendu {
 
   private dessinerSol(c: Pinceau): void {
     const dehors = this.gx < 0 || this.gy < 0 || this.gx + this.vl > this.quartier.largeur || this.gy + this.vh > this.quartier.hauteur;
-    if (dehors && c instanceof PinceauGL) c.eau(this.gx, this.gy, this.vl, this.vh);
+    if (dehors && c instanceof PinceauGL) {
+      // l'eau là où on la voit : une bande par côté, qui passe un peu sous la margelle
+      const { largeur: L, hauteur: H } = this.quartier;
+      const M = 3;
+      const x1 = this.gx + this.vl;
+      const y1 = this.gy + this.vh;
+      const h0 = Math.max(this.gy, M);
+      const h1 = Math.min(y1, H - M);
+      if (this.gy < 0) c.eau(this.gx, this.gy, this.vl, M - this.gy);
+      if (y1 > H) c.eau(this.gx, H - M, this.vl, y1 - H + M);
+      if (this.gx < 0) c.eau(this.gx, h0, M - this.gx, h1 - h0);
+      if (x1 > L) c.eau(L - M, h0, x1 - L + M, h1 - h0);
+    }
     else if (dehors) {
       const derive = (this.horloge * 5) % 240;
       for (let y = Math.floor(this.gy / 240) * 240; y < this.gy + this.vh; y += 240) {

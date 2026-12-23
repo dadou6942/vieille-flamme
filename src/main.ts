@@ -20,6 +20,7 @@ import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
 import { VueCite } from './rendu/cite';
+import { Allure, finesseRetenue, retenirFinesse } from './rendu/finesse';
 import { CARTE } from './rendu/gl/matiere';
 import { MoteurGL } from './rendu/gl/moteur';
 import { carteSure } from './rendu/gl/prudence';
@@ -110,6 +111,10 @@ let mesure: Mesure | null = null;
 
 /** L'image allégée des réglages, telle qu'appliquée. */
 let allege = false;
+/** La finesse voulue : `?qualite=2` la plus belle, `1` au milieu, `0` allégée. Sinon, celle qui tenait la dernière fois. */
+rendu.regler(params.has('qualite') ? Math.round((rendu.crans.length - 1) * (1 - Number(params.get('qualite')) / 2)) : finesseRetenue());
+const nouvelleAllure = (): Allure => new Allure(rendu.crans, rendu.cran, retenirFinesse);
+let allure = nouvelleAllure();
 const mouvement = matchMedia('(prefers-reduced-motion: reduce)');
 const calme = (): boolean => save.reglages.calme || mouvement.matches;
 /** Applique les réglages, et ce que le téléphone demande de son côté. */
@@ -120,8 +125,8 @@ const accorder = (): void => {
   rendu.contours = contours;
   if (!params.has('qualite') && allege !== leger) {
     allege = leger;
-    rendu.qualite = leger ? 0 : 2;
-    rendu.redimensionner();
+    rendu.regler(leger ? rendu.crans.length - 1 : finesseRetenue());
+    allure = nouvelleAllure();
   }
   cite.mouvementReduit = doux;
   document.documentElement.toggleAttribute('data-calme', doux);
@@ -565,16 +570,17 @@ function observer(): void {
 
 // ───────── performances : on baisse la définition plutôt que la fluidité ─────────
 
-let lenteur = 0;
+let etatVu: Etat = 'seuil';
 function surveiller(dt: number): void {
-  if (etat !== 'jeu' || params.has('qualite')) return;
-  lenteur = Math.max(0, lenteur + (dt > 0.0215 ? dt : -dt * 1.5));
-  if (lenteur > 1.6 && rendu.qualite > 0) {
-    rendu.qualite--;
-    rendu.redimensionner();
-    lenteur = 0;
-  }
+  if (params.has('qualite') || allege) return;
+  if (allure.crans !== rendu.crans) allure = nouvelleAllure(); // la carte graphique a renoncé en route
+  if (etat !== etatVu) allure.reprendre();
+  etatVu = etat;
+  if ((etat === 'jeu' || etat === 'seuil') && allure.suivre(dt)) rendu.regler(allure.cran);
 }
+
+/** Images passées depuis que tout est à l'arrêt. */
+let figees = 0;
 
 /** L'air du moment. La boîte se tait quand la Nuit gagne, et entre la dernière lampe et le gardien. */
 function air(): Air {
@@ -591,7 +597,8 @@ function image(maintenant: number): void {
   const reel = Math.max(0, (maintenant - dernier) / 1000);
   const dt = Math.min(0.1, reel);
   dernier = maintenant;
-  if (ecran.mesurer()) rendu.redimensionner();
+  const retaille = ecran.mesurer();
+  if (retaille) rendu.redimensionner();
   rendu.hautLibre = JAUGES + ecran.haut;
   surveiller(dt);
 
@@ -647,7 +654,11 @@ function image(maintenant: number): void {
     mesure.avancer(reel);
     ui.suivreMesure(mesure.ombres, mesure.reste);
     if (mesure.fini) finirMesure();
-  } else rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null, dt);
+  } else {
+    // à l'arrêt, la même image reste à l'écran : la repeindre soixante fois par seconde ne ferait que chauffer le téléphone
+    figees = fige ? figees + 1 : 0;
+    if (figees < 10 || figees % 30 === 0 || retaille) rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null, dt);
+  }
   son.suivre(partie.vie / partie.stats.vieMax, etat === 'jeu', air(), {
     lampes: partie.nbAllumes, tenue: partie.reverberes.some((r) => r.enCours), phase: (partie.gardien ?? partie.mere)?.phase ?? 1, loin: etat === 'pause' || etat === 'choix',
   });
@@ -662,6 +673,7 @@ function tourner(maintenant: number): void {
     ratees = 0;
   } catch (e) {
     if (ratees++ === 0) reportError(e);
+    figees = 0; // même à l'arrêt, on réessaie aussitôt
     if (ratees > 40) {
       const enNuit = etat === 'jeu' || etat === 'pause' || etat === 'choix';
       etat = 'fin'; // quitter la page ne doit pas ranger de nouveau la nuit qui vient de tomber
@@ -691,14 +703,10 @@ document.addEventListener('visibilitychange', () => {
     son.endormir();
   } else {
     dernier = performance.now();
+    figees = 0; // au retour, l'écran peut avoir été vidé
     son.reprendre();
   }
 });
-
-if (params.has('qualite')) {
-  rendu.qualite = Number(params.get('qualite'));
-  rendu.redimensionner();
-}
 
 // les navigateurs n'ouvrent le son qu'après un geste : le premier toucher, où qu'il tombe
 document.addEventListener('click', () => son.reveiller(), { once: true });
