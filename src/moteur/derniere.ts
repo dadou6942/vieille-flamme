@@ -51,7 +51,12 @@ export class Derniere {
 
   /** Ce que la nuit envoie, comparé à une autre. */
   get debit(): number {
-    return (1 + DERNIERE.debit * this.compagnons.length) * (1 - DERNIERE.aide.debit * this.aide);
+    return 1 + DERNIERE.debit * this.compagnons.length;
+  }
+
+  /** Ce que valent les coups reçus. On ne retire pas d'ombres : ce serait retirer de la cire, donc des forces. */
+  get coups(): number {
+    return 1 - DERNIERE.aide.coups * this.aide;
   }
 
   /** Clarté du ciel, de 0 à 1. */

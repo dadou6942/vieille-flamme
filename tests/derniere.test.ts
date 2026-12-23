@@ -186,10 +186,19 @@ describe('la dernière nuit', () => {
     expect(p.rester()).toBe(false); // il n'y a plus de Nuit où rester
   });
 
-  it('après un échec, leurs lampes portent plus loin et la Nuit en envoie moins', () => {
+  it('après un échec, leurs lampes portent plus loin et les coups portent moins', () => {
     const [une, trois, vingt] = [nuit(0), nuit(3), nuit(20)].map((p) => p.derniere!);
     expect(trois!.lumiere).toBeGreaterThan(une!.lumiere);
-    expect(trois!.debit).toBeLessThan(une!.debit);
+    expect(trois!.debit).toBe(une!.debit); // moins d'ombres, ce serait moins de cire
+    const perdue = (veilles: number): number => {
+      const p = nuit(veilles);
+      const avant = p.vie;
+      p.joueur.repit = 0;
+      p.toucher(20, 0, 0);
+      return avant - p.vie;
+    };
+    expect(perdue(3)).toBeCloseTo(perdue(0) * 0.7);
+    expect(perdue(20)).toBeCloseTo(perdue(0) * 0.6);
     expect(vingt!.lumiere).toBe(nuit(DERNIERE.aide.essais).derniere!.lumiere);
   });
 

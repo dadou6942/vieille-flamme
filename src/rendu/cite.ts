@@ -107,7 +107,7 @@ export class VueCite {
     const f = this.fond!;
     c.drawImage(f.toile, -f.l / 2, -HAUT, f.l, f.h);
     this.prolonger(c, l / s / 2);
-    if (e.jour) this.dorer(c, e.jour);
+    if (e.jour) this.dorer(c, e.jour, l / s / 2);
     this.eclairer(c, e);
     this.peindreEau(c, l / s, (h - oy) / s, e);
     this.peindreQuai(c, l / s, (h - oy) / s, e.jour ?? 0, e.libre ?? false);
@@ -116,7 +116,7 @@ export class VueCite {
   }
 
   /** Le soleil passe sur les toits. */
-  private dorer(c: Pinceau, jour: number): void {
+  private dorer(c: Pinceau, jour: number, demi: number): void {
     const f = this.fond!;
     if (!this.dore) {
       const d = (this.dore = calque(f.l, f.h, 1));
@@ -131,12 +131,12 @@ export class VueCite {
     }
     c.globalAlpha = 0.34 * jour;
     c.drawImage(this.dore.toile, -f.l / 2, -HAUT, f.l, f.h);
+    this.prolonger(c, demi, this.dore);
     c.globalAlpha = 1;
   }
 
   /** Écran large : les faubourgs du bord se répètent, en miroir, jusqu'au bout de la rive. */
-  private prolonger(c: Pinceau, demi: number): void {
-    const f = this.fond!;
+  private prolonger(c: Pinceau, demi: number, f = this.fond!): void {
     const pas = MARGE - 40;
     const r = f.toile.width / f.l;
     const B = f.l / 2;

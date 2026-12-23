@@ -1,13 +1,16 @@
 /**
  * Mesure le temps de calcul et de dessin avec 300 ombres, processeur ralenti comme un téléphone.
- * Usage : npx tsx outils/charge.ts (la version construite doit être servie sur le port 4173)
+ * Usage : npx tsx outils/charge.ts [quartier] (la version construite doit être servie sur le port 4173, ou PORT)
  */
 import { chromium, devices } from '@playwright/test';
 
 const nav = await chromium.launch();
 const ctx = await nav.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 2, serviceWorkers: 'block' });
 const page = await ctx.newPage();
-await page.goto('http://localhost:4173/?essai&qualite=2&graine=5');
+const quartier = process.argv[2] ?? 'cendres';
+const connue = { nuits: 9, aubes: 3 };
+await page.addInitScript((s) => localStorage.setItem('dernier-lampiste', s), JSON.stringify({ version: 9, son: false, nuits: quartier === 'cendres' ? 0 : 40, lampes: quartier === 'cendres' ? 0 : 200, quartier, rues: { cendres: connue, canaux: connue, gare: connue, cloches: connue, jardins: connue } }));
+await page.goto(`http://localhost:${process.env.PORT ?? 4173}/?essai&qualite=2&graine=5`);
 await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
 await page.waitForTimeout(400);
 await page.evaluate('globalThis.__name = (f) => f'); // tsx annote les fonctions, le navigateur l'ignore

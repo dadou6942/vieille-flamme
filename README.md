@@ -85,7 +85,7 @@ npm run equilibrage  # des nuits jouées par un pilote automatique, en chiffres
 
 Deux outils ont besoin de la version construite, servie par `npm run preview` :
 `npx tsx outils/jouer.ts moyen 7 60` joue une vraie partie au toucher et range des captures dans `captures/` ;
-`npx tsx outils/charge.ts` mesure le jeu avec 300 ombres, trois armes évoluées et le Veilleur.
+`npx tsx outils/charge.ts gare` mesure un quartier (les Cendres sans précision) avec 300 ombres, trois armes évoluées et son gardien.
 
 `npx tsx outils/carriere.ts curieux 20` enchaîne vingt nuits avec la même sauvegarde : c’est l’outil pour régler le rythme de la progression.
 
@@ -205,7 +205,7 @@ Refaite après l’étape 3, qui la montrait vieillie : une seule police ancienn
 - **Une seule condition, tenue par toute la partie** : les 115 réverbères de la cité, et une aube dans chaque quartier. La feuille « Où aller » dit ce qui manque dès qu’un troisième quartier est ouvert, et l’accueil appelle quand c’est prêt.
 - **À chaque lampe, un habitant sort avec la sienne.** Il suit le Lampiste, sa lumière dissipe peu à peu ce qui s’approche, et rien ne l’attaque : il n’y a personne à protéger, on est seulement de moins en moins seul. Les Mimes, eux, s’allument enfin quand on passe.
 - **Les gardiens reviennent** un à un, en échos affaiblis, un par lampe ; le Veilleur Creux vient le dernier, entier. Le premier écho n’a que 13 % de sa vie : à 36 %, il tuait des joueurs qui n’avaient encore qu’une arme.
-- **Perdre rapproche.** Chaque essai perdu fait porter les lampes des habitants plus loin et envoie un peu moins d’ombres, quatre fois au plus. C’est la fin d’une histoire, pas un mur.
+- **Perdre rapproche.** Chaque essai perdu fait porter les lampes des habitants plus loin et rend les coups un peu moins durs, quatre fois au plus. La première idée était d’envoyer moins d’ombres : mesurée, elle n’aidait pas, car moins d’ombres, c’est moins de cire. Avec celle-ci, un joueur simulé sans équipement et qui n’esquive jamais passe d’une nuit gagnée sur 24 à 8 sur 24.
 - **Le dernier geste n’est pas un combat.** Le Veilleur rentré chez lui, les ombres se défont toutes seules, les armes se taisent, et il reste un poteau vide au milieu de la place. On s’y tient, comme sous tous les autres, et l’on y laisse sa lampe.
 - **Le soleil se rallume par le bord**, et il en reste un peu au-dessus de la cité pour toutes les parties suivantes. Il n’y a pas de mode « plus » ni de remise à zéro : les nuits restent ouvertes.
 

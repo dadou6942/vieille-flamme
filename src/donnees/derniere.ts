@@ -26,7 +26,7 @@ export const DERNIERE = {
     brulure: 0.34, brulureAncien: 0.1, poussee: 46,
   },
   /** Une nuit perdue ici n'est pas perdue : les autres reviennent mieux préparés. Par essai, jusqu'à `essais`. */
-  aide: { essais: 4, lumiere: 11, brulure: 0.07, debit: 0.09 },
+  aide: { essais: 4, lumiere: 11, brulure: 0.07, coups: 0.1 },
   /** Un Mime qu'on allume enfin. */
   mime: { portee: 120, lumiere: 120 },
 

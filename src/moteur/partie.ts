@@ -464,7 +464,7 @@ export class Partie {
       this.evenements.push({ type: 'pare', x: j.x, y: j.y });
       return true;
     }
-    this.vie -= perte * (1 + PROFONDEUR.degats * this.durete) * this.felees.reduce((k, id) => k + (FELEES[id].fragile ?? 0), 1) * (1 + BLANCHE.degats * this.minutesBlanches);
+    this.vie -= perte * (1 + PROFONDEUR.degats * this.durete) * this.felees.reduce((k, id) => k + (FELEES[id].fragile ?? 0), 1) * (1 + BLANCHE.degats * this.minutesBlanches) * (this.derniere?.coups ?? 1);
     this.evenements.push({ type: 'touche', perte, x, y, souffle });
     if (this.pouvoirs.ressac && this.attentes.ressac <= 0) {
       this.attentes.ressac = this.pouvoirs.ressac;

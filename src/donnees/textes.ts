@@ -198,7 +198,7 @@ export const TEXTES = {
     appel: 'Cette nuit, personne ne dort. On t’attend sur la Grand-Place.',
     promesse: 'Quand toute la cité sera rallumée.',
     lampes: (n: number): string => `Encore ${n} réverbère${n > 1 ? 's' : ''} à rallumer`,
-    aubes: (noms: string[]): string => `Il manque une aube : ${noms.join(', ')}`,
+    aubes: (noms: string[]): string => `Encore sans aube : ${noms.join(', ')}`,
     faite: (n: number): string => (n > 1 ? `Vue ${n} fois jusqu’au jour` : 'Vue jusqu’au jour'),
     defaite: 'Sur la place, personne n’a éteint. Ils t’attendent.',
     huile: 'Ils ont remis de l’huile. Leurs lampes portent plus loin.',
