@@ -22,6 +22,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 10. Les menus | Le départ au milieu de cinq onglets, une armoire rangée par place, un bourg qu’on tire jusqu’en haut pour le lire, un album | En ligne (1.2) |
 | 11. Les noms | Un nouveau titre, et tous les noms du jeu revus avec son premier joueur : simples dans les menus, plus rêveurs pour les objets et les lieux | En ligne (1.3) |
 | 12. La carte graphique | Les mêmes dessins, mais une vraie lumière : relief, ombres couchées, sol mouillé, brume, eau vivante, halos | En ligne (1.4) |
+| 13. Les objets | Armes, équipement, cartes, talents, onglets, coffre et personnage : soixante-cinq illustrations en volume à la place des icônes au trait | En ligne (1.5) |
 
 ## Jouer
 
@@ -217,6 +218,14 @@ Le jeu était dessiné par le canevas du navigateur : de beaux traits, mais à p
 - `?rendu=gl` et `?rendu=2d` forcent l’un ou l’autre. La mesure de fluidité dit lequel a servi.
 
 Deux idées écartées : un moteur tout fait (Pixi, Phaser), qui aurait demandé de refaire tous les dessins pour les mêmes nuanceurs à écrire ; et des lumières calculées à la définition de l’écran, invisibles à l’œil sous le flou de la lanterne.
+
+### Les illustrations
+
+Une fois la rue éclairée, les menus faisaient pauvre : des icônes au trait blanc, justes mais plates. Tout ce qu’on possède est maintenant peint en volume, avec la même lumière que la rue : l’ambre d’en haut à gauche, le bleu de la nuit d’en bas à droite.
+
+- **Rien n’est importé ni généré ailleurs.** `outils/illustrations/dessins.mjs` décrit chaque objet comme une pile de pièces : un tracé, une matière (laiton, cire, cuir, verre, drap, flamme), et une façon de prendre du volume (tourné, rembourré, plat, en fil). `atelier.js` en tire une hauteur, puis la lumière, les reflets et l’ombre des pièces entre elles. Chaque flamme dessinée éclaire ce qui l’entoure, et des hachures de graveur restent dans les creux.
+- **Peint une fois, avant.** `node outils/illustrations/peindre.mjs` refait la planche (`src/interface/illustrations.webp`, 560 Ko) en une quinzaine de secondes. Avec un nom de fichier et une liste (`… planche.png cloche,cle`), il ne fait qu’un aperçu. Le téléphone n’affiche que des images : rien à calculer.
+- **Ce qu’on n’a pas encore reste une silhouette**, à sa forme exacte. Le trait simple demeure là où il se lit mieux : flèches, réglages, places vides, lampes en haut de l’écran de jeu.
 
 ### La finition
 

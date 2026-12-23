@@ -26,7 +26,7 @@ import { ecranRecueil } from './recueil';
 import { fermerFeuille, ouvrirFeuille, repeindreFeuille } from './feuille';
 import { copierDepuis, ouvrirReglages, type ActionsReglages } from './reglages';
 import { sceneAccord, sceneCoffret, sceneEvolution } from './scenes';
-import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ECLAT, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, LUCIOLE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
+import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ECLAT, FILET, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_TALENTS, LAMPE, REVERBERE, LUCIOLE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
 import { VIGNETTES } from './vignettes';
 
@@ -299,7 +299,7 @@ export class Interface {
       <section class="ecran seuil">
         <header class="tete">
           <span class="puce" role="status" aria-label="${s.etincelles} ${TEXTES.atelier.monnaie}">${LUCIOLE}${s.etincelles}</span>
-          <span class="puce" aria-label="${TEXTES.cite.lampes(s.lampes)}">${LAMPE}${s.lampes}</span>
+          <span class="puce" aria-label="${TEXTES.cite.lampes(s.lampes)}">${REVERBERE}${s.lampes}</span>
           ${this.boutonSon()}
         </header>
         <h1>${TEXTES.titre}</h1>
@@ -426,7 +426,7 @@ export class Interface {
     const pret = IDS_HABITANTS.find((id) => demandePrete(s, id));
     if (pret) return ligne('neuf', C.attend(HABITANTS[pret].nom));
     const suivant = prochainMonument(s);
-    if (derniereOuverte(s) && !s.fin && s.quartier !== 'place') return `<button class="objectif neuf appel" data-place><span class="tuile">${LAMPE}</span><span class="dit">${TEXTES.derniere.appel}</span>${CHEVRON}</button>`;
+    if (derniereOuverte(s) && !s.fin && s.quartier !== 'place') return `<button class="objectif neuf appel" data-place><span class="tuile">${REVERBERE}</span><span class="dit">${TEXTES.derniere.appel}</span>${CHEVRON}</button>`;
     if (!suivant) return ligne('', s.fin ? TEXTES.derniere.apres : sansAube(s).length ? manqueAubes(s) : C.tout);
     const m = MONUMENTS[suivant];
     const avant = IDS_MONUMENTS[IDS_MONUMENTS.indexOf(suivant) - 1];
@@ -683,7 +683,7 @@ export class Interface {
         <div class="filet">${FILET}</div>
         <p class="phrase">${texte}</p>
         <dl class="bilan">
-          <div><dt>${LAMPE}${b.lampes}</dt><dd>${p.nbAllumes} / ${p.reverberes.length}</dd></div>
+          <div><dt>${REVERBERE}${b.lampes}</dt><dd>${p.nbAllumes} / ${p.reverberes.length}</dd></div>
           <div><dt>${HORLOGE}${b.temps}</dt><dd>${duree(p.temps)}</dd></div>
           <div><dt>${OMBRE}${b.ombres}</dt><dd>${p.bilan.ombres}</dd></div>
           <div><dt>${ECHELON}${b.niveau}</dt><dd>${p.niveau}</dd></div>

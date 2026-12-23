@@ -1,7 +1,7 @@
 import { ACCORDS, type IdAccord } from '../donnees/accords';
 import { ARMES, type IdArme } from '../donnees/armes';
 import { TEXTES } from '../donnees/textes';
-import { COFFRE, FLAMMECHE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES } from './icones';
+import { COFFRE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_OFFRES } from './icones';
 import { el } from './outils';
 
 const RAYONS = `<svg class="rayons" viewBox="-100 -100 200 200" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<path d="M0-${i % 2 ? 58 : 52}L${i % 2 ? 2.4 : 5}-${i % 2 ? 84 : 98}H-${i % 2 ? 2.4 : 5}z" transform="rotate(${i * 22.5})" fill="currentColor"/>`).join('')}</svg>`;
@@ -67,7 +67,7 @@ export function sceneCoffret(n: number, calme: boolean, suite: () => void): HTML
       <span class="foyer">
         ${RAYONS}
         <span class="coffre-dessin">${COFFRE}</span>
-        <span class="flammes">${Array.from({ length: n }, (_, i) => `<i style="--i:${i - (n - 1) / 2};--k:${i}">${FLAMMECHE}</i>`).join('')}</span>
+        <span class="flammes">${Array.from({ length: n }, (_, i) => `<i style="--i:${i - (n - 1) / 2};--k:${i}">${ICONES_OFFRES.flamme}</i>`).join('')}</span>
       </span>
       <strong>${TEXTES.flammes[n - 1]}</strong>
     </button>`), calme ? 0.3 : 0.5, calme ? 1 : 1.75 + n * 0.3, suite);

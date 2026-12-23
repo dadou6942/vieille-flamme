@@ -6,7 +6,7 @@ import { TEXTES } from '../donnees/textes';
 import { avanceeDe, demandeDe, demandePrete, estRevenu, fontesPossibles, monumentAllume, monumentsPrets, presagesOuverts, prochainMonument } from '../moteur/cite';
 import type { Sauvegarde } from '../sauvegarde';
 import { suivreLeDoigt } from './gestes';
-import { COCHE, FENETRE_NOIRE, HAUSSE, ICONES, LAMPE, LUCIOLE, PORTRAITS } from './icones';
+import { COCHE, FENETRE_NOIRE, HAUSSE, ICONES, REVERBERE, LUCIOLE, PORTRAITS } from './icones';
 import { vignette } from './objets';
 import { el } from './outils';
 
@@ -99,7 +99,7 @@ export function ecranCite(s: Sauvegarde, actions: ActionsCite, malle: () => void
     const allumes = IDS_MONUMENTS.filter((id) => monumentAllume(s, id)).length;
     const m = suivant && MONUMENTS[suivant];
     e.replaceChildren(
-      el(`<header class="tete"><h2>${C.titre}</h2><span class="puce" aria-label="${C.lampes(s.lampes)}">${LAMPE}${s.lampes}</span></header>`),
+      el(`<header class="tete"><h2>${C.titre}</h2><span class="puce" aria-label="${C.lampes(s.lampes)}">${REVERBERE}${s.lampes}</span></header>`),
       el(`
         <div class="plan">
           <header class="poignee">
