@@ -1,4 +1,5 @@
 import { ARMES, IDS_ARMES, type IdArme } from '../donnees/armes';
+import { BUTS, IDS_BUTS, type IdBut } from '../donnees/buts';
 import { CARNET } from '../donnees/carnet';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type BilanNuit, type Don, type FicheDemande, type IdHabitant, type IdMonument } from '../donnees/cite';
 import type { TypeEnnemi } from '../donnees/ennemis';
@@ -110,6 +111,25 @@ export const lieuOuvert = (s: Pick<Sauvegarde, 'lampes' | 'rues'>, id: IdLieu): 
 export const quartiersOuverts = (s: Pick<Sauvegarde, 'lampes' | 'rues'>): IdQuartier[] => IDS_QUARTIERS.filter((id) => quartierOuvert(s, id));
 /** Ouvert, mais on n'y est jamais allé. */
 export const quartierNeuf = (s: Sauvegarde, id: IdQuartier): boolean => id !== 'cendres' && quartierOuvert(s, id) && s.rues[id].nuits === 0;
+
+// ───────────────────────── ce que la nuit demande ─────────────────────────
+
+export const butOuvert = (s: Pick<Sauvegarde, 'nuits'>, id: IdBut): boolean => s.nuits >= BUTS[id].ouverture;
+export const butsOuverts = (s: Pick<Sauvegarde, 'nuits'>): IdBut[] => IDS_BUTS.filter((id) => butOuvert(s, id));
+/** Ouvert, mais on n'en a jamais vécu. */
+export const butNeuf = (s: Pick<Sauvegarde, 'nuits' | 'buts'>, id: IdBut): boolean => id !== 'ronde' && butOuvert(s, id) && s.buts[id].nuits === 0;
+/** Ce que la prochaine nuit demandera vraiment : la première et la dernière n'ont que leur forme à elles. */
+export const butDe = (s: Pick<Sauvegarde, 'nuits' | 'quartier' | 'but'>): IdBut => (s.nuits === 0 || s.quartier === 'place' ? 'ronde' : s.but);
+
+/** Compte une nuit qui vient de finir, et choisit la suivante : une aube mène à un autre but, une nuit perdue se retente. */
+export function tournerBut(s: Pick<Sauvegarde, 'nuits' | 'but' | 'buts'>, vecu: IdBut, aube: boolean): void {
+  s.buts[vecu].nuits++;
+  if (aube) s.buts[vecu].aubes++;
+  const ouverts = butsOuverts(s);
+  const neuf = ouverts.find((id) => BUTS[id].ouverture === s.nuits && butNeuf(s, id));
+  if (neuf) s.but = neuf; // il vient de s'ouvrir : on le propose tout de suite
+  else if (aube) s.but = ouverts.find((id) => butNeuf(s, id)) ?? ouverts[(ouverts.indexOf(vecu) + 1) % ouverts.length]!;
+}
 
 // ───────────────────────── la malle ─────────────────────────
 

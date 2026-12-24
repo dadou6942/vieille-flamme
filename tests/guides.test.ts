@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { QUARTIERS, type IdLieu } from '../src/donnees/quartier';
-import { Partie } from '../src/moteur/partie';
-import { appuyer, ecarter, seVoit, type Vue } from '../src/rendu/reperes';
+import { IDS_BUTS } from '../src/donnees/buts';
+import { IDS_QUARTIERS, QUARTIERS, type IdLieu } from '../src/donnees/quartier';
+import { PAS, Partie } from '../src/moteur/partie';
+import { appuyer, attentes, ecarter, seVoit, type Vue } from '../src/rendu/reperes';
 
 /** Un iPhone de 393×852 points, jauges et bande du haut comprises. */
 const ECH = 393 / 440;
@@ -41,6 +42,44 @@ describe('on n’est jamais perdu', () => {
       expect(montrees).toBeGreaterThan(places);
     });
   }
+
+  it.each(IDS_BUTS)('quoi que la nuit demande, on sait où aller à chaque instant : %s', (but) => {
+    for (const quartier of IDS_QUARTIERS) {
+      const p = new Partie(11, { quartier, nuits: 8, but });
+      const vus = new Set<string>();
+      const aube = (): boolean => p.phase === 'victoire';
+      const vivre = (secondes: number): void => {
+        for (let i = 0; i < secondes / PAS && !aube(); i++) {
+          if (p.phase === 'choix') p.choisir(p.choix[0]!);
+          p.vie = p.stats.vieMax;
+          p.avancer(PAS, { x: Math.sin(i / 30), y: Math.cos(i / 40) });
+          p.relever();
+          const { x, y } = p.joueur;
+          const l = attentes(p, x, y);
+          const chezElle = p.but?.id === 'escorte' && p.but.etape === 'rentree';
+          if (!chezElle && !p.silence && !aube()) expect(l.length, `${quartier}, ${p.nbAllumes} lampes, ${p.temps.toFixed(1)} s`).toBeGreaterThan(0);
+          for (const a of l) {
+            expect(Number.isFinite(a.x + a.y + a.vers.x + a.vers.y)).toBe(true);
+            vus.add(a.but);
+          }
+        }
+      };
+      vivre(1);
+      for (let i = 0; i < 5; i++) {
+        p.ruee = null;
+        p.allumer(i);
+        vivre(p.silence ? 5 : 1.5);
+        for (let k = 0; k < 12 && p.gardien; k++) {
+          p.blesser(p.gardien.e, 1e9, false); // il se referme entre deux phases
+          vivre(1);
+        }
+        if (!p.silence) p.ruee = null; // l'assaut est rompu : au siège, une jarre attend
+        vivre(1.5);
+      }
+      expect(vus).toContain('grand');
+      for (const b of { ronde: ['lampe'], escorte: ['lou', 'lampe', 'maison'], siege: ['candelabre', 'jarre'], chasse: ['pie'] }[but]) expect(vus, quartier).toContain(b);
+    }
+  });
 
   it('à Noyelune, le médaillon montre le pont, pas l’eau', () => {
     const p = new Partie(3, { quartier: 'canaux', nuits: 5 });

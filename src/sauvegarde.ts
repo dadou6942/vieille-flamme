@@ -1,5 +1,6 @@
 import type { NuitGravee } from './moteur/memoire';
 import { IDS_ARMES, type IdArme } from './donnees/armes';
+import { IDS_BUTS, type IdBut } from './donnees/buts';
 import { CARNET } from './donnees/carnet';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, type IdHabitant, type IdMonument } from './donnees/cite';
 import type { TypeEnnemi } from './donnees/ennemis';
@@ -11,9 +12,9 @@ import { IDS_QUARTIERS, type IdLieu, type IdQuartier } from './donnees/quartier'
 import { IDS_TALENTS, TALENTS, talentsVides, type RangsTalents } from './donnees/talents';
 import { INDICES, type IdIndice } from './donnees/textes';
 import { appuis, VERRES } from './donnees/vitrail';
-import { armesOuvertes, persoOuvert, presagesOuverts, lieuOuvert } from './moteur/cite';
+import { armesOuvertes, butOuvert, persoOuvert, presagesOuverts, lieuOuvert } from './moteur/cite';
 
-export const VERSION = 10;
+export const VERSION = 11;
 const CLE = 'dernier-lampiste';
 /** La partie remplacée par un code collé : de quoi revenir en arrière. */
 const CLE_AVANT = 'dernier-lampiste-avant';
@@ -70,6 +71,9 @@ export interface Sauvegarde {
   /** Où l'on compte descendre, et ce qu'on a vécu dans chaque quartier. */
   quartier: IdLieu;
   rues: Record<IdQuartier, { nuits: number; aubes: number }>;
+  /** Ce que demandera la prochaine nuit, et combien on en a vécu de chaque sorte. */
+  but: IdBut;
+  buts: Record<IdBut, { nuits: number; aubes: number }>;
   /** Verres posés à Sainte-Veille, par leur place. */
   vitrail: number[];
   /** Étoiles remises dans le ciel, et combien on en avait vu la dernière fois qu'on a levé la tête. */
@@ -92,12 +96,13 @@ const rienPorte = (): Sauvegarde['portes'] => Object.fromEntries(IDS_EMPLACEMENT
 const absents = (): Sauvegarde['habitants'] => Object.fromEntries(IDS_HABITANTS.map((id) => [id, { etape: 0, progres: 0, vu: false }])) as Sauvegarde['habitants'];
 
 const sansAubes = (): Sauvegarde['aubesDe'] => Object.fromEntries(IDS_PERSOS.map((id) => [id, 0])) as Sauvegarde['aubesDe'];
+const butsVides = (): Sauvegarde['buts'] => Object.fromEntries(IDS_BUTS.map((id) => [id, { nuits: 0, aubes: 0 }])) as Sauvegarde['buts'];
 const ruesVides = (): Sauvegarde['rues'] => Object.fromEntries(IDS_QUARTIERS.map((id) => [id, { nuits: 0, aubes: 0 }])) as Sauvegarde['rues'];
 
 export const sauvegardeVide = (): Sauvegarde => ({
   version: VERSION, son: true, reglages: reglagesDeBase(), nuits: 0, victoires: 0, record: 0, meilleurTemps: null, indicesVus: [],
   etincelles: 0, talents: talentsVides(), lampes: 0, arme: 'lanterne', perso: 'noctambre', aubesDe: sansAubes(), profondeurMax: 1, profondeur: 1,
-  malle: malleVide(), portes: rienPorte(), habitants: absents(), monuments: [], presage: null, quartier: 'cendres', rues: ruesVides(),
+  malle: malleVide(), portes: rienPorte(), habitants: absents(), monuments: [], presage: null, quartier: 'cendres', rues: ruesVides(), but: 'ronde', buts: butsVides(),
   vitrail: [], etoiles: [], etoilesVues: 0, carnet: {}, armesAube: [], blanche: 0, fin: 0, veilles: 0,
 });
 
@@ -143,6 +148,12 @@ const MIGRATIONS: Record<number, (s: Brut) => Brut> = {
   8: (s) => s,
   // les habitants peuvent porter la lampe : jusque-là, toutes les aubes étaient celles du Noctambre
   9: (s) => ({ ...s, aubesDe: { noctambre: nombre(s.victoires, 0) } }),
+  // les nuits ont plusieurs buts : toutes celles d'avant étaient des rondes, et le premier des nouveaux est proposé d'abord
+  10: (s) => {
+    const rues = Object.values((s.rues ?? {}) as Record<string, Brut | null>);
+    const somme = (k: string): number => rues.reduce((n, r) => n + nombre(r?.[k], 0), 0);
+    return { ...s, but: 'escorte', buts: { ronde: { nuits: somme('nuits'), aubes: somme('aubes') } } };
+  },
 };
 
 /** Lit une sauvegarde, même abîmée ou ancienne. Ne lève jamais d'erreur. */
@@ -189,6 +200,11 @@ export function decoder(texte: string | null): Sauvegarde {
     const lu = objet(objet(s.rues)[id]);
     rues[id] = { nuits: Math.floor(nombre(lu.nuits, 0)), aubes: Math.floor(nombre(lu.aubes, 0)) };
   }
+  const buts = butsVides();
+  for (const id of IDS_BUTS) {
+    const lu = objet(objet(s.buts)[id]);
+    buts[id] = { nuits: Math.floor(nombre(lu.nuits, 0)), aubes: Math.floor(nombre(lu.aubes, 0)) };
+  }
   const aubesDe = sansAubes();
   for (const id of IDS_PERSOS) aubesDe[id] = Math.floor(nombre(objet(s.aubesDe)[id], 0));
   const r = objet(s.reglages);
@@ -228,7 +244,8 @@ export function decoder(texte: string | null): Sauvegarde {
     aubesDe,
     presage: null,
     quartier: vide.quartier,
-    rues, vitrail, etoiles, carnet,
+    but: vide.but,
+    rues, buts, vitrail, etoiles, carnet,
     etoilesVues: Math.min(etoiles.length, Math.floor(nombre(s.etoilesVues, 0))),
     armesAube: IDS_ARMES.filter((id) => Array.isArray(s.armesAube) && s.armesAube.includes(id)),
     blanche: nombre(s.blanche, 0),
@@ -240,6 +257,7 @@ export function decoder(texte: string | null): Sauvegarde {
   lue.perso = IDS_PERSOS.find((id) => id === s.perso && persoOuvert(lue, id)) ?? vide.perso;
   lue.presage = presagesOuverts(lue).find((id) => id === s.presage) ?? null;
   lue.quartier = ([...IDS_QUARTIERS, 'place'] as const).find((id) => id === s.quartier && lieuOuvert(lue, id)) ?? vide.quartier;
+  lue.but = IDS_BUTS.find((id) => id === s.but && butOuvert(lue, id)) ?? vide.but;
   return lue;
 }
 

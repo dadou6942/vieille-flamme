@@ -1,5 +1,5 @@
 import { CARTE, declarer } from './gl/matiere';
-import { calque, ENCRE, lueur, NUIT, teinter, type Pinceau } from './outils';
+import { AMBRE, calque, ENCRE, lueur, NUIT, teinter, type Pinceau } from './outils';
 
 /** Pixels par unité des silhouettes cuites d'avance. */
 export const RES = 2.2;
@@ -71,15 +71,16 @@ export const forme = (c: Pinceau, d: string): void => c.fill(new Path2D(d));
 
 export const serie = <I>(n: number, f: (p: number) => I): I[] => Array.from({ length: n }, (_, i) => f(i / n));
 
-/** Des yeux froids, cuits une fois pour toutes. */
-export function yeux(dessin: (c: Pinceau) => void): HTMLCanvasElement {
+/** Des yeux froids, cuits une fois pour toutes. `braise` : une flamme s'y reflète. */
+export function yeux(dessin: (c: Pinceau) => void, braise = false): HTMLCanvasElement {
   const k = calque(26, 16, 3);
   k.c.translate(13, 8);
   k.c.globalAlpha = 0.5;
-  k.c.drawImage(lueur(64, [[0, 'rgba(172,110,255,0.85)'], [0.4, 'rgba(140,70,240,0.28)'], [1, 'rgba(90,40,200,0)']]), -12, -8, 24, 16);
+  const halo = braise ? ['rgba(255,150,60,0.9)', 'rgba(240,96,20,0.34)', 'rgba(200,60,0,0)'] : ['rgba(172,110,255,0.85)', 'rgba(140,70,240,0.28)', 'rgba(90,40,200,0)'];
+  k.c.drawImage(lueur(64, [[0, halo[0]!], [0.4, halo[1]!], [1, halo[2]!]]), -12, -8, 24, 16);
   k.c.globalAlpha = 1;
-  k.c.fillStyle = '#f3eaff';
-  k.c.shadowColor = NUIT;
+  k.c.fillStyle = braise ? '#fff0d0' : '#f3eaff';
+  k.c.shadowColor = braise ? AMBRE : NUIT;
   k.c.shadowBlur = 6;
   dessin(k.c);
   return k.toile;

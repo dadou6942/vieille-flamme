@@ -99,6 +99,11 @@ export interface Ennemi {
   maitre: Grand | null;
   /** La doublure qu'elle poursuit, au lieu du porteur de lampe. */
   leurre: Doublure | null;
+  /** Sortie de la Nuit pour la Grande Lampe, pas pour lui. */
+  assiege: boolean;
+  /** Elle va à la flamme qu'on garde, et rien ne l'en sépare. Recalculés quelques fois par seconde. */
+  proie: boolean;
+  voitProie: boolean;
 }
 
 export interface Projectile {
@@ -335,6 +340,18 @@ export type Evenement =
   /** Il est resté après l'aube : la Nuit revient, et souffle les lampes une à une. */
   | { type: 'blanche' }
   | { type: 'eteint'; indice: number }
+  /** Une flamme qu'on garde : une ombre la touche, elle s'éteint, on la rallume. */
+  | { type: 'mord'; x: number; y: number; force: number }
+  | { type: 'soufflee'; x: number; y: number }
+  | { type: 'rallumee'; x: number; y: number }
+  /** L'escorte : Lou s'est réveillée, et voit sa porte. */
+  | { type: 'reveilLou'; x: number; y: number }
+  /** Le siège : de l'huile attend quelque part, puis on l'a en main. */
+  | { type: 'jarre'; x: number; y: number }
+  | { type: 'huile'; x: number; y: number }
+  /** La chasse : une pie change de lampe, ou se laisse prendre. */
+  | { type: 'envol'; x: number; y: number; vx: number; vy: number }
+  | { type: 'piePrise'; x: number; y: number }
   /** La dernière nuit : un Mime allumé, le Veilleur rentré chez lui, la lampe posée. */
   | { type: 'mimeAllume'; x: number; y: number }
   | { type: 'adieu' }

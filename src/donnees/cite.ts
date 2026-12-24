@@ -3,6 +3,7 @@ import type { IdArme } from './armes';
 import type { TypeEnnemi } from './ennemis';
 import type { Grade, IdObjet } from './objets';
 import type { IdPerso } from './personnages';
+import type { IdBut } from './buts';
 import type { IdLieu } from './quartier';
 
 /** Ce que retient une nuit : c'est là-dessus que se comptent les demandes des habitants. */
@@ -24,6 +25,9 @@ export interface BilanNuit {
   quartier: IdLieu;
   /** Durée de la nuit (s). */
   temps: number;
+  /** Ce qu'elle demandait, et si la flamme qu'on gardait ne s'est jamais éteinte. */
+  but: IdBut;
+  intacte: boolean;
   /** Armes différentes en main, accords réveillés, cartes fêlées prises. */
   armes: number;
   accords: number;
@@ -192,7 +196,7 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
         don: { type: 'etincelles', nombre: 150 },
       },
       {
-        texte: 'Vois l’aube en moins de sept minutes', but: 1, compter: (n) => siAube(n, n.temps < 420),
+        texte: 'Vois l’aube d’une ronde en moins de sept minutes', but: 1, compter: (n) => siAube(n, n.but === 'ronde' && n.temps < 420),
         merci: 'Six minutes et des poussières. J’ai noté les poussières.',
         don: { type: 'objet', objet: 'montre', grade: 2 },
       },

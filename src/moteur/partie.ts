@@ -6,6 +6,7 @@ import {
 } from '../donnees/ennemis';
 import { BLANCHE, etincellesBlanches } from '../donnees/blanche';
 import { DERNIERE } from '../donnees/derniere';
+import { BRANCHES, ESCORTE, HATE_DES_HEURES, SIEGE, type IdBut } from '../donnees/buts';
 import type { BilanNuit } from '../donnees/cite';
 import { PERSONNAGES, REGLES, type IdPerso } from '../donnees/personnages';
 import { contrecoup, effetsDuPerso, encaisse, goutteRamassee, gouttesEnPlus, leurre, nouvelEtat, savoirDu, vivre, type EtatPerso } from './personnage';
@@ -15,7 +16,7 @@ import { PASSIFS, type Effets } from '../donnees/passifs';
 import { effetsPortes, POUVOIRS, pouvoirsPortes, type Piece, type Pouvoirs } from '../donnees/objets';
 import { PRESAGES, type FichePresage, type IdPresage } from '../donnees/presages';
 import { MAREE } from '../donnees/fleaux';
-import { QUARTIERS, REVERBERE, TIRAGE, type Bande, type IdLieu, type Quartier } from '../donnees/quartier';
+import { QUARTIERS, REVERBERE, TIRAGE, type Bande, type IdLieu, type IdQuartier, type Quartier } from '../donnees/quartier';
 import { OFFRES, RENCONTRES, type IdOffre } from '../donnees/rencontres';
 import { etincellesGagnees, durete, PROFONDEUR, talentsVides, type RangsTalents } from '../donnees/talents';
 import { APPARITION, ASSAUTS, RYTHME, STAGNATION, VAGUES } from '../donnees/vagues';
@@ -29,9 +30,12 @@ import { Bourdons, Maree, Statues, Train } from './fleaux';
 import { Mere } from './mere';
 import { Chef, GrandBourdon, Passeur, Tailleuse } from './meneurs';
 import { Derniere } from './derniere';
+import { Chasse } from './chasse';
+import { Escorte } from './escorte';
+import { Siege } from './siege';
 import { Rencontres } from './rencontres';
 import { calculerStatistiques, type Statistiques } from './statistiques';
-import { tirerLampes, tirerMimes } from './tirage';
+import { leLong, tirerJarres, tirerLampes, tirerMimes, tirerTraversee } from './tirage';
 import type { Cire, Coffret, Danger, Doublure, Ennemi, Entree, Evenement, Fiole, Grand, Larme, Onde, Phase, Reverbere } from './types';
 import { dansDanger, Veilleur } from './veilleur';
 import { jouerJumelle, jouerSonneur } from './visiteurs';
@@ -61,6 +65,21 @@ export interface Preparatifs {
   nuits?: number;
   /** Nuits déjà passées sur la Grand-Place sans voir le jour. */
   veilles?: number;
+  /** Ce que la nuit demande. La première et la dernière sont toujours des rondes. */
+  but?: IdBut;
+}
+
+/** Une ruée qui en veut à une place, et non au Lampiste. */
+export interface Assaut {
+  x: number;
+  y: number;
+  /** De combien de côtés elle arrive, et combien de Souffleurs et de Géants la suivent. */
+  cotes: number;
+  souffleurs: number;
+  geants: number;
+  /** Temps qu'elle met à sortir de la Nuit (s), et à quelle distance. */
+  duree: number;
+  distance: readonly [number, number];
 }
 
 /** Une nuit : tout l'état et toutes les règles, sans aucun affichage. */
@@ -175,8 +194,8 @@ export class Partie {
   /** Ceux qui viennent cette nuit, dans l'ordre, et quand. */
   private readonly visiteurs: ('sonneur' | 'jumelle' | 'porteur')[] = [];
   private prochainVisiteur: number = VISITEURS.premier;
-  /** La foule qui arrive d'un seul côté, de son annonce à sa déroute. `t` : temps depuis sa sortie, négatif avant. */
-  ruee: { t: number; angle: number; reste: number; total: number; vaincues: number } | null = null;
+  /** La foule qui arrive d'un seul côté, ou de deux, de son annonce à sa déroute. `t` : temps depuis sa sortie, négatif avant. */
+  ruee: { t: number; angles: number[]; reste: number; total: number; vaincues: number; autour: Assaut | null } | null = null;
   /** Moucheurs en train d'inspirer ou de foncer. */
   private souffleurs = 0;
   /** Le joueur est-il sous la protection d'un réverbère ? */
@@ -189,6 +208,8 @@ export class Partie {
   private nbRetours = 0;
   /** Ce que la dernière nuit a de propre, ou null les autres nuits. */
   readonly derniere: Derniere | null = null;
+  /** Ce que cette nuit demande de particulier, ou null quand c'est une ronde. */
+  but: Escorte | Siege | Chasse | null = null;
   /** Où et depuis quand il s'attarde. */
   private halte = { x: 0, y: 0, t: 0 };
 
@@ -235,17 +256,32 @@ export class Partie {
     this.relances = this.talents.relance + (this.dons.has('idee') ? 1 : 0);
     if (this.dons.has('depart')) this.cireRecue = cirePourNiveau(1) - 1;
     this.souffles = this.talents.souffle;
-    // la première nuit est toujours la même ; ensuite, les lampes changent de place
-    const lampes = nuits > 0 && !derniere ? tirerLampes(q, this.alea) : q.reverberes.slice(0, TIRAGE.lampes);
+    // la première nuit est toujours la même ; ensuite, les lampes changent de place, et la Nuit peut demander autre chose
+    const but = nuits > 0 && !derniere ? (preparatifs.but ?? 'ronde') : 'ronde';
+    const place = but === 'siege' ? q.reverberes[this.alea.tirer(SIEGE.places[q.id as IdQuartier], 1)[0]!]! : null;
+    const jarres = place ? tirerJarres(q, place, this.alea) : [];
+    const lampes = place ? BRANCHES.map((b) => ({ ...place, ...b }))
+      : but === 'escorte' ? tirerTraversee(q, this.alea)
+      : nuits > 0 && !derniere ? tirerLampes(q, this.alea) : q.reverberes.slice(0, TIRAGE.lampes);
+    if (place) {
+      const { x, y } = this.placeLibre(place.x, place.y + SIEGE.depart, JOUEUR.rayon);
+      Object.assign(this.joueur, { x, y, ox: x, oy: y });
+      Object.assign(this.halte, { x, y });
+    }
     this.reverberes = lampes.map((r) => ({ ...r, allume: false, progres: 0, enCours: false, reserve: 0, allumeDepuis: 0 }));
-    this.fioles = lampes.map((r) => ({ ...r.fiole, age: 0 }));
+    this.fioles = (place ? jarres : lampes).map((r) => ({ ...r.fiole, age: 0 }));
     if (this.dons.has('fiole')) this.fioles.push({ ...this.placeLibre(q.depart.x + 66, q.depart.y - 20, 14), age: 0 });
-    for (const m of nuits > 0 && !derniere ? tirerMimes(q, lampes, this.alea) : q.mimes) this.faireNaitre('mime', m.x, m.y);
-    this.coffrets = this.alea.tirer(q.coffrets, COFFRET.nombre + this.pouvoirs.coffret + (this.dons.has('coffret') ? 1 : 0)).map((c) => ({ ...c, pris: false }));
+    const autres = q.reverberes.filter((r) => !lampes.includes(r));
+    const mimes = nuits === 0 || derniere || but === 'chasse' ? q.mimes : tirerMimes(q, [...lampes, ...jarres.slice(0, TIRAGE.lampes)], this.alea);
+    for (const m of mimes) this.faireNaitre('mime', m.x, m.y);
+    this.coffrets = this.alea.tirer(but === 'escorte' ? leLong([q.depart, ...lampes], q.coffrets) : q.coffrets, COFFRET.nombre + this.pouvoirs.coffret + (this.dons.has('coffret') ? 1 : 0)).map((c) => ({ ...c, pris: false }));
     if (nuits > 0 && !derniere) {
       const connus = (['sonneur', 'jumelle', 'porteur'] as const).slice(0, nuits);
       this.visiteurs = this.alea.tirer(connus, connus.length);
     }
+    if (but === 'escorte') this.but = new Escorte(this);
+    if (but === 'chasse') this.but = new Chasse(this, autres);
+    if (place) this.but = new Siege(this, jarres.map(({ x, y }) => ({ x, y })));
     const t = nuits > 0 ? this.alea.suivant() : 1;
     this.rencontres = new Rencontres(this, nuits === 0 || derniere ? null : t < RENCONTRES.deux ? 'deux' : t < (1 + RENCONTRES.deux) / 2 ? 'procession' : 'marchand');
   }
@@ -300,7 +336,8 @@ export class Partie {
 
     this.tenirReverberes(dt);
     this.derniere?.avancer(dt);
-    if (this.phase !== 'jeu') return; // la lampe est posée
+    this.but?.avancer(dt);
+    if (this.phase !== 'jeu') return; // la lampe est posée, ou Lou est rentrée
     this.maree?.avancer(dt);
     this.bourdons?.avancer(dt);
     this.statues?.avancer(dt);
@@ -332,12 +369,12 @@ export class Partie {
     }
     if (this.mere?.e.mort) this.mere = null;
     if (this.gardien?.e.mort) {
-      const { type } = this.gardien.e;
+      const { type, x, y } = this.gardien.e;
       this.gardien = null;
       if (this.derniere) {
         this.derniere.gardienTombe(type);
         if (this.apaisee) this.apaiser();
-      } else if (this.blanche === null) return this.vaincre();
+      } else if (this.blanche === null && (!this.but || this.but.gardienTombe(x, y))) return this.vaincre();
     }
     this.monterNiveau();
   }
@@ -411,13 +448,14 @@ export class Partie {
     for (const m of this.obstacles) sortirDuRect(j, JOUEUR.rayon, m);
     for (const r of this.fixes) sortirDuRond(j, JOUEUR.rayon, r.x, r.y, r.r);
     this.statues?.retenir(j, JOUEUR.rayon);
-    for (const r of this.reverberes) sortirDuRond(j, JOUEUR.rayon, r.x, r.y, 9);
+    for (const r of this.reverberes) sortirDuRond(j, JOUEUR.rayon, r.x, r.y, this.but?.id === 'siege' ? SIEGE.rayon : 9);
+    if (this.but instanceof Chasse) for (const r of this.but.perchoirs) sortirDuRond(j, JOUEUR.rayon, r.x, r.y, 9);
     j.x = borner(j.x, MARGE_BORD, this.quartier.largeur - MARGE_BORD);
     j.y = borner(j.y, MARGE_BORD, this.quartier.hauteur - MARGE_BORD);
     j.repit = Math.max(0, j.repit - dt);
     this.halte.t += dt;
     // face à un grand, on tourne en rond autour de lui : la Nuit ne le reproche pas
-    if (this.gardien || this.mere || this.abrite || Math.hypot(j.x - this.halte.x, j.y - this.halte.y) > STAGNATION.rayon) this.halte = { x: j.x, y: j.y, t: 0 };
+    if (this.gardien || this.mere || this.abrite || this.ruee?.autour || Math.hypot(j.x - this.halte.x, j.y - this.halte.y) > STAGNATION.rayon) this.halte = { x: j.x, y: j.y, t: 0 };
   }
 
   /** 0 → 1 : à quel point il s'est installé loin de toute lampe. */
@@ -562,13 +600,17 @@ export class Partie {
       if (this.fioles.length > FIOLE.maximum) this.fioles.shift();
       this.evenements.push({ type: 'fioleTombee', x: e.x, y: e.y });
     }
-    let reste = (e.petite && this.alea.suivant() >= NUEE.goutte ? 0 : ENNEMIS[e.type].cire) + gouttesEnPlus(this, e);
+    this.semer(e.x, e.y, (e.petite && this.alea.suivant() >= NUEE.goutte ? 0 : ENNEMIS[e.type].cire) + gouttesEnPlus(this, e), ENNEMIS[e.type].cire > 1 ? 16 : 3);
+  }
+
+  /** Des gouttes tombent autour d'un point. */
+  semer(cx: number, cy: number, total: number, dispersion: number, grosse = 2): void {
+    let reste = total;
     while (reste > 0) {
-      const valeur = Math.min(reste, reste > 5 ? 2 : 1);
+      const valeur = Math.min(reste, reste > 5 ? grosse : 1);
       reste -= valeur;
-      const dispersion = ENNEMIS[e.type].cire > 1 ? 16 : 3;
-      const x = e.x + this.alea.entre(-dispersion, dispersion);
-      const y = e.y + this.alea.entre(-dispersion, dispersion);
+      const x = cx + this.alea.entre(-dispersion, dispersion);
+      const y = cy + this.alea.entre(-dispersion, dispersion);
       this.cires.push({ x, y, ox: x, oy: y, valeur, attiree: false, v: 0, age: 0 });
     }
     if (this.cires.length > 240) this.cires.splice(0, this.cires.length - 240);
@@ -828,7 +870,14 @@ export class Partie {
       perso: this.perso.id,
       savoirs: this.perso.savoirs.length,
       quartier: this.quartier.id,
+      but: this.but0,
+      intacte: this.but === null || this.but.intacte,
     };
+  }
+
+  /** Ce que cette nuit demandait, même une fois l'aube passée. */
+  private get but0(): IdBut {
+    return this.nuits > 0 && !this.derniere ? (this.preparatifs.but ?? 'ronde') : 'ronde';
   }
 
   // ───────────────────────── réverbères ─────────────────────────
@@ -843,11 +892,13 @@ export class Partie {
 
   private tenirReverberes(dt: number): void {
     const j = this.joueur;
+    const { but } = this;
     const rang = Math.min(this.nbAllumes, REVERBERE.duree.length - 1);
     for (let i = 0; i < this.reverberes.length; i++) {
       const r = this.reverberes[i]!;
       if (r.allume) {
         r.allumeDepuis += dt;
+        if (i > 0 && but?.id === 'siege') continue; // cinq branches, mais un seul refuge
         const R = REVERBERE.refuge;
         if (Math.hypot(r.x - j.x, r.y - j.y) > R.rayon) r.reserve = Math.min(R.reserve, r.reserve + R.recharge * dt);
         else if (r.reserve > 0) {
@@ -856,7 +907,7 @@ export class Partie {
         }
         continue;
       }
-      const dedans = Math.hypot(r.x - j.x, r.y - j.y) < REVERBERE.rayonTenue;
+      const dedans = but ? but.tient(i) : Math.hypot(r.x - j.x, r.y - j.y) < REVERBERE.rayonTenue;
       if (!dedans) {
         r.enCours = false;
         continue;
@@ -865,7 +916,7 @@ export class Partie {
       r.enCours = true;
       const S = REVERBERE.sursauts;
       const quart = Math.floor(r.progres * S.nombre);
-      r.progres += (dt * this.stats.tenue * (this.veille ? 2 : 1)) / REVERBERE.duree[rang]!;
+      r.progres += (dt * this.stats.tenue * (this.veille ? 2 : 1)) / (but ? but.duree(i) : REVERBERE.duree[rang]!);
       if (r.progres < 1 && Math.floor(r.progres * S.nombre) > quart) {
         this.ondes.push({ x: r.x, y: r.y, r: 10, rMax: S.rayon, degats: S.degats, recul: S.recul, touches: new Set(), fige: this.pouvoirs.verrou, type: 'reverbere' });
         this.evenements.push({ type: 'sursaut', indice: i });
@@ -874,12 +925,12 @@ export class Partie {
     }
   }
 
-  private allumer(i: number): void {
+  allumer(i: number): void {
     const r = this.reverberes[i]!;
     r.progres = 1;
     r.allume = true;
     r.enCours = false;
-    r.reserve = REVERBERE.refuge.reserve;
+    (this.but?.id === 'siege' ? this.reverberes[0]! : r).reserve = REVERBERE.refuge.reserve;
     const s = REVERBERE.souffle;
     this.veille = false;
     this.stats = this.calculer(); // la Coiffe à miroir compte les lampes
@@ -889,19 +940,57 @@ export class Partie {
     this.evenements.push({ type: 'allume', indice: i });
     if (this.blanche !== null) return; // après l'aube, plus personne n'attend sous la cinquième
     if (this.derniere) return this.derniere.allumee(i);
+    if (this.but) return this.but.allumee(i);
     if (this.nuits > 1 && this.nbAllumes === MERE.lampe) this.attenteMere = MERE.attente;
-    if (RUEE.lampes.some((n) => n === this.nbAllumes) && (this.nuits > 0 || this.nbAllumes === RUEE.lampes.at(-1))) {
-      const total = Math.round(RUEE.nombre[this.nbAllumes]! * (1 + PROFONDEUR.debit * this.durete));
-      this.ruee = { t: -RUEE.attente, angle: 0, reste: total, total, vaincues: 0 };
-    }
-    if (this.reverberes.every((q) => q.allume) && !this.gardien && this.attenteGardien === null) {
-      this.attenteGardien = VEILLEUR.attente;
-      this.attenteMere = null;
-      this.ruee = null;
-      this.rencontres.congedier();
-      if (this.mere) this.mere.e.mort = true; // elle lui laisse la place
-      this.evenements.push({ type: 'silence' });
-    }
+    this.enchainer();
+  }
+
+  /** Ce qu'une lampe de plus appelle : une ruée, puis le gardien sous la dernière. */
+  enchainer(): void {
+    if (RUEE.lampes.some((n) => n === this.nbAllumes) && (this.nuits > 0 || this.nbAllumes === RUEE.lampes.at(-1))) this.lancerRuee(RUEE.nombre[this.nbAllumes]!);
+    if (this.reverberes.every((q) => q.allume) && !this.gardien && this.attenteGardien === null) this.attendreLeGardien();
+  }
+
+  /** Un cri dans la rue : autour, les ombres se hâtent. */
+  crier(x: number, y: number, portee: number, duree: number): void {
+    for (const e of this.ennemis) if (!e.maitre && Math.hypot(e.x - x, e.y - y) < portee) e.hate = Math.max(e.hate, duree);
+  }
+
+  /** Ce qu'il lui faudrait marcher pour aller là, par les rues. */
+  marche(x: number, y: number): number {
+    return this.champ.longueur(x, y);
+  }
+
+  eteindre(i: number): void {
+    Object.assign(this.reverberes[i]!, { allume: false, progres: 0, reserve: 0, allumeDepuis: 0, enCours: false });
+    this.stats = this.calculer();
+    this.evenements.push({ type: 'eteint', indice: i });
+  }
+
+  /** La Nuit retient son souffle : le gardien va venir. */
+  get silence(): boolean {
+    return this.attenteGardien !== null;
+  }
+
+  /** Un silence, puis il sort des pavés. */
+  attendreLeGardien(): void {
+    this.attenteGardien = VEILLEUR.attente;
+    this.attenteMere = null;
+    this.ruee = null;
+    this.rencontres.congedier();
+    if (this.mere) this.mere.e.mort = true; // elle lui laisse la place
+    this.evenements.push({ type: 'silence' });
+  }
+
+  /** Ce que la profondeur ajoute au nombre des ombres. */
+  get rudesse(): number {
+    return 1 + PROFONDEUR.debit * this.durete;
+  }
+
+  /** Une foule va venir d'un seul côté. `autour` : elle en veut à cette place. */
+  lancerRuee(nombre: number, attente: number = RUEE.attente, autour: Assaut | null = null): void {
+    const total = Math.round(nombre * this.rudesse);
+    this.ruee = { t: -attente, angles: [], reste: total, total, vaincues: 0, autour };
   }
 
   // ───────────────────────── les grands ─────────────────────────
@@ -925,6 +1014,7 @@ export class Partie {
   /** Chaque quartier a le sien, sous la cinquième lampe. */
   appelerGardien(type: TypeEnnemi = this.quartier.gardien): Grand {
     const e = this.dresser(type, VEILLEUR.distance);
+    if (this.but) e.vie = e.vieMax *= this.but.vieGardien;
     const G = type === 'passeur' ? Passeur : type === 'chef' ? Chef : type === 'bourdon' ? GrandBourdon : type === 'tailleuse' ? Tailleuse : Veilleur;
     return (this.gardien = e.maitre = new G(e, this));
   }
@@ -1041,7 +1131,7 @@ export class Partie {
     return this.murs.some((m) => x > m.x && x < m.x + m.l && y > m.y && y < m.y + m.h);
   }
 
-  private vaincre(): void {
+  vaincre(): void {
     for (const e of this.ennemis) {
       if (e.mort || e.maitre) continue;
       this.compter(e.type);
@@ -1077,6 +1167,13 @@ export class Partie {
     this.evenements.push({ type: 'mort', x: e.x, y: e.y, ennemi: e.type, taille: e.taille, petite: e.petite });
   }
 
+  /** Elle s'est consumée sur une flamme qu'on gardait : elle ne laisse rien. */
+  consumer(e: Ennemi): void {
+    e.mort = true;
+    if (e.ruee && this.ruee) this.ruee.vaincues++;
+    this.evenements.push({ type: 'mort', x: e.x, y: e.y, ennemi: e.type, taille: e.taille, petite: e.petite });
+  }
+
   /** Il pose sa lampe. Le jour fera le reste. */
   poserLaLampe(): void {
     this.evenements.push({ type: 'pose', x: DERNIERE.poteau.x, y: DERNIERE.poteau.y });
@@ -1102,6 +1199,8 @@ export class Partie {
     this.phase = 'jeu';
     this.blanche = 0;
     this.gardien = null;
+    // Lou est rentrée : il ne reste que des lampes à tenir. La Grande Lampe, elle, a toujours besoin d'huile
+    if (this.but?.id === 'escorte') this.but = null;
     this.vie = this.stats.vieMax;
     this.joueur.repit = 1.5;
     this.halte = { x: this.joueur.x, y: this.joueur.y, t: 0 };
@@ -1124,11 +1223,8 @@ export class Partie {
       this.reverberes.forEach((r, i) => {
         if (r.allume && (k < 0 || r.allumeDepuis > this.reverberes[k]!.allumeDepuis)) k = i;
       });
-      if (k >= 0) {
-        Object.assign(this.reverberes[k]!, { allume: false, progres: 0, reserve: 0, allumeDepuis: 0, enCours: false });
-        this.stats = this.calculer();
-        this.evenements.push({ type: 'eteint', indice: k });
-      }
+      if (this.but?.id === 'siege') k = this.nbAllumes - 1;
+      if (k >= 0) this.eteindre(k);
     }
     if (t < this.prochainGrand || this.gardien || this.mere) return;
     if (!this.retours.length) this.retours = this.alea.tirer(['veilleur', 'passeur', 'chef', 'bourdon', 'tailleuse', 'mere'] as const, 6);
@@ -1142,7 +1238,7 @@ export class Partie {
 
   faireNaitre(type: TypeEnnemi, x: number, y: number): Ennemi {
     const fiche = ENNEMIS[type];
-    const dur = 1 + ENDURCISSEMENT.parMinute * (this.temps / 60) + ENDURCISSEMENT.parReverbere * this.nbAllumes + STAGNATION.vie * this.stagnation + STAGNATION.insistance * this.insistance + BLANCHE.vie * this.minutesBlanches;
+    const dur = 1 + ENDURCISSEMENT.parMinute * (this.heure / 60) + ENDURCISSEMENT.parReverbere * this.nbAllumes + STAGNATION.vie * this.stagnation + STAGNATION.insistance * this.insistance + BLANCHE.vie * this.minutesBlanches;
     const vie = fiche.vie * dur * (1 + PROFONDEUR.vie * this.durete);
     const e: Ennemi = {
       id: this.prochainId++,
@@ -1157,6 +1253,7 @@ export class Partie {
       petite: false, ruee: false,
       mort: false,
       hate: 0, repos: type === 'sonneur' ? SONNEUR.premier : 0.8, lien: null, maitre: null, leurre: null,
+      assiege: false, proie: false, voitProie: false,
     };
     this.ennemis.push(e);
     return e;
@@ -1175,6 +1272,11 @@ export class Partie {
     let souffleurs = 0;
     for (const e of this.ennemis) if (e.etat === 'inspire' || e.etat === 'fonce') souffleurs++;
     this.souffleurs = souffleurs;
+    const { but } = this;
+    const gardien = but && but.id !== 'chasse' ? but : null;
+    const garde = gardien?.garde ?? null;
+    // la lanterne de Lou ralentit ce qui l'approche
+    const lueur = but?.id === 'escorte' ? but.lumiere : 0;
     for (let i = 0; i < this.ennemis.length; i++) {
       const e = this.ennemis[i]!;
       if (e.mort) continue;
@@ -1204,6 +1306,10 @@ export class Partie {
         e.aGue = !e.vueLibre || !this.eaux.length || vueLibre(e.x, e.y, j.x, j.y, this.eaux);
         e.eclaire = (e.vueLibre && d - (fiche.rayon > 20 ? fiche.rayon : 0) < this.stats.halo + 6) || this.refugeDe(e.x, e.y) !== undefined;
         e.leurre = this.doublures.length && !e.maitre ? leurre(this, e) : null;
+        if (garde) {
+          e.proie = gardien!.veut(e, d);
+          e.voitProie = e.proie && vueLibre(e.x, e.y, garde.x, garde.y, this.obstacles);
+        }
       }
 
       if (e.etat === 'feinte') {
@@ -1232,9 +1338,12 @@ export class Partie {
       const dj = d;
       const ux = dx / d;
       const uy = dy / d;
-      if (double) {
-        dx = double.x - e.x;
-        dy = double.y - e.y;
+      // ou à la flamme qu'on garde
+      const proie = !double && garde && e.proie ? garde : null;
+      const vers = double ?? proie;
+      if (vers) {
+        dx = vers.x - e.x;
+        dy = vers.y - e.y;
         d = Math.hypot(dx, dy) || 1;
       }
       const refuge = grand ? undefined : this.refugeDe(e.x, e.y);
@@ -1243,6 +1352,7 @@ export class Partie {
         this.blesser(e, REVERBERE.refuge.brulure * dt, false);
         if (e.mort) continue;
       }
+      if (lueur && !grand && Math.hypot(e.x - garde!.x, e.y - garde!.y) < lueur) vitesse *= 1 - ESCORTE.lumiere.ralenti;
       if (this.maree && !grand && this.maree.noye(e.x, e.y)) vitesse *= 1 - MAREE.ralenti;
       if (!grand && naissant && Math.hypot(e.x - naissant.x, e.y - naissant.y) < REVERBERE.rayonTenue) {
         vitesse *= 1 - REVERBERE.naissance.ralenti;
@@ -1256,16 +1366,16 @@ export class Partie {
         e.etat = plante ? 'geste' : 'marche';
         if (!plante && d < 46) plante = true;
       } else if (e.fige > 0 && e.etat !== 'fonce') plante = true;
-      else if (e.type === 'moucheur') plante = this.jouerMoucheur(e, dt, dx, dy, d);
+      else if (e.type === 'moucheur') plante = this.jouerMoucheur(e, dt, dx, dy, d, proie !== null);
       else if (e.type === 'veuve') plante = this.jouerVeuve(e, dx, dy, d);
       else if (e.type === 'sonneur') plante = jouerSonneur(this, e, dt, dx, dy, d);
       else if (e.type === 'jumelle') plante = jouerJumelle(this, e, dt);
       if (double && d < 20) plante = true;
       if (!plante) {
-        if (double || (e.vueLibre && e.aGue)) {
+        if (double || (proie ? e.voitProie : e.vueLibre && e.aGue)) {
           e.dirX = dx / d;
           e.dirY = dy / d;
-        } else if ((this.pas + e.id) % 4 === 0 && this.champ.direction(e.x, e.y, tmp)) {
+        } else if ((this.pas + e.id) % 4 === 0 && (proie ? gardien!.voie(e.x, e.y, tmp) : this.champ.direction(e.x, e.y, tmp))) {
           e.dirX = melanger(e.dirX, tmp.x, 0.5);
           e.dirY = melanger(e.dirY, tmp.y, 0.5);
         }
@@ -1288,6 +1398,10 @@ export class Partie {
         e.t = 0;
       }
 
+      if (proie && Math.hypot(e.x - proie.x, e.y - proie.y) < fiche.rayon * e.taille + proie.rayon) {
+        gardien!.mordre(e);
+        if (e.mort) continue;
+      }
       if (dj < fiche.rayon * e.taille + JOUEUR.rayon - 2 && e.delaiMorsure <= 0) {
         const souffle = e.etat === 'fonce';
         if (souffle && e.aSouffle) continue;
@@ -1304,7 +1418,7 @@ export class Partie {
   }
 
   /** Renvoie vrai si le Moucheur ne marche pas pendant ce pas. */
-  private jouerMoucheur(e: Ennemi, dt: number, dx: number, dy: number, d: number): boolean {
+  private jouerMoucheur(e: Ennemi, dt: number, dx: number, dy: number, d: number, enchasse: boolean): boolean {
     switch (e.etat) {
       case 'inspire': {
         if (e.t < MOUCHEUR.inspiration - MOUCHEUR.verrou) {
@@ -1336,7 +1450,7 @@ export class Partie {
         }
         return true;
       default:
-        if (d < MOUCHEUR.distanceCharge && e.vueLibre && e.t > 0.6 && !this.abrite && this.souffleurs < MOUCHEUR.simultanes + (this.presage.charges ?? 0) + STAGNATION.charges * this.stagnation) {
+        if (d < MOUCHEUR.distanceCharge && e.t > 0.6 && (enchasse ? e.voitProie : e.vueLibre && !this.abrite) && this.souffleurs < MOUCHEUR.simultanes + (this.presage.charges ?? 0) + STAGNATION.charges * this.stagnation) {
           this.souffleurs++;
           e.etat = 'inspire';
           e.t = 0;
@@ -1424,7 +1538,7 @@ export class Partie {
     }
     // Une ombre distancée se perd dans la Nuit, et reparaît plus près.
     const e = this.ennemis[this.pas % Math.max(1, this.ennemis.length)];
-    if (e && e.type !== 'mime' && Math.hypot(e.x - this.joueur.x, e.y - this.joueur.y) > APPARITION.oubli && this.trouverOmbre(tmp)) {
+    if (e && e.type !== 'mime' && !e.assiege && Math.hypot(e.x - this.joueur.x, e.y - this.joueur.y) > APPARITION.oubli && this.trouverOmbre(tmp)) {
       // les Jumelles ne se séparent pas
       for (const q of e.lien ? [e, e.lien] : [e]) {
         q.x = q.ox = tmp.x + (q === e ? 0 : 16);
@@ -1438,7 +1552,7 @@ export class Partie {
 
   /** Sonneur, Jumelles, Porteur : à leur tour, et à la place d'un peu de la foule. */
   private get partDesNuees(): number {
-    return NUEE.chance * borner((this.temps - NUEE.debut) / (NUEE.plein - NUEE.debut), 0, 1) * (this.gardien || this.derniere ? GARDIEN.nuees : 1);
+    return NUEE.chance * borner((this.heure - NUEE.debut) / (NUEE.plein - NUEE.debut), 0, 1) * (this.gardien || this.derniere ? GARDIEN.nuees : 1);
   }
 
   /** Une petite : un Rôdeur à peine formé. */
@@ -1468,36 +1582,50 @@ export class Partie {
   private deferler(dt: number): void {
     const r = this.ruee!;
     const j = this.joueur;
-    const avant = r.t;
+    const A = r.autour;
+    const centre = A ?? j;
     r.t += dt;
-    if (avant < -RUEE.preavis && r.t >= -RUEE.preavis) {
-      r.angle = this.coteOuvert();
-      this.evenements.push({ type: 'ruee', x: j.x + Math.cos(r.angle) * 400, y: j.y + Math.sin(r.angle) * 400 });
+    if (r.angles.length === 0 && r.t >= -RUEE.preavis) {
+      r.angles = this.cotesOuverts(centre, A?.cotes ?? 1);
+      for (const a of r.angles) this.evenements.push({ type: 'ruee', x: centre.x + Math.cos(a) * 400, y: centre.y + Math.sin(a) * 400 });
     }
     if (r.t < 0) return;
-    const sorties = Math.min(r.total, Math.ceil((r.t / RUEE.duree) * r.total));
+    const distance = A?.distance ?? RUEE.distance;
+    const sorties = Math.min(r.total, Math.ceil((r.t / (A?.duree ?? RUEE.duree)) * r.total));
     while (r.total - r.reste < sorties) {
       r.reste--;
-      const place = this.ennemis.length < PLAFOND_ENNEMIS && (this.trouverPlace(tmp, RUEE.distance[0], RUEE.distance[1], r.angle, RUEE.front) || this.trouverOmbre(tmp));
+      const rang = r.total - r.reste;
+      const place = this.ennemis.length < PLAFOND_ENNEMIS
+        && (this.trouverPlace(tmp, distance[0], distance[1], r.angles[rang % r.angles.length]!, RUEE.front, centre) || (A ? this.trouverPlace(tmp, distance[0], distance[1], undefined, 0, centre) : this.trouverOmbre(tmp)));
       if (!place) {
         r.vaincues++;
         continue;
       }
-      const e = this.alea.suivant() < RUEE.grandes ? this.faireNaitre('rampant', tmp.x, tmp.y) : this.naitrePetite(tmp.x, tmp.y);
+      // Souffleurs et Géants suivent la foule, à intervalles réguliers
+      const tour = (n: number): boolean => n > 0 && rang % Math.ceil(r.total / n) === 0;
+      const e = A && tour(A.geants) ? this.faireNaitre('ancien', tmp.x, tmp.y)
+        : A && tour(A.souffleurs) ? this.faireNaitre('moucheur', tmp.x, tmp.y)
+        : this.alea.suivant() < RUEE.grandes ? this.faireNaitre('rampant', tmp.x, tmp.y) : this.naitrePetite(tmp.x, tmp.y);
       e.ruee = true;
+      e.assiege = A !== null;
     }
     if (r.reste > 0) return;
-    if (r.vaincues >= r.total * RUEE.rompre) {
+    // un assaut n'est pas rompu tant qu'un Géant frappe encore la lampe
+    const geant = A !== null && this.ennemis.some((e) => e.ruee && e.type === 'ancien' && !e.mort);
+    if (r.vaincues >= r.total * RUEE.rompre && !geant) {
       for (const c of this.cires) c.attiree = true;
       this.evenements.push({ type: 'rueeRompue', x: j.x, y: j.y, gouttes: this.cires.length });
     } else if (r.t < RUEE.oubli) return;
+    this.finirRuee();
+  }
+
+  finirRuee(): void {
     for (const e of this.ennemis) e.ruee = false;
     this.ruee = null;
   }
 
-  /** Le côté par où la rue est la plus dégagée : c'est de là que vient la ruée. */
-  private coteOuvert(): number {
-    const j = this.joueur;
+  /** Les côtés par où la rue est la plus dégagée : c'est de là que vient la ruée. S'ils sont deux, ils ne se touchent pas. */
+  private cotesOuverts(j: { x: number; y: number }, nombre: number): number[] {
     const cotes = Array.from({ length: 12 }, (_, i) => {
       const a = (i / 12) * Math.PI * 2;
       let libre = 0;
@@ -1508,7 +1636,13 @@ export class Partie {
       }
       return { a, libre };
     }).sort((a, b) => b.libre - a.libre);
-    return this.alea.tirer(cotes.slice(0, 3), 1)[0]!.a;
+    const choix = [this.alea.tirer(cotes.slice(0, 3), 1)[0]!.a];
+    while (choix.length < nombre) {
+      const autre = cotes.find((c) => choix.every((a) => Math.cos(a - c.a) < -0.2));
+      if (!autre) break;
+      choix.push(autre.a);
+    }
+    return choix;
   }
 
   private visiter(): void {
@@ -1531,19 +1665,25 @@ export class Partie {
     b.lien = a;
   }
 
+  /** L'heure qu'il est pour la Nuit : c'est elle qui fait grossir la foule, et l'endurcit. */
+  get heure(): number {
+    return this.temps * (1 + HATE_DES_HEURES[this.but?.id ?? 'ronde'] * (this.profondeur - 1));
+  }
+
   debitActuel(): { debit: number; moucheurs: number; veuves: number } {
+    const { heure } = this;
     let k = 0;
-    while (k < VAGUES.length - 1 && VAGUES[k + 1]!.t <= this.temps) k++;
+    while (k < VAGUES.length - 1 && VAGUES[k + 1]!.t <= heure) k++;
     const a = VAGUES[k]!;
     const b = VAGUES[Math.min(k + 1, VAGUES.length - 1)]!;
-    const f = b.t > a.t ? borner((this.temps - a.t) / (b.t - a.t), 0, 1) : 0;
+    const f = b.t > a.t ? borner((heure - a.t) / (b.t - a.t), 0, 1) : 0;
     // la vague : un creux, une crête, un creux
     const houle = 0.5 - 0.5 * Math.cos((this.temps / RYTHME.periode) * Math.PI * 2);
     let debit = melanger(a.debit, b.debit, f) * melanger(RYTHME.creux, RYTHME.crete, houle);
     let moucheurs = melanger(a.moucheurs, b.moucheurs, f) * (this.presage.moucheurs ?? 1);
     const veuves = melanger(a.veuves, b.veuves, f) * (this.presage.veuves ?? 1);
     debit *= (1 + PROFONDEUR.debit * this.durete) * (this.presage.debit ?? 1);
-    if (this.gardien) debit *= VEILLEUR.debit;
+    debit *= this.gardien ? VEILLEUR.debit : (this.but?.debit ?? 1);
     debit *= (1 + BLANCHE.debit * this.minutesBlanches) * (this.derniere?.debit ?? 1);
     if (this.mere) debit *= MERE.debit;
     if (this.reverberes.some((r) => r.enCours)) {
@@ -1562,19 +1702,19 @@ export class Partie {
     return this.trouverPlace(sortie, min, Math.max(APPARITION.max, min + 120));
   }
 
-  /** Une place libre autour de lui ; `cote` et `front` : seulement de ce côté-là. */
-  trouverPlace(sortie: { x: number; y: number }, min: number, max: number, cote?: number, front = 0): boolean {
+  /** Une place libre autour de lui, ou de `centre` ; `cote` et `front` : seulement de ce côté-là. */
+  trouverPlace(sortie: { x: number; y: number }, min: number, max: number, cote?: number, front = 0, centre: { x: number; y: number } = this.joueur): boolean {
     const j = this.joueur;
     for (let essai = 0; essai < 14; essai++) {
       // une fois sur trois, droit devant : fuir ne suffit pas
       const angle = cote !== undefined
         ? cote + this.alea.entre(-front, front)
-        : !j.immobile && this.alea.suivant() < 0.34
+        : centre === j && !j.immobile && this.alea.suivant() < 0.34
         ? Math.atan2(j.dirY, j.dirX) + this.alea.entre(-0.7, 0.7)
         : this.alea.entre(0, Math.PI * 2);
       const d = this.alea.entre(min, max);
-      const x = j.x + Math.cos(angle) * d;
-      const y = j.y + Math.sin(angle) * d;
+      const x = centre.x + Math.cos(angle) * d;
+      const y = centre.y + Math.sin(angle) * d;
       if (x < 20 || y < 20 || x > this.quartier.largeur - 20 || y > this.quartier.hauteur - 20) continue;
       if (this.champ.estBloque(x, y) || this.refugeDe(x, y)) continue;
       sortie.x = x;

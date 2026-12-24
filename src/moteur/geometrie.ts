@@ -42,6 +42,14 @@ export function segmentCoupeRect(x0: number, y0: number, x1: number, y1: number,
   return true;
 }
 
+/** Distance d'un point à un segment. */
+export function ecartSegment(x: number, y: number, x0: number, y0: number, x1: number, y1: number): number {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const t = borner(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(x - x0 - dx * t, y - y0 - dy * t);
+}
+
 export function vueLibre(x0: number, y0: number, x1: number, y1: number, murs: readonly Rect[]): boolean {
   for (const m of murs) if (segmentCoupeRect(x0, y0, x1, y1, m)) return false;
   return true;

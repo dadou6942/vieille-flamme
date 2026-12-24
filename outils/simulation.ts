@@ -5,6 +5,7 @@
  * Pour aller vite, lancer un processus par style.
  */
 import { IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from '../src/donnees/armes';
+import type { IdBut } from '../src/donnees/buts';
 import type { BilanNuit } from '../src/donnees/cite';
 import type { IdObjet, Grade, Piece } from '../src/donnees/objets';
 import type { IdLieu } from '../src/donnees/quartier';
@@ -32,6 +33,8 @@ const presage = (process.argv[9] ?? null) as IdPresage | null;
 const nuits = Number(process.env.NUITS ?? 0);
 /** Le quartier où l'on descend (variable QUARTIER). */
 const quartier = (process.env.QUARTIER ?? 'cendres') as IdLieu;
+/** Ce que la nuit demande (variable BUT), dès la deuxième : ronde, escorte, siege ou chasse. */
+const but = (process.env.BUT ?? 'ronde') as IdBut;
 /** Verres posés au vitrail (variable VITRAIL, de 0 à 25), et nuit blanche après l'aube (variable BLANCHE). */
 const vitrail = Array.from({ length: Number(process.env.VITRAIL ?? 0) }, (_, i) => i);
 const rester = process.env.BLANCHE !== undefined;
@@ -46,7 +49,7 @@ if (!process.argv[3]) console.log('style      aubes %  durée(v) durée(d) nivea
 for (const style of STYLES) {
   const s = { v: [] as number[], d: [] as number[], niveau: [] as number[], ombres: [] as number[], vie: [] as number[], lampes: [] as number[], max: [] as number[], etinc: [] as number[], combat: [] as number[], reste: [] as number[], arrivee: [] as number[], evo: [] as number[], bilan: [] as BilanNuit[], blanche: [] as number[], perte: [[], [], [], [], []] as number[][] };
   for (let n = 0; n < N; n++) {
-    const p = new Partie(DEBUT + n, { arme, talents, profondeur, pieces, presage, nuits, quartier, vitrail });
+    const p = new Partie(DEBUT + n, { arme, talents, profondeur, pieces, presage, nuits, quartier, vitrail, but });
     const pilote = new Pilote(style, n, p.quartier);
     let entree: Entree = { x: 0, y: 0 };
     let somme = 0;

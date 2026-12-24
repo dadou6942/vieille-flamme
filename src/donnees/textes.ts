@@ -81,6 +81,15 @@ export const TEXTES = {
     profondeur: 'Plus c’est difficile, mieux c’est payé.',
     ouvert: (nom: string): string => `Un quartier se rouvre : ${nom}`,
   },
+  /** Ce que la nuit demande. */
+  quoi: {
+    titre: 'Cette nuit',
+    changer: (nom: string, ou: string): string => `Cette nuit : ${nom}, ${ou}. Changer`,
+    ferme: (n: number): string => `Dans ${n} nuit${n > 1 ? 's' : ''}`,
+    ouvert: (nom: string): string => `Une nouvelle nuit s’ouvre : ${nom}`,
+    suivante: (nom: string): string => `Prochaine nuit : ${nom}`,
+    derniere: 'À l’Âtre, on ne choisit pas : il n’y a qu’une nuit.',
+  },
   profondeurOuverte: 'Une difficulté de plus s’est ouverte, plus dure et mieux payée.',
   atelier: {
     titre: 'Les talents',
@@ -144,14 +153,14 @@ export const TEXTES = {
     nuits: 'Nuits',
     aubes: 'Aubes',
     lampes: 'Lampes',
-    meilleur: 'Record',
+    meilleur: 'Ronde record',
     blanche: 'Mode sans fin',
   },
   ciel: {
     titre: 'Les défis',
     sous: (n: number): string => `Chaque défi réussi remet une étoile dans le ciel, et rapporte ${n} lucioles.`,
     prime: (n: number): string => `Les six ensemble rapportent ${n} lucioles de plus.`,
-    plein: 'Trente-six étoiles. Jules a posé son crayon.',
+    plein: 'Quarante-deux étoiles. Jules a posé son crayon.',
     compte: (n: number, sur: number): string => `${n} défi${n > 1 ? 's' : ''} sur ${sur}`,
     neuve: (nom: string): string => `Défi réussi : ${nom}`,
     neuves: (n: number): string => `${n} défis réussis`,
@@ -285,6 +294,19 @@ export const TEXTES = {
     passer: 'Touche pour continuer',
     apres: 'La ville veille toute seule. Reviens quand tu veux.',
   },
+  escorte: {
+    reveil: { titre: 'Lou s’est réveillée', phrase: 'Elle a reconnu sa rue. Cours avec elle.' },
+    porte: 'La lampe de sa porte. Quelqu’un l’avait laissée prête.',
+    fin: 'Elle s’est recouchée. Demain, elle dira qu’elle a rêvé de toi.',
+    defaite: 'Lou marche encore. Elle t’attend sans le savoir.',
+  },
+  siege: {
+    perdue: 'Une branche s’est éteinte. Un\u00a0voisin sort abriter les autres.',
+    defaite: 'La Grande Lampe s’est éteinte la dernière.',
+  },
+  chasse: {
+    defaite: 'Les pies se sont endormies, la flamme au bec.',
+  },
   seuilLaisse: 'Laissé sur ton seuil',
   confiee: (qui: string): string => `${qui} peut te l’apprendre, au bourg`,
 } as const;
@@ -293,7 +315,8 @@ export type IdIndice =
   | 'marcher' | 'lueur' | 'cire' | 'fiole' | 'coup' | 'reverbere' | 'revenir' | 'refuge' | 'moucheur' | 'mime' | 'afflux'
   | 'veuve' | 'ancien' | 'coffret' | 'derniere' | 'geste' | 'brulure' | 'evolution'
   | 'maree' | 'mains' | 'plongeon' | 'train' | 'cloches' | 'statues'
-  | 'ailleurs' | 'sonneur' | 'jumelles' | 'porteur' | 'mere' | 'procession' | 'marchand';
+  | 'ailleurs' | 'sonneur' | 'jumelles' | 'porteur' | 'mere' | 'procession' | 'marchand'
+  | 'lou' | 'lanterne' | 'soufflee' | 'siege' | 'jarre' | 'branche' | 'pie' | 'envol' | 'lasse' | 'prise';
 
 /** Indices courts, montrés une seule fois chacun, au moment où ils servent. */
 export const INDICES: Record<IdIndice, string> = {
@@ -328,6 +351,16 @@ export const INDICES: Record<IdIndice, string> = {
   mere: 'La Grande Pleureuse. Écarte-toi des marques, attire-la vers une lampe.',
   procession: 'Marche près du coffre sans le toucher : elles te le laisseront.',
   marchand: 'Une lueur dorée au bord de l’écran : un marchand attend.',
+  lou: 'Reste près de Lou : toute seule, elle n’avance plus.',
+  lanterne: 'Les ombres en veulent à sa lanterne. Toi, sa lumière te soigne.',
+  soufflee: 'Sa lanterne est éteinte. Reste dans le cercle pour la rallumer.',
+  siege: 'Reste dans le cercle : l’huile que tu portes allume une branche.',
+  jarre: 'Une jarre d’huile t’attend, suis le repère. La lampe reste seule : fais vite.',
+  branche: 'Les ombres soufflent la Grande Lampe. À bout de flamme, elle perd une branche.',
+  pie: 'Cours vers une pie. Elle s’envolera, mais chaque vol la fatigue.',
+  envol: 'Rejoins-la avant qu’elle ait repris son souffle, et elle est à toi.',
+  lasse: 'Cette pie ne s’envolera plus. Va au pied de sa lampe.',
+  prise: 'Sa flamme est tombée dans la lampe. Reste dans le cercle.',
 };
 
 /** Les grands : leur nom sur la jauge, et ce qui s'écrit quand ils sortent des pavés. */

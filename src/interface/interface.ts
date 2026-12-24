@@ -1,6 +1,7 @@
 import { ACCORDS, type IdAccord } from '../donnees/accords';
 import { estAmelioration, estArme, estFelee, estOffre, estSavoir, lireCarte, nomPorte, type IdAmelioration, type IdCarte } from '../donnees/ameliorations';
 import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type IdArme } from '../donnees/armes';
+import { BUTS, IDS_BUTS, type IdBut } from '../donnees/buts';
 import { CARNET } from '../donnees/carnet';
 import type { TypeEnnemi } from '../donnees/ennemis';
 import { etoile } from '../donnees/etoiles';
@@ -15,7 +16,7 @@ import { PRESAGES } from '../donnees/presages';
 import { IDS_QUARTIERS, QUARTIERS, type IdLieu, type IdQuartier } from '../donnees/quartier';
 import { GRANDS, INDICES, TEXTES, type IdIndice } from '../donnees/textes';
 import { VERRES } from '../donnees/vitrail';
-import { armeOuverte, avanceeDe, citeAppelle, demandeDe, demandePrete, derniereOuverte, estRevenu, lampesManquantes, lieuOuvert, malleAppelle, monumentsPrets, persoOuvert, persosOuverts, peutPoser, porteurDe, prochainMonument, quartierNeuf, quartierOuvert, quartiersOuverts, quiConfie, recueilAppelle, sansAube, vitrailOuvert } from '../moteur/cite';
+import { armeOuverte, avanceeDe, butNeuf, butOuvert, butsOuverts, citeAppelle, demandeDe, demandePrete, derniereOuverte, estRevenu, lampesManquantes, lieuOuvert, malleAppelle, monumentsPrets, persoOuvert, persosOuverts, peutPoser, porteurDe, prochainMonument, quartierNeuf, quartierOuvert, quartiersOuverts, quiConfie, recueilAppelle, sansAube, vitrailOuvert } from '../moteur/cite';
 import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
 import { ouvrirVitrail, type ActionsPages } from './pages';
@@ -27,7 +28,7 @@ import { ecranRecueil } from './recueil';
 import { fermerFeuille, ouvrirFeuille, repeindreFeuille } from './feuille';
 import { copierDepuis, ouvrirReglages, type ActionsReglages } from './reglages';
 import { sceneAccord, sceneCoffret, sceneEvolution } from './scenes';
-import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ECLAT, FILET, HAUSSE, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_SAVOIRS, ICONES_TALENTS, BUSTES, REVERBERE, LUCIOLE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
+import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ECLAT, FILET, HAUSSE, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_BUTS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_SAVOIRS, ICONES_TALENTS, BUSTES, REVERBERE, LUCIOLE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
 import { VIGNETTES } from './vignettes';
 
@@ -56,8 +57,9 @@ export interface Gains {
   etincelles: number;
   armes: IdArme[];
   profondeur: boolean;
-  /** Les quartiers que cette nuit a rouverts. */
+  /** Les quartiers que cette nuit a rouverts, et les nuits qu'on peut maintenant choisir. */
   quartiers: IdQuartier[];
+  buts: IdBut[];
   objets: Piece[];
   /** Habitants dont la demande a avancé, et ce qui vient de changer dans la ville. */
   avances: IdHabitant[];
@@ -93,6 +95,7 @@ export interface Actions extends ActionsCite, ActionsMalle, ActionsPages, Pick<A
   prendreArme(id: IdArme): void;
   descendre(profondeur: number): void;
   allerA(id: IdLieu): void;
+  prendreBut(id: IdBut): void;
   apprendre(id: IdTalent): boolean;
   basculerSon(): boolean;
 }
@@ -429,10 +432,24 @@ export class Interface {
     });
   }
 
-  /** Les quartiers, leur danger, et la profondeur de la nuit si une aube en a ouvert une. */
+  /** Ce que demande la nuit, les quartiers et leur danger, et la profondeur si une aube en a ouvert une. */
   private montrerQuartiers(seuil: HTMLElement): void {
     const s = this.save;
     const O = TEXTES.ou;
+    const Q = TEXTES.quoi;
+    const plusieurs = butsOuverts(s).length > 1;
+    const tuile = (id: IdBut): string => {
+      const ouvert = butOuvert(s, id);
+      return `
+        <li><button data-but="${id}" class="${butNeuf(s, id) ? 'neuf' : ''}" aria-pressed="${s.quartier !== 'place' && s.but === id}" ${ouvert ? '' : 'aria-disabled="true"'} ${ouvert ? '' : `aria-label="${BUTS[id].nom}, ${minuscule(Q.ferme(BUTS[id].ouverture - s.nuits))}"`}>
+          <span class="tuile">${ICONES_BUTS[id]}${ouvert ? '' : CADENAS}</span><b>${ouvert ? BUTS[id].nom : Q.ferme(BUTS[id].ouverture - s.nuits)}</b>
+        </button></li>`;
+    };
+    const quoi = (): string => {
+      const { aubes, nuits } = s.buts[s.but];
+      return `<ul class="nuits">${IDS_BUTS.map(tuile).join('')}</ul>
+        <p class="enjeu" role="status">${s.quartier === 'place' ? Q.derniere : `${BUTS[s.but].texte}${nuits ? ` <b>${O.aubes(aubes)}</b>` : ''}`}</p>`;
+    };
     const ligne = (id: IdQuartier): string => {
       const q = QUARTIERS[id];
       const ouvert = quartierOuvert(s, id);
@@ -461,13 +478,19 @@ export class Interface {
         </button></li>`;
     };
     // on n'en parle que quand la ville a commencé à s'ouvrir
-    const corps = (): string => `<h2>${O.titre}</h2><ul>${IDS_QUARTIERS.map(ligne).join('')}${quartiersOuverts(s).length > 2 ? place() : ''}</ul>${profondeur()}`;
-    const f = ouvrirFeuille(O.titre, 'quartiers', corps());
+    const corps = (): string => `${plusieurs ? `<h2>${Q.titre}</h2>${quoi()}<h3>${O.titre}</h3>` : `<h2>${O.titre}</h2>`}<ul>${IDS_QUARTIERS.map(ligne).join('')}${quartiersOuverts(s).length > 2 ? place() : ''}</ul>${profondeur()}`;
+    const f = ouvrirFeuille(plusieurs ? Q.titre : O.titre, 'quartiers', corps());
     f.addEventListener('click', (ev) => {
-      const b = (ev.target as Element).closest<HTMLElement>('[data-quartier], [data-pas]');
+      const b = (ev.target as Element).closest<HTMLElement>('[data-but], [data-quartier], [data-pas]');
       if (!b) return;
-      const { pas } = b.dataset;
-      if (pas) {
+      const { pas, but } = b.dataset;
+      if (but) {
+        // on choisit ce qu'on fera, puis où : la feuille reste
+        if (b.hasAttribute('aria-disabled') || s.quartier === 'place') return;
+        this.actions.prendreBut(but as IdBut);
+        repeindreFeuille(corps());
+        f.querySelector<HTMLElement>(`[data-but="${but}"]`)?.focus({ preventScroll: true });
+      } else if (pas) {
         this.actions.descendre(s.profondeur + Number(pas));
         repeindreFeuille(corps());
         f.querySelector<HTMLElement>(`[data-pas="${pas}"]`)?.focus({ preventScroll: true });
@@ -530,20 +553,22 @@ export class Interface {
   private preparatifs(): string {
     const s = this.save;
     const q = QUARTIERS[s.quartier];
-    const nuit = s.quartier === 'place' ? TEXTES.derniere.nuit : [TEXTES.profondeur(s.profondeur), ...(s.presage ? [PRESAGES[s.presage].nom] : [])].join(' · ');
+    // on ne parle de but que quand il y en a plusieurs
+    const but = s.quartier !== 'place' && butsOuverts(s).length > 1 ? s.but : null;
+    const nuit = s.quartier === 'place' ? TEXTES.derniere.nuit : [...(but ? [BUTS[but].nom] : []), TEXTES.profondeur(s.profondeur), ...(s.presage ? [PRESAGES[s.presage].nom] : [])].join(' · ');
     const id = porteurDe(s);
     const { nom, arme } = PERSONNAGES[id];
     const mene = arme ?? s.arme;
     // on n'en parle qu'une fois quelqu'un revenu : avant, il n'y a que lui
     const qui = IDS_HABITANTS.some((k) => estRevenu(s, k))
       ? `<button class="porteur ${id === 'noctambre' && persosOuverts(s).length > 1 && IDS_HABITANTS.every((k) => !s.aubesDe[k]) ? 'neuf' : ''}" data-qui aria-label="${TEXTES.qui.changer(nom)}"><span class="buste">${BUSTES[id]}</span><i>${CHANGER}</i></button>` : '';
-    const neuf = IDS_QUARTIERS.some((id) => quartierNeuf(s, id)) || (derniereOuverte(s) && !s.fin && s.quartier !== 'place');
+    const neuf = IDS_QUARTIERS.some((id) => quartierNeuf(s, id)) || IDS_BUTS.some((id) => butNeuf(s, id)) || (derniereOuverte(s) && !s.fin && s.quartier !== 'place');
     return `
       <div class="bagage">
         <button class="depart" ${arme ? 'data-qui' : 'data-armes'} aria-label="${arme ? `${TEXTES.qui.arme(ARMES[mene].nom)}` : TEXTES.changerArme(ARMES[mene].nom)}"><span class="objet arme">${ICONES[mene]}${arme ? '' : `<i>${CHANGER}</i>`}</span><small>${ARMES[mene].nom}</small></button>
         ${IDS_EMPLACEMENTS.map((k) => boutonPlace(s, k)).join('')}
       </div>
-      <div class="sortie">${qui}<button class="destination ${neuf ? 'neuf' : ''}" data-ou aria-label="${TEXTES.ou.changer(q.nom)}"><span class="gravure">${VIGNETTES[s.quartier]}</span><span><strong>${q.nom}</strong><small>${nuit}</small></span>${CHEVRON}</button></div>`;
+      <div class="sortie">${qui}<button class="destination ${neuf ? 'neuf' : ''}" data-ou aria-label="${but ? TEXTES.quoi.changer(BUTS[but].nom, q.ou) : TEXTES.ou.changer(q.nom)}"><span class="vue"><span class="gravure">${VIGNETTES[s.quartier]}</span>${but ? `<i>${ICONES_BUTS[but]}</i>` : ''}</span><span><strong>${q.nom}</strong><small>${nuit}</small></span>${CHEVRON}</button></div>`;
   }
 
   private rafraichirPreparatifs(e: HTMLElement): void {
@@ -633,6 +658,7 @@ export class Interface {
         <div class="panneau">
           <header class="tete"><h2>${retour ? TEXTES.nuitGardee.titre : TEXTES.pause}</h2>${this.boutonSon()}</header>
           ${retour ? `<p class="note">${TEXTES.nuitGardee.phrase(p.quartier.nom, p.nbAllumes, p.reverberes.length)}</p>` : ''}
+          ${p.but && p.blanche === null ? `<p class="rappel"><span class="tuile">${ICONES_BUTS[p.but.id]}</span><span><b>${BUTS[p.but.id].nom}</b>${BUTS[p.but.id].texte}</span></p>` : ''}
           ${this.porte(p)}
           ${this.eveils(p)}
           ${this.demandesEnCours()}
@@ -742,8 +768,8 @@ export class Interface {
   montrerFin(p: Partie, victoire: boolean, gains: Gains): void {
     const t = victoire ? TEXTES.victoire : TEXTES.defaite;
     const texte = victoire
-      ? `${GRANDS[p.quartier.gardien]!.fin}<br>${TEXTES.victoire.phrase}`
-      : p.derniere ? TEXTES.derniere.defaite : TEXTES.defaite.phrases[Math.floor(Math.random() * TEXTES.defaite.phrases.length)]!;
+      ? `${p.but?.id === 'escorte' ? TEXTES.escorte.fin : GRANDS[p.quartier.gardien]!.fin}<br>${TEXTES.victoire.phrase}`
+      : p.derniere ? TEXTES.derniere.defaite : p.but ? TEXTES[p.but.id].defaite : TEXTES.defaite.phrases[Math.floor(Math.random() * TEXTES.defaite.phrases.length)]!;
     const b = TEXTES.bilan;
     const s = this.save;
     const C = TEXTES.cite;
@@ -751,6 +777,7 @@ export class Interface {
       ...gains.retours.map((id) => C.rentre(HABITANTS[id].nom, HABITANTS[id].metier)),
       ...gains.armes.map((id) => TEXTES.debloquee(ARMES[id].nom)),
       ...gains.quartiers.map((id) => TEXTES.ou.ouvert(QUARTIERS[id].nom)),
+      ...gains.buts.map((id) => TEXTES.quoi.ouvert(BUTS[id].nom)),
       ...(gains.profondeur ? [TEXTES.profondeurOuverte] : []),
       ...this.trouve(gains),
     ];
@@ -783,7 +810,7 @@ export class Interface {
         </div>
         <div class="actions">
           <button class="principal" data-seuil>${TEXTES.retour}</button>
-          <button class="second" data-jouer>${t.bouton}</button>
+          <button class="second" data-jouer><span>${t.bouton}${butsOuverts(s).length > 1 && s.quartier !== 'place' ? `<small>${TEXTES.quoi.suivante(BUTS[s.but].nom)}</small>` : ''}</span></button>
           ${victoire ? `<button class="rester" data-rester>${LUNE}<span><b>${TEXTES.blanche.bouton}</b><small>${TEXTES.blanche.sous(s.blanche ? duree(s.blanche) : '')}</small></span>${CHEVRON}</button>` : ''}
         </div>
       </section>`);

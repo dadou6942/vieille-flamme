@@ -81,7 +81,8 @@ export class Air {
 
   /** Une volée se pose hors de vue, plutôt devant lui. */
   private poserOiseaux(dt: number, v: Fenetre, p: Partie, jx: number, jy: number): void {
-    if (this.oiseaux.length || this.mouille || p.phase !== 'jeu') return;
+    // une nuit de chasse, les seuls oiseaux de la rue sont ceux qu'on poursuit
+    if (this.oiseaux.length || this.mouille || p.phase !== 'jeu' || p.but?.id === 'chasse') return;
     this.prochain -= dt;
     if (this.prochain > 0) return;
     this.prochain = h(9, 18);

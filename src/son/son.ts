@@ -20,6 +20,7 @@ export class Son {
   private prochainCrepitement = 0;
   private prochainBattement = 0;
   private dernierImpact = 0;
+  private dernierSouffle = 0;
   private derniereCire = 0;
   private suiteCire = 0;
   private matieres: Matieres | null = null;
@@ -491,6 +492,44 @@ export class Son {
         this.souffle('lowpass', 240, 4200, 0.5, 0.8);
         this.note(58, 'sine', 0.45, 0.8, 0, 0, 0.6);
         this.cloche(146.83, 0.05);
+        break;
+      case 'mord':
+        // un souffle sur une flamme : bref, et plus fort quand il emporte plus
+        if (t - this.dernierSouffle < 0.09) return;
+        this.dernierSouffle = t;
+        this.souffle('bandpass', 1500, 420, 0.07 + e.force * 1.2, 0.2);
+        break;
+      case 'soufflee':
+        this.souffle('lowpass', 2000, 80, 0.36, 0.9);
+        [349.23, 311.13, 233.08].forEach((f, i) => this.note(f, 'triangle', 0.08, 1.1, i * 0.14, 0.7, 0.9));
+        break;
+      case 'rallumee':
+        this.souffle('lowpass', 260, 3800, 0.22, 0.6);
+        [440, 587.33, 698.46].forEach((f, i) => this.note(f, 'triangle', 0.08, 1.2, 0.06 + i * 0.08, 0.6));
+        break;
+      case 'reveilLou':
+        // une boîte à musique qu'on a remontée
+        [587.33, 698.46, 880, 698.46, 1174.66].forEach((f, i) => this.note(f, 'sine', 0.08, 1.1, i * 0.13, 0.7));
+        this.note(293.66, 'triangle', 0.07, 1.8, 0.52, 0.6);
+        break;
+      case 'jarre':
+        // quelque part, de la terre cuite qu'on fait sonner
+        [392, 392, 523.25].forEach((f, i) => { this.note(f, 'triangle', 0.09, 0.9, i * 0.24, 0.8, 0.985); this.note(f * 2.76, 'sine', 0.025, 0.3, i * 0.24, 0.6); });
+        break;
+      case 'huile':
+        // trois gorgées, puis elle est pleine
+        [174.61, 220, 293.66].forEach((f, i) => this.note(f, 'sine', 0.16, 0.15, i * 0.11, 0.2, 1.5));
+        [587.33, 880].forEach((f, i) => this.note(f, 'triangle', 0.08, 1.3, 0.36 + i * 0.09, 0.6));
+        break;
+      case 'envol':
+        // des ailes, et un rire de crécelle
+        for (let i = 0; i < 6; i++) this.souffle('bandpass', 1100, 380, 0.15 - i * 0.018, 0.07, false, i * 0.075);
+        for (let i = 0; i < 5; i++) this.note(i % 2 ? 1244.51 : 1396.91, 'sawtooth', 0.02, 0.05, 0.05 + i * 0.07, 0.4, 0.72);
+        break;
+      case 'piePrise':
+        for (let i = 0; i < 3; i++) this.note(1174.66 - i * 160, 'sawtooth', 0.022, 0.07, i * 0.06, 0.3, 0.7);
+        this.souffle('lowpass', 300, 4200, 0.2, 0.5);
+        [440, 659.26, 880].forEach((f, i) => this.note(f, 'triangle', 0.09, 1.3, 0.1 + i * 0.07, 0.6));
         break;
       case 'debutTenue':
         this.note(146.83, 'triangle', 0.12, 2.2, 0, 0.6);

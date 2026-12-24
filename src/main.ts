@@ -2,6 +2,7 @@ import './interface/style.css';
 import { accordDe } from './donnees/accords';
 import { IDS_AMELIORATIONS, lireCarte, peutEvoluer, type IdCarte } from './donnees/ameliorations';
 import { IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from './donnees/armes';
+import { BUTS } from './donnees/buts';
 import { COFFRET } from './donnees/lampiste';
 import { QUARTIERS, REVERBERE } from './donnees/quartier';
 import { prixTalent } from './donnees/talents';
@@ -12,10 +13,11 @@ import { fermerFeuille, feuilleOuverte } from './interface/feuille';
 import { leverRideau } from './interface/rideau';
 import { Interface, type Gains, type Restee, type Vue } from './interface/interface';
 import { graver, reprendre as rouvrir } from './moteur/memoire';
+import { Chasse } from './moteur/chasse';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { JAUGES, Rendu } from './rendu/rendu';
-import { armeOuverte, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, persoOuvert, porter, porteurDe, lieuOuvert, quartiersOuverts, remettre, saluer, trouvailles } from './moteur/cite';
+import { armeOuverte, butDe, butOuvert, butsOuverts, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, persoOuvert, porter, porteurDe, lieuOuvert, quartiersOuverts, remettre, saluer, tournerBut, trouvailles } from './moteur/cite';
 import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
@@ -103,7 +105,7 @@ let elan = 1;
 const RETENUE = 0.7;
 let retenue = 0;
 let finDans = 0;
-let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [], quartiers: [], etoiles: [], pages: [] };
+let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [], quartiers: [], buts: [], etoiles: [], pages: [] };
 let restee: Restee | null = null;
 /** Clarté du ciel au-dessus de la cité, de 0 à 1. Une fois la lampe posée, il en reste toujours un peu. */
 let jour = 0;
@@ -146,7 +148,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     son.reveiller();
     oublierNuit();
     partie = new Partie(nouvelleGraine(), {
-      arme: save.arme, perso: porteurDe(save), talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, quartier: save.quartier, veilles: save.fin ? 0 : save.veilles,
+      arme: save.arme, perso: porteurDe(save), talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, quartier: save.quartier, but: butDe(save), veilles: save.fin ? 0 : save.veilles,
       pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
     });
     if (!params.has('qualite') && !allege && allure.recommencer()) {
@@ -165,7 +167,11 @@ const ui = new Interface(document.querySelector('#interface')!, {
     if (!calme()) leverRideau('lampe');
     ui.indiquer('marcher');
     ui.indiquer('lueur');
-    if (save.nuits > 0) {
+    if (partie.but) {
+      const { id } = partie.but;
+      ui.nommer(BUTS[id].nom, BUTS[id].texte);
+      ui.indiquer(({ escorte: 'lou', siege: 'siege', chasse: 'pie' } as const)[id]);
+    } else if (save.nuits > 0) {
       ui.nommer(partie.quartier.nom, partie.derniere && save.veilles && !save.fin ? TEXTES.derniere.huile : partie.quartier.phrase);
       if (!partie.derniere) ui.indiquer('ailleurs');
     }
@@ -252,6 +258,11 @@ const ui = new Interface(document.querySelector('#interface')!, {
     save.quartier = id;
     enregistrer(save);
     emmenager(300);
+  },
+  prendreBut(id) {
+    if (!butOuvert(save, id)) return;
+    save.but = id;
+    enregistrer(save);
   },
   apprendre(id) {
     const prix = prixTalent(id, save.talents);
@@ -411,6 +422,7 @@ function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 :
   finDans = attente;
   commandes.lacher();
   ui.quitterLeJeu();
+  const possibles = butsOuverts(save).length;
   save.nuits++;
   save.record = Math.max(save.record, partie.nbAllumes);
   const nuit = partie.nuit;
@@ -424,10 +436,11 @@ function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 :
   const rue = ou === 'place' ? { nuits: 0, aubes: 0 } : save.rues[ou];
   rue.nuits++;
   if (partie.derniere) save[victoire ? 'fin' : 'veilles']++;
+  else tournerBut(save, nuit.but, victoire);
   if (victoire) {
     rue.aubes++;
     save.victoires++;
-    if (!partie.derniere) save.meilleurTemps = Math.min(save.meilleurTemps ?? Infinity, partie.temps);
+    if (!partie.derniere && !partie.but) save.meilleurTemps = Math.min(save.meilleurTemps ?? Infinity, partie.temps); // les autres nuits sont plus courtes
     save.aubesDe[partie.perso.id]++;
     if (!save.armesAube.includes(partie.armeDeDepart)) save.armesAube.push(partie.armeDeDepart);
   }
@@ -438,6 +451,7 @@ function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 :
     profondeur: victoire && !partie.derniere && partie.profondeur === save.profondeurMax,
     objets, avances,
     quartiers: quartiersOuverts(save).filter((id) => !rouverts.includes(id)),
+    buts: butsOuverts(save).slice(possibles),
     retours: IDS_HABITANTS.filter((id) => estRevenu(save, id) && !presents.includes(id)),
     pages, etoiles: [],
   };
@@ -487,16 +501,40 @@ function recevoir(e: Evenement): void {
       ui.indiquer('mime', true);
       break;
     case 'debutTenue':
-      ui.indiquer('reverbere', true);
+      if (!partie.but || partie.but.id === 'chasse') ui.indiquer('reverbere', true);
       break;
     case 'allume': {
       const r = partie.reverberes[e.indice]!;
       const reste = partie.reverberes.length - partie.nbAllumes;
-      ui.nommer(r.nom, reste ? r.murmure : TEXTES.silence);
+      const { but } = partie;
+      // la Nuit se tait quand un gardien va venir ; chez Lou, la dernière lampe est celle de sa porte
+      ui.nommer(r.nom, partie.silence ? TEXTES.silence : but?.id === 'escorte' && !reste ? TEXTES.escorte.porte : r.murmure);
+      if (but?.id === 'siege') break;
       ui.indiquer('refuge');
-      if (reste === 1) ui.indiquer('derniere');
+      if (reste === 1 && but?.id !== 'escorte') ui.indiquer('derniere');
       break;
     }
+    case 'eteint':
+      if (partie.but?.id === 'siege' && partie.blanche === null) ui.dire(TEXTES.siege.perdue);
+      break;
+    case 'mord':
+      ui.indiquer(partie.but?.id === 'siege' ? 'branche' : 'lanterne');
+      break;
+    case 'soufflee':
+      ui.indiquer('soufflee', true);
+      break;
+    case 'reveilLou':
+      ui.nommer(TEXTES.escorte.reveil.titre, TEXTES.escorte.reveil.phrase);
+      break;
+    case 'jarre':
+      ui.indiquer('jarre', true);
+      break;
+    case 'envol':
+      ui.indiquer('envol', true);
+      break;
+    case 'piePrise':
+      ui.indiquer('prise', true);
+      break;
     case 'gardien':
       ui.nommer('', (partie.derniere && TEXTES.derniere.echos[e.ennemi]) || GRANDS[e.ennemi]!.entree); // son nom est déjà sur sa jauge
       ui.indiquer(e.ennemi === 'mere' ? 'mere' : 'brulure');
@@ -595,7 +633,8 @@ function recevoir(e: Evenement): void {
 function observer(): void {
   const { joueur: j } = partie;
   if (partie.fioles.some((f) => Math.hypot(f.x - j.x, f.y - j.y) < 170)) ui.indiquer('fiole');
-  if (partie.reverberes.some((r) => !r.allume && !r.enCours && r.progres > 0.05)) ui.indiquer('revenir');
+  if (partie.but?.id !== 'escorte' && partie.reverberes.some((r) => !r.allume && !r.enCours && r.progres > 0.05)) ui.indiquer('revenir');
+  if (partie.but instanceof Chasse && partie.but.pies.some((q) => q.etat === 'lasse' && Math.hypot(q.x - j.x, q.y - j.y) < 360)) ui.indiquer('lasse', true);
   if (partie.coffrets.some((k) => !k.pris && Math.hypot(k.x - j.x, k.y - j.y) < COFFRET.lueur)) ui.indiquer('coffret');
   if (partie.ennemis.some((e) => e.type === 'ancien' && Math.hypot(e.x - j.x, e.y - j.y) < 260)) ui.indiquer('ancien');
   if (partie.ennemis.some((e) => e.type === 'porteur' && Math.hypot(e.x - j.x, e.y - j.y) < 260)) ui.indiquer('porteur');
@@ -621,7 +660,7 @@ function raconter(): string {
   const p = partie;
   const grand = p.gardien ? ', gardien' : p.mere ? ', mère' : '';
   const apres = [...new Set(recents.map((f) => f.type))].slice(0, 6).join(' ');
-  return `${p.quartier.nom} ${Math.floor(p.temps / 60)}:${String(Math.floor(p.temps % 60)).padStart(2, '0')}, ${p.ennemis.length} ombres, ${p.nbAllumes} lampes${grand}${rendu.prepare ? '' : ', en préparation'}, calcul ${calcul.toFixed(0)} ms${apres ? `, après ${apres}` : ''}`;
+  return `${p.quartier.nom}${p.but ? ` (${p.but.id})` : ''} ${Math.floor(p.temps / 60)}:${String(Math.floor(p.temps % 60)).padStart(2, '0')}, ${p.ennemis.length} ombres, ${p.nbAllumes} lampes${grand}${rendu.prepare ? '' : ', en préparation'}, calcul ${calcul.toFixed(0)} ms${apres ? `, après ${apres}` : ''}`;
 }
 
 function surveiller(dt: number): void {
@@ -649,7 +688,9 @@ function air(): Air {
   if (partie.phase === 'victoire') return 'aube';
   if (partie.phase === 'defaite' || etat === 'fin') return 'rien';
   if (partie.gardien || partie.mere) return 'combat';
-  return partie.nbAllumes === partie.reverberes.length && partie.blanche === null ? 'rien' : 'nuit';
+  if (partie.silence) return 'rien';
+  // Lou est devant sa porte : plus personne ne viendra
+  return partie.but?.id === 'escorte' && partie.nbAllumes === partie.reverberes.length && partie.blanche === null ? 'aube' : 'nuit';
 }
 
 function image(maintenant: number): void {

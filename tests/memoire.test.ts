@@ -43,6 +43,26 @@ describe('une nuit mise de côté', () => {
     expect(ranger(r)).toBe(ranger(p));
   });
 
+  it.each([['escorte', 'canaux'], ['siege', 'jardins'], ['chasse', 'cloches']] as const)('reprend aussi une nuit à but au pas près : %s', (but, quartier) => {
+    const p = new Partie(4001, { quartier, nuits: 6, but });
+    const aller = (q: Partie, i: number): void => {
+      const g = q.but!.garde;
+      if (g && i % 200 < 120) Object.assign(q.joueur, { x: g.x + 40, y: g.y + 30 }); // il reste près de ce qu'il garde, puis s'éloigne
+      pas(q, i);
+    };
+    for (let i = 0; i < 60 * 70; i++) aller(p, i);
+    expect(p.nbAllumes).toBeGreaterThan(but === 'chasse' ? -1 : 0);
+    const texte = ranger(p);
+    const r = rouvrir(texte);
+    expect(ranger(r)).toBe(texte);
+    expect(r.but!.id).toBe(but);
+    for (let i = 0; i < 60 * 15; i++) {
+      aller(p, i);
+      aller(r, i);
+    }
+    expect(ranger(r)).toBe(ranger(p));
+  });
+
   it('garde ses liens : le gardien est bien l’une des ombres, et mène toujours la danse', () => {
     const r = rouvrir(ranger(nuitPleine('canaux')));
     expect(r.ennemis).toContain(r.gardien!.e);

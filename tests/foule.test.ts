@@ -80,9 +80,9 @@ describe('la ruée', () => {
     const vus = passer(p, RUEE.attente - 0.5);
     expect(vus.filter((e) => e.type === 'ruee')).toHaveLength(1);
     expect(p.ennemis).toHaveLength(0);
-    const { angle, total } = p.ruee!;
+    const { angles: [angle], total } = p.ruee!;
     passer(p, 1);
-    const cote = p.ennemis.filter((e) => Math.cos(Math.atan2(e.y - p.joueur.y, e.x - p.joueur.x) - angle) > 0.6);
+    const cote = p.ennemis.filter((e) => Math.cos(Math.atan2(e.y - p.joueur.y, e.x - p.joueur.x) - angle!) > 0.6);
     expect(cote.length).toBeGreaterThan(p.ennemis.length * 0.7);
     passer(p, RUEE.duree);
     expect(p.ennemis.filter((e) => e.ruee).length).toBeGreaterThan(total * 0.8);

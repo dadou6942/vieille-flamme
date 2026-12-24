@@ -629,6 +629,101 @@ export const HABITANTS = {
 };
 Object.assign(RUE, HABITANTS);
 
+// ───────────────────────── ce qu'une nuit à but met dans la rue ─────────────────────────
+const CHEMISE = [0.88, 0.9, 1];
+const MIEL = [0.72, 0.4, 0.16];
+const PIE = [0.09, 0.1, 0.2];
+const TERRE = [0.78, 0.42, 0.27];
+/** Le visage de Lou, sans ses yeux : elle marche en dormant, puis se réveille. */
+const visageDeLou = [
+  source(56, 30, 13, 15),
+  gonfle('M15 24.500C15 14 20 9 28 9s13.500 5 13.500 14.500c0 5 .5 9-1.500 13-3 2-6 1.500-8 0h-9c-2 1.500-5 2-7.500 0-1.500-4-.5-7.500-.5-12z', 'cuir', { c: MIEL, t: [['M18 22c-.5 5 0 9-.5 13M38.500 22c.8 5 .3 9 .8 13', 0.8]] }),
+  gonfle('M19 24.500c0-7 4.500-10.500 10-10.500s10 3.500 10 10.500c0 7.500-4.500 12-10 12s-10-4.500-10-12z', 'peau', { c: [0.96, 0.76, 0.62] }), joues(24.500, 30, 9.500),
+  gonfle('M18.500 25c-1-8 4-13 11-13 6.500 0 10.500 4.500 9.500 12-3-1.500-5-3.500-6.500-6.500-2.500 4-7 6.500-14 7.500z', 'cuir', { c: MIEL, t: [['M23 21c2.500-1.200 4.500-3 6-5', 0.7]] }),
+];
+export const DE_LA_NUIT = {
+  // Lou : une chemise de nuit, un bonnet, et un lampion au bout d'un bâton. Ses pieds sont en (27, 61)
+  r_louPied: [gonfle('M18 53h6v4c3 .3 4.500 1.500 4.500 4H18z', 'peau', { c: [0.96, 0.74, 0.6] })],
+  r_louCorps: [
+    source(56, 34, 13, 15),
+    gonfle('M22 35c-4 6-8 13-10.500 21.500 2.500-.8 4-.6 5.500.8 2-1.300 4-1.200 5.500.4 2-1.500 4-1.500 6 0 1.800-1.500 3.800-1.500 5.500-.2 1.700-1.300 3.600-1.300 5.500 0C38.500 49 36 41 33 35z', 'lin', { c: CHEMISE, t: [['M23.500 40c-2 5-3.500 10-4.500 15M27.500 40c0 5-.3 10-.8 15.500M31.500 40c1.500 5 2.500 10 3 15', 0.8]] }),
+    gonfle('M20.500 36.500c4 2.500 10 2.500 14.500 0l-.8-3.500h-13z', 'lin', { c: [0.7, 0.76, 1], k: 0.6 }),
+  ],
+  r_louTete: [
+    ...visageDeLou,
+    // paupières closes, bouche entrouverte
+    fil(['M23.500 26c1.300 1.700 3.500 1.700 4.800 0', 'M31.500 26c1.300 1.700 3.500 1.700 4.800 0'], 1.300, 'noir', { c: OEIL, k: 0.4, sansOmbre: true }), gonfle(rond(30, 32, 1.100), 'lie', { k: 0.4, sansOmbre: true }),
+  ],
+  r_louEveil: [
+    ...visageDeLou,
+    gonfle([rond(25.800, 26, 1.700), rond(34, 26, 1.700)], 'noir', { c: OEIL, k: 0.4, sansOmbre: true }), clarte([rond(26.400, 25.300, 0.550), rond(34.600, 25.300, 0.550)], [1, 1, 1]), fil('M27.500 31c1.500 1.800 4 1.800 5.500 0', 1.200, 'lie', { sansOmbre: true }),
+  ],
+  r_louBonnet: [
+    source(56, 26, 13, 15),
+    gonfle('M16.500 19C15 9 21 4 28 4c4 0 6 1 7.500 3-6-1-9 0-11 3.500-3 5-7 9-14 13.500-2-3 2-6 6-5z', 'bleu', { c: [0.36, 0.46, 0.95], t: [['M20 9.500c2.500 1.500 4 3.500 4.500 6M27 5c1 1.500 1.500 3 1.300 5M13.500 19.500c1.500.6 2.500 1.500 3 2.800', 0.9]] }),
+    gonfle('M16 20.500C17 11 21 5 29 5c7.500 0 12 5 12.500 14-7.500-3.500-17-3-25.500 1.500z', 'bleu', { c: [0.36, 0.46, 0.95], t: [['M20 12c5-3.500 14-4 19.500-.5M24 7c3.500-1.500 7.500-1.500 11 0', 1]] }),
+    fil('M16 20.500c8-4.500 17.500-5 25.500-1.500', 3.600, 'lin', { c: CHEMISE, k: 0.8 }),
+  ],
+  r_louPompon: [gonfle(rond(32, 32, 10), 'lin', { c: CHEMISE, k: 0.9, t: [['M26 28l12 8M26 36l12-8M32 24v16', 1]] })],
+  r_louBras: [
+    source(56, 34, 13, 15),
+    fil('M41 41L56 27', 2, 'bois', { k: 1 }),
+    gonfle('M27 35.500c6-1.500 11-1 16 .5l-1 6.500c-5-.3-10-.3-14.500-1z', 'lin', { c: CHEMISE, t: [['M32 37.500c3-.3 6 0 9 .6', 0.7]] }), gonfle(rond(44, 39, 3), 'peau', { c: [0.96, 0.76, 0.62] }),
+  ],
+  r_louLampion: [
+    fil('M32 6v8', 1.600, 'noir'), source(32, 34, 9, 16),
+    gonfle('M32 13c12 0 19 9 19 20s-7 20-19 20-19-9-19-20 7-20 19-20z', 'ambre', { k: 0.7, c: [1, 0.66, 0.24], t: [['M15.500 23c10 3 23 3 33 0M13 33c11 3.500 27 3.500 38 0M15.500 43c10 3 23 3 33 0M32 13v40M22 15c-5 11-5 25 0 36M42 15c5 11 5 25 0 36', 0.9]] }),
+    clarte('M32 21c5 5 7 9 7 14 0 6-3 10-7 10s-7-4-7-10c0-5 2-9 7-14z', [1, 0.8, 0.42], { o: 0.85 }),
+    tour('M25 11h14l1.500 4h-17z', 'boisSombre'), tour('M25 51h14l-1.500 4.500h-11z', 'boisSombre'), fil('M32 55.500v6', 2.400, 'lie'),
+  ],
+  r_louLampionEteint: [
+    fil('M32 6v8', 1.600, 'noir'),
+    gonfle('M32 13c12 0 19 9 19 20s-7 20-19 20-19-9-19-20 7-20 19-20z', 'papier', { k: 0.7, c: [0.4, 0.38, 0.52], t: [['M15.500 23c10 3 23 3 33 0M13 33c11 3.500 27 3.500 38 0M15.500 43c10 3 23 3 33 0M32 13v40M22 15c-5 11-5 25 0 36M42 15c5 11 5 25 0 36', 0.9]] }),
+    tour('M25 11h14l1.500 4h-17z', 'boisSombre'), tour('M25 51h14l-1.500 4.500h-11z', 'boisSombre'), fil('M32 55.500v6', 2.400, 'lie'),
+  ],
+  // sa porte : close, puis ouverte sur la lumière
+  r_louPorte: [
+    gonfle('M10 61V27C10 12 20 4 32 4s22 8 22 23v34z', 'pierre', { k: 0.35, t: [['M10.500 47h6M10.500 34h6M53.500 47h-6M53.500 34h-6M15 18l5 4M49 18l-5 4M32 4v7', 0.9]] }),
+    plat('M17 61V28c0-10 6.500-16.500 15-16.500S47 18 47 28v33z', 'bois', { b: 1.400, c: [0.3, 0.42, 0.8], t: [['M24.500 14.500V61M32 11.500V61M39.500 14.500V61', 0.9]] }),
+    gonfle(rond(32, 27, 5.500), 'verre', { k: 0.6 }), fil(rond(32, 27, 5.500), 1.600, 'laiton'), fil('M32 21.500v11M26.500 27h11', 1, 'laiton'), gonfle(rond(42.500, 42, 1.900), 'or', { k: 1 }), gonfle('M8 59h48v4H8z', 'pierre', { k: 0.5 }),
+  ],
+  r_louPorteOuverte: [
+    gonfle('M10 61V27C10 12 20 4 32 4s22 8 22 23v34z', 'pierre', { k: 0.35, t: [['M10.500 47h6M10.500 34h6M53.500 47h-6M53.500 34h-6M15 18l5 4M49 18l-5 4M32 4v7', 0.9]] }), source(32, 36, 14, 14),
+    clarte('M17 61V28c0-10 6.500-16.500 15-16.500S47 18 47 28v33z', [1, 0.72, 0.32]), clarte('M23 61V33c0-6 4-10 9-10s9 4 9 10v28z', [1, 0.9, 0.62], { o: 0.8 }),
+    plat('M17 61V28c0-9 5-14.500 11-16l-4 5v45z', 'bois', { b: 1.200, c: [0.3, 0.42, 0.8], t: [['M21 18v42', 0.8]] }), gonfle('M8 59h48v4H8z', 'pierre', { k: 0.5 }),
+  ],
+  // l'huile de la Grande Lampe
+  r_jarre: [
+    fil(['M22 17c-10-2-14 5-9 13', 'M42 17c10-2 14 5 9 13'], 3.200, 'pierre', { c: TERRE, k: 1 }), source(32, 12, 8, 12),
+    gonfle('M25 14c0 5-3 7-7 10-6 5-7 11-6 17 1.500 9 7 16 11 19.500h18c4-3.500 9.500-10.500 11-19.500 1-6 0-12-6-17-4-3-7-5-7-10z', 'pierre', { c: TERRE, k: 0.7, t: [['M12.500 37c12 4 27 4 39 0M13.500 43c12 4 25 4 37 0', 1]] }),
+    gonfle('M12.300 37.500c12.500 4 27 4 39.400 0l-1.200 5.700c-12 4-25 4-37 0z', 'emailBleu', { k: 0.4, sansOmbre: true }),
+    clarte('M23.500 12c3-2.500 14-2.500 17 0-2 3-15 3-17 0z', AMBRE), gonfle('M29 12.500h7.500c1 5 0 9-1.500 13-.8 2-2.800 2-3.300 0-.6-2.500-1.200-3.500-2-6-.7-2-1-4.500-.7-7z', 'huile', { k: 0.8, sansOmbre: true }),
+    fil('M23 12.500c3.500 3 14.500 3 18 0', 2.600, 'pierre', { c: TERRE, k: 1 }),
+  ],
+  // une pie, tournée vers la droite : posée, puis en vol, et son aile
+  r_piePosee: [
+    source(60, 20, 11, 13),
+    gonfle('M26 36C17 42 9 50 2 60c7-3 14-8 21-13z', 'noir', { c: [0.08, 0.2, 0.32], t: [['M23 41C16 46 10 52 5 58', 0.8]] }), fil(['M33 45l-1 14', 'M38 45l1 14'], 1.900, 'noir'), fil(['M28.500 59.500h7', 'M35.500 59.500h7'], 1.700, 'noir'),
+    gonfle('M20 41C21 31 28 24 37 22c7-1 11 3 11 9 0 9-7 16-17 16-5 0-9-2-11-6z', 'lin', { c: [0.95, 0.96, 1] }),
+    gonfle('M33 26c0-8 5-13 11-13s9.500 4 9.500 9c0 3-1 5.500-3 7.500-2.500 5-7 6-10.500 5-4-1-7-4-7-8.500z', 'noir', { c: PIE }), gonfle('M51.500 19.500c4 0 7.500 1.300 9.500 3.300-3 1.200-6.500 1.700-9.500 1.200z', 'noir', { c: [0.16, 0.15, 0.2], k: 0.8 }),
+    gonfle('M15 45c2-9 8-17 17-19 4 3 5 8 2 12-5 5-11 7.500-19 7z', 'noir', { c: [0.1, 0.18, 0.44], t: [['M18 42.500c5-2 9.500-5 13-9.500M22 44c5-1 8.500-3 11.500-6', 0.8]] }), gonfle('M25 29c3-2.500 6-3.500 9-3 1 2.500.5 5-1 7-3 0-6-1.500-8-4z', 'lin', { c: [0.95, 0.96, 1] }),
+    clarte(rond(46.500, 20, 1.500), [1, 0.86, 0.6]),
+  ],
+  r_pieVol: [
+    source(60, 26, 11, 13),
+    gonfle('M26 31C17 32 8 35 0.500 40 9 42 19 40.500 27 38z', 'noir', { c: [0.08, 0.2, 0.32], t: [['M25 34.500C17 35 10 37 4 39.500', 0.8]] }),
+    gonfle('M21 35c4-6 12-9 20-8.500 6 .5 9 3 8.500 6-1.500 6-9 9.500-16.500 9-6-.4-10-2.500-12-6.500z', 'lin', { c: [0.95, 0.96, 1] }),
+    gonfle('M36 28c2-5.500 7-8 12-7 4 .7 6.500 3.500 6.300 7-.2 3-1.800 5-4.300 6-4 2.500-8.500 2-11-.5-2-1.500-3-3.500-3-5.500z', 'noir', { c: PIE }), gonfle('M53 25c3.500.2 6.500 1.500 8.500 3.500-2.800.9-5.800 1.200-8.500.7z', 'noir', { c: [0.16, 0.15, 0.2], k: 0.8 }),
+    clarte(rond(48.500, 26, 1.400), [1, 0.86, 0.6]),
+  ],
+  r_pieAile: [
+    // elle s'attache en (36, 46) et monte vers l'arrière
+    gonfle('M30 47C22 40 12 27 6 8c5 2 8 4 10.500 6.500C17 11 17.500 8 18.500 5c4 5 6.500 9 8 13 1-2 1.700-4 2.500-6 5 9 9 21 11 32-3 3-7 4-10 3z', 'noir', { c: [0.1, 0.18, 0.44], t: [['M28 42C20 34 13 24 9 13M31 41C25 32 21 22 19 10M35 41c-2-9-4-17-6.500-25', 0.8]] }),
+    gonfle('M14 17c1.500 7 6 15 12 22 1-3 .5-6-.5-9-3-6-7-10-11.500-13zM21 13c0 8 3 16 7.500 23 1.500-3 1.500-6 .5-9-2-6-4.500-10.500-8-14z', 'lin', { c: [0.95, 0.96, 1], k: 0.4, sansOmbre: true }),
+  ],
+};
+Object.assign(RUE, DE_LA_NUIT);
+
 // ───────────────────────── les savoir-faire, trois par porteur de lampe ─────────────────────────
 const PELERINE = [0.24, 0.35, 0.85];
 const carteAJouer = (x, y, rot, coeur) => [
@@ -732,5 +827,16 @@ const PORTRAITS = {
   p_astronome: buste('r_astronomeCorps', 'r_astronomeTete', 'r_astronomeCoiffe', 'r_astronomeBras', 'r_astronomeLampe', [44.500, 45, 18]),
 };
 
+/** Ce qu'une nuit demande : Lou, la Grande Lampe, une pie qui tient une flamme. La ronde a déjà son image : une lampe. */
+const TETE_DE_LAMPE = COMPTES.u_lampe.slice(2);
+const BUTS = {
+  b_escorte: buste('r_louCorps', 'r_louTete', 'r_louBonnet', 'r_louBras', 'r_louLampion', [45, 40, 27]),
+  b_siege: [
+    fil('M32 57V26', 5, 'fonte', { k: 1 }), fil(['M32 45C19 47 11 43 10.500 34', 'M32 45C45 47 53 43 53.500 34'], 3.400, 'fonte', { k: 1 }), gonfle(rond(32, 45, 4), 'laiton', { k: 1 }), tour('M22 53h20l5 8H17z', 'fonte'),
+    ...deplacer(TETE_DE_LAMPE, 0.500, -5.500, 12), ...deplacer(TETE_DE_LAMPE, 0.500, 37.500, 12), ...deplacer(TETE_DE_LAMPE, 0.660, 10.900, -1.500),
+  ],
+  b_chasse: [source(54, 26, 13, 15), ...deplacer(RUE.r_piePosee, 0.900, -1, 5.500), flamme(54, 33, 23, { eclat: 1, halo: 0.9 })],
+};
+
 /** L'ordre sur la planche. Ajouter à la fin d'une liste suffit. */
-export const DESSINS = { ...ARMES, ...EVOLUEES, ...PASSIFS, ...FELEES, ...OFFRES, ...ACCORDS, ...TALENTS, ...OBJETS, ...COMPTES, ...ONGLETS, ...SAVOIRS, ...PORTRAITS };
+export const DESSINS = { ...ARMES, ...EVOLUEES, ...PASSIFS, ...FELEES, ...OFFRES, ...ACCORDS, ...TALENTS, ...OBJETS, ...COMPTES, ...ONGLETS, ...SAVOIRS, ...PORTRAITS, ...BUTS };

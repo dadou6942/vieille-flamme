@@ -384,6 +384,10 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .destination.choisie { animation: designer 0.9s; }
 @keyframes designer { 25% { background: #4a3a44; box-shadow: inset 0 0 0 2.5px var(--ambre), 0 0 24px rgba(255, 160, 60, 0.5); } }
 .destination.neuf::after { content: ''; position: absolute; top: -3px; right: 14px; width: 12px; height: 12px; border-radius: 50%; background: var(--ambre); box-shadow: 0 0 10px rgba(255, 150, 50, 0.8); }
+/* ce que la nuit demande, en médaillon sur le quartier où l'on va */
+.vue { position: relative; }
+.vue i { position: absolute; right: -9px; bottom: -6px; width: 33px; height: 33px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 50% 70%, #6b5570, #2a3a80 70%); box-shadow: 0 0 0 2.5px #1b2754; }
+.vue i svg { width: 28px; height: 28px; }
 .gravure { display: block; overflow: hidden; width: 62px; height: 46px; border-radius: 15px; }
 .gravure svg { display: block; width: 100%; height: 100%; }
 
@@ -605,6 +609,21 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .personnages .verrou { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 60px; padding: 10px 14px; border-radius: 20px; background: rgba(34, 48, 100, 0.5); font-size: calc(15px * var(--t)); line-height: 1.25; text-align: center; }
 .personnages .verrou svg { flex: none; width: 20px; height: 20px; color: var(--brume); }
 .personnages .principal { width: 100%; }
+/* ce que la nuit demande : quatre images, et une phrase pour celle qu'on a choisie */
+.quartiers .nuits { grid-template-columns: repeat(4, 1fr); margin-top: 14px; }
+.nuits button { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; width: 100%; height: 100%; padding: 7px 3px 9px; border-radius: 20px; background: var(--plan-2); }
+.nuits .tuile { --c: var(--ambre); position: relative; width: min(100% - 8px, 62px); height: auto; aspect-ratio: 1; }
+.quartiers .nuits b { margin: 0; font-size: calc(14px * var(--t)); line-height: 1.12; text-align: center; color: var(--lune); }
+.quartiers .nuits [aria-pressed='true'] b { color: var(--ambre-clair); }
+.nuits .neuf::after { content: ''; position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--ambre); box-shadow: 0 0 10px rgba(255, 150, 50, 0.8); }
+.nuits [aria-disabled] .tuile { --c: #5a6fb4; }
+.nuits [aria-disabled] .illu { opacity: 0.55; filter: brightness(0.12) saturate(0); }
+.nuits [aria-disabled] svg:not(.illu) { position: absolute; inset: 0; width: 24px; height: 24px; margin: auto; color: var(--lune); }
+.quartiers .nuits [aria-disabled] b { font-weight: 500; font-size: calc(13px * var(--t)); color: var(--brume); }
+.quartiers .enjeu { display: grid; align-content: center; min-height: calc(46px * var(--t)); margin-top: 9px; text-align: center; font: italic 400 calc(18px * var(--t))/1.2 var(--recit); text-wrap: balance; }
+.quartiers .enjeu b { margin-top: 1px; font: 700 calc(13px * var(--t))/1.2 var(--service); }
+.quartiers h3 { margin-top: 15px; font: 400 calc(24px * var(--t))/1 var(--titre); color: var(--ambre-clair); }
+.quartiers h3 + ul { margin-top: 10px; }
 .quartiers .lieu-dit { width: 100%; display: grid; grid-template-columns: clamp(68px, 23.5vw, 92px) 1fr 24px; align-items: center; column-gap: clamp(9px, 3.3vw, 13px); padding: 8px 13px 8px 8px; text-align: left; border-radius: 22px; background: var(--plan-2); }
 .quartiers .gravure { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 16px; }
 .quartiers strong { display: block; font-size: calc(17px * var(--t)); line-height: 1.15; }
@@ -750,6 +769,9 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .voile .tete h2 { font-size: calc(30px * var(--t)); }
 .voile .tete .rond { background: var(--plan-3); }
 .voile .panneau .attentes { padding: 15px; border-radius: 20px; background: rgba(9, 14, 36, 0.45); }
+.rappel { display: grid; grid-template-columns: 50px 1fr; align-items: center; gap: 12px; font-size: calc(15px * var(--t)); line-height: 1.25; color: var(--brume); text-wrap: pretty; }
+.rappel .tuile { --c: var(--ambre); width: 50px; height: 50px; }
+.rappel b { display: block; font-size: calc(16.5px * var(--t)); line-height: 1.15; color: var(--ambre-clair); }
 .actions { display: grid; gap: 6px; justify-items: center; }
 
 /* ───────── fin de la nuit ───────── */
@@ -785,6 +807,7 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .nouvelle { font-weight: 700; font-size: calc(15.5px * var(--t)); line-height: 1.25; color: var(--ambre-clair); text-wrap: balance; }
 .but { font-size: calc(15px * var(--t)); line-height: 1.25; color: var(--brume); text-wrap: balance; }
 .fin .actions { gap: 9px; margin-top: 14px; }
+.fin .second small { display: block; margin-top: 2px; font-weight: 500; font-size: calc(13.5px * var(--t)); line-height: 1.15; color: var(--ambre-clair); }
 .rester { display: grid; grid-template-columns: 26px 1fr 18px; align-items: center; gap: 12px; min-height: 56px; padding: 7px 14px 8px 16px; border-radius: 20px; text-align: left; background: rgba(12, 18, 44, 0.9); box-shadow: inset 0 0 0 1.5px rgba(160, 184, 246, 0.3); }
 .rester > svg { width: 24px; height: 24px; color: #c9d6ff; }
 .rester > svg:last-child { width: 18px; height: 18px; color: var(--brume); }
@@ -1071,6 +1094,9 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
   .seuil:not(.premier) .principal { grid-column: 1 / -1; }
   .fin > :first-child { margin-top: 0; }
   .cite { --cran: 48px; }
+  /* le personnage est au milieu d'un écran bas : conseils et titres passent sous son cercle, jamais sur lui */
+  .indice, .lieu, .hud:has(.gardien:not([hidden])) ~ .indice, .hud:has(.gardien:not([hidden])) ~ .lieu { top: auto; bottom: calc(var(--bas) + 14px); }
+  .gardien { position: absolute; justify-self: stretch; left: calc(var(--gauche) + 404px); right: calc(var(--droite) + 72px); top: calc(var(--haut) + 12px); width: auto; margin: 0; }
 }
 
 :root[data-calme] :is(.jauge > *, .medaille, .ecran > *, .carte, .objet, .tuile, .feuille .panneau, .feuille .fond, .scene *) { animation: none !important; }

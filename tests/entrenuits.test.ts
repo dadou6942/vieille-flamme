@@ -13,7 +13,7 @@ import { decoder, sauvegardeVide, VERSION } from '../src/sauvegarde';
 
 const nuit = (n: Partial<BilanNuit> = {}): BilanNuit => ({
   ombres: 0, veuves: 0, anciens: 0, fioles: 0, coffrets: 0, evolutions: 0, cire: 0, lampes: 0, vieMin: 0.3, aube: false, profondeur: 1, presage: false, quartier: 'cendres',
-  temps: 600, armes: 3, accords: 0, felees: 0, perso: 'noctambre', savoirs: 0, rue: 0, coupsDeRue: 3, tues: {}, ...n,
+  temps: 600, armes: 3, accords: 0, felees: 0, perso: 'noctambre', savoirs: 0, but: 'ronde', intacte: true, rue: 0, coupsDeRue: 3, tues: {}, ...n,
 });
 const instruite = () => {
   const s = sauvegardeVide();
@@ -95,14 +95,14 @@ describe('le vitrail', () => {
 });
 
 describe('les étoiles', () => {
-  it('sont trente-six, en six constellations bien reliées', () => {
-    expect(NOMBRE_ETOILES).toBe(36);
+  it('sont quarante-deux, en sept constellations bien reliées', () => {
+    expect(NOMBRE_ETOILES).toBe(42);
     for (const c of CONSTELLATIONS) {
       expect(c.etoiles).toHaveLength(6);
       expect(c.places).toHaveLength(6);
       expect(new Set(c.traits.flat())).toEqual(new Set([0, 1, 2, 3, 4, 5].filter((i) => c.nom !== 'La Lanterne' || i !== 3)));
     }
-    expect(new Set(Array.from({ length: 36 }, (_, i) => etoile(i).nom)).size).toBe(36);
+    expect(new Set(Array.from({ length: 42 }, (_, i) => etoile(i).nom)).size).toBe(42);
   });
 
   it('une partie neuve n’en a aucune, une nuit parfaite en donne beaucoup', () => {
@@ -290,7 +290,7 @@ describe('sauvegarde version 8', () => {
   });
 
   it('un vitrail abîmé perd les verres qui ne tiennent plus', () => {
-    const s = decoder(JSON.stringify({ ...sauvegardeVide(), vitrail: [16, 0, 1, 1, 17, 99, 'x', 24], etoiles: [3, 3, 40, -1], carnet: { rampant: 4, inconnu: 9, veuve: -2 }, armesAube: ['cloche', 'épée'], etoilesVues: 12, blanche: 'long' }));
+    const s = decoder(JSON.stringify({ ...sauvegardeVide(), vitrail: [16, 0, 1, 1, 17, 99, 'x', 24], etoiles: [3, 3, 99, -1], carnet: { rampant: 4, inconnu: 9, veuve: -2 }, armesAube: ['cloche', 'épée'], etoilesVues: 12, blanche: 'long' }));
     expect(s.vitrail).toEqual([0, 1, 16]);
     expect(s.etoiles).toEqual([3]);
     expect(s.carnet).toEqual({ rampant: 4 });

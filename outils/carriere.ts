@@ -1,13 +1,13 @@
 /**
  * Enchaîne des nuits avec la même sauvegarde, comme un vrai joueur : il porte ce qu'il a de mieux, fond ce qu'il peut,
- * achète le talent le moins cher, reçoit les dons, et descend d'une nuit après chaque aube.
+ * achète le talent le moins cher, reçoit les dons, change de but et descend d'une nuit après chaque aube.
  * Usage : npx tsx outils/carriere.ts [style] [nuits] [première graine]
  */
 import { IDS_HABITANTS, MONUMENTS } from '../src/donnees/cite';
 import { GRADES, IDS_OBJETS, OBJETS } from '../src/donnees/objets';
 import { IDS_TALENTS, prixTalent } from '../src/donnees/talents';
 import { Alea } from '../src/moteur/alea';
-import { ajouter, armesOuvertes, compterNuit, estPorte, fondre, fontesPossibles, monumentsPrets, prixComplement, porter, portes, remettre, saluer, trouvailles } from '../src/moteur/cite';
+import { ajouter, armesOuvertes, butDe, compterNuit, estPorte, fondre, fontesPossibles, monumentsPrets, prixComplement, porter, portes, remettre, saluer, tournerBut, trouvailles } from '../src/moteur/cite';
 import { Partie, PAS } from '../src/moteur/partie';
 import { sauvegardeVide } from '../src/sauvegarde';
 import { choisirCarte, Pilote, REACTION, voir, type Style } from './pilote';
@@ -21,11 +21,15 @@ let minutes = 0;
 for (let n = 1; n <= nuits; n++) {
   const profondeur = s.profondeur;
   const armes = armesOuvertes(s);
-  const p = new Partie(debut * 100 + n, { arme: armes[n % armes.length], talents: s.talents, profondeur, pieces: portes(s) });
+  const p = new Partie(debut * 100 + n, { arme: armes[n % armes.length], talents: s.talents, profondeur, pieces: portes(s), nuits: s.nuits, but: butDe(s) });
   const pilote = new Pilote(style, n);
   let entree = { x: 0, y: 0 };
   for (let i = 0; p.temps < 780 && p.phase !== 'defaite' && p.phase !== 'victoire'; i++) {
-    if (p.phase === 'choix') p.choisir(choisirCarte(p, style));
+    if (p.phase === 'choix') {
+      if (p.offrande === 'marchand') p.refuser();
+      else p.choisir(choisirCarte(p, style));
+      continue;
+    }
     if (i % REACTION[style] === 0) entree = pilote.decider(voir(p));
     p.avancer(PAS, entree);
     p.relever();
@@ -36,6 +40,7 @@ for (let n = 1; n <= nuits; n++) {
   compterNuit(s, p.nuit);
   const objets = trouvailles(new Alea(debut * 1000 + n), p.nuit, s);
   s.nuits++;
+  tournerBut(s, p.nuit.but, aube);
   s.lampes += p.nbAllumes;
   s.etincelles += p.etincelles;
   for (const o of objets) ajouter(s, o);
@@ -60,5 +65,5 @@ for (let n = 1; n <= nuits; n++) {
     for (const grade of [2, 1, 0] as const) for (const id of IDS_OBJETS) if (prixComplement(s, { id, grade }) !== null && estPorte(s, { id, grade })) fondre(s, { id, grade });
   }
   const rangs = IDS_TALENTS.reduce((a, id) => a + s.talents[id], 0);
-  console.log(`${style} ${String(n).padStart(2)} | nuit ${profondeur} ${aube ? 'AUBE' : `${p.nbAllumes}/5 `} ${(p.temps / 60).toFixed(1)} min | ${String(objets.length).padStart(2)} objets | porte ${portes(s).map((q) => GRADES[q.grade][0]).join('').padEnd(4)} | talents ${String(rangs).padStart(2)} | lampes ${String(s.lampes).padStart(3)} | ${Math.round(minutes)} min | ✦${s.etincelles} | ${dits.join(', ')}`);
+  console.log(`${style} ${String(n).padStart(2)} | ${p.nuit.but.padEnd(7)} ${profondeur} ${aube ? 'AUBE' : `${p.nbAllumes}/5 `} ${(p.temps / 60).toFixed(1)} min | ${String(objets.length).padStart(2)} objets | porte ${portes(s).map((q) => GRADES[q.grade][0]).join('').padEnd(4)} | talents ${String(rangs).padStart(2)} | lampes ${String(s.lampes).padStart(3)} | ${Math.round(minutes)} min | ✦${s.etincelles} | ${dits.join(', ')}`);
 }

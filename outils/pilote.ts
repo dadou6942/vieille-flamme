@@ -1,5 +1,6 @@
 import { ARMES, IDS_ARMES } from '../src/donnees/armes';
 import { estFelee, estOffre, estSavoir, type IdCarte } from '../src/donnees/ameliorations';
+import type { IdBut } from '../src/donnees/buts';
 import { FELEES } from '../src/donnees/felees';
 import { DERNIERE } from '../src/donnees/derniere';
 import { TRAIN } from '../src/donnees/fleaux';
@@ -17,7 +18,7 @@ export interface Vue extends Point {
   vie: number;
   niveau: number;
   temps: number;
-  ennemis: (Point & { type: string; etat: string; viseX: number; viseY: number })[];
+  ennemis: (Point & { type: string; etat: string; viseX: number; viseY: number; assiege: boolean })[];
   cires: Point[];
   fioles: Point[];
   reverberes: (Point & { allume: boolean; progres: number; reserve: number })[];
@@ -30,6 +31,51 @@ export interface Vue extends Point {
   fils: { x1: number; y1: number; x2: number; y2: number; vx: number; vy: number }[];
   /** La dernière nuit, quand tout est calme : le poteau vide. */
   poteau: Point | null;
+  /** Ce que la nuit demande, quand ce n'est pas une ronde. */
+  but: VueBut | null;
+}
+
+/** Le but de la nuit, tel qu'il se lit à l'écran. */
+export interface VueBut extends Point {
+  id: IdBut;
+  etape: string;
+  /** Vers où marche Lou. */
+  vers: Point | null;
+  jarre: Point | null;
+  /** Les pies déjà attrapées, dans l'ordre des lampes. */
+  prises: boolean[];
+}
+
+interface Cible extends Point {
+  /** On y est, à cette distance. 0 : il faut marcher dessus. */
+  rayon: number;
+}
+
+/** Où aller se tenir pour faire ce que la nuit demande. */
+function cibleDe(v: Vue): Cible | null {
+  const b = v.but;
+  if (!b) return null;
+  const { x, y } = b;
+  if (b.id === 'chasse') {
+    const restent = v.reverberes.map((r, i) => ({ x: r.x, y: r.y, allume: r.allume, rayon: b.prises[i] ? REVERBERE.rayonTenue : 0 })).filter((r) => !r.allume);
+    // une flamme déjà tombée dans sa lampe d'abord, sinon la pie la plus proche
+    return restent.sort((p, q) => q.rayon - p.rayon || Math.hypot(p.x - v.x, p.y - v.y) - Math.hypot(q.x - v.x, q.y - v.y))[0] ?? null;
+  }
+  if (b.id === 'escorte') {
+    if (b.etape === 'noir') return { x, y, rayon: 62 };
+    // un peu devant elle, entre la rue et sa lanterne
+    const d = Math.hypot(b.vers!.x - x, b.vers!.y - y) || 1;
+    return { x: x + ((b.vers!.x - x) / d) * 34, y: y + ((b.vers!.y - y) / d) * 34, rayon: 88 };
+  }
+  if (b.jarre) return { ...b.jarre, rayon: 0 };
+  if (b.etape !== 'assaut') return { x, y, rayon: REVERBERE.rayonTenue };
+  // se mettre entre la lampe et ce qui s'en approche le plus
+  const pres = v.ennemis.filter((e) => e.assiege && Math.hypot(e.x - x, e.y - y) < 420).sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y)).slice(0, 8);
+  if (!pres.length) return { x, y, rayon: 90 };
+  const cx = pres.reduce((s, e) => s + e.x, 0) / pres.length - x;
+  const cy = pres.reduce((s, e) => s + e.y, 0) / pres.length - y;
+  const n = Math.hypot(cx, cy) || 1;
+  return { x: x + (cx / n) * 82, y: y + (cy / n) * 82, rayon: Math.hypot(v.x - x, v.y - y) > 300 ? 0 : 56 };
 }
 
 /** Un train qui approche se lit au sol, comme un coup annoncé. */
@@ -44,6 +90,11 @@ export const voir = (p: Partie): Vue => ({
   fils: p.ennemis.filter((e) => e.lien && e.id < e.lien.id && (e.etat === 'balaie' || e.etat === 'tend'))
     .map((e) => ({ x1: e.x, y1: e.y, x2: e.lien!.x, y2: e.lien!.y, vx: e.viseX, vy: e.viseY })),
   poteau: p.apaisee ? DERNIERE.poteau : null,
+  but: p.but && {
+    id: p.but.id, etape: p.but.id === 'chasse' ? '' : p.but.etape, x: p.but.garde?.x ?? 0, y: p.but.garde?.y ?? 0,
+    vers: p.but.id === 'escorte' ? p.but.but : null, jarre: p.but.id === 'siege' ? p.but.jarre : null,
+    prises: p.but.id === 'chasse' ? p.but.pies.map((q) => q.etat === 'prise') : [],
+  },
 });
 
 /**
@@ -97,7 +148,7 @@ export class Pilote {
       const but = this.detours[this.detour % this.detours.length]!;
       if (Math.hypot(but.x - v.x, but.y - v.y) < 60) this.detour += 3;
       const flane = v.temps < (PROMENADE[v.reverberes.filter((r) => r.allume).length] ?? 0);
-      if (flane) return this.viser({ ...v, reverberes: [{ ...but, allume: false, progres: 0, reserve: 0 }] });
+      if (flane && !v.but) return this.viser({ ...v, reverberes: [{ ...but, allume: false, progres: 0, reserve: 0 }] });
     }
     return this.viser(v);
   }
@@ -155,13 +206,14 @@ export class Pilote {
       if (e) return e;
     }
     if (v.veilleur && this.style !== 'immobile' && this.style !== 'campeur') return this.combattre(v, lent);
-    const cible = v.reverberes
+    const cible: Cible | undefined = cibleDe(v) ?? v.reverberes
       .filter((r) => !r.allume)
-      .sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))[0];
+      .sort((a, b) => Math.hypot(a.x - v.x, a.y - v.y) - Math.hypot(b.x - v.x, b.y - v.y))
+      .map((r) => ({ x: r.x, y: r.y, rayon: REVERBERE.rayonTenue }))[0];
     const coffret = this.style === 'curieux' || this.style === 'promeneur' ? v.coffrets.find((c) => !c.pris && Math.hypot(c.x - v.x, c.y - v.y) < 480) : undefined;
     if (!cible || this.style === 'immobile' || (this.style === 'campeur' && v.niveau >= NIVEAU_CAMPEUR)) return ARRET;
     const dc = Math.hypot(cible.x - v.x, cible.y - v.y);
-    if (lent) return coffret && !v.reverberes.some((r) => r.progres > 0 && !r.allume) ? this.vers(coffret, v, 0, 0, 1) : dc < 40 ? ARRET : this.vers(cible, v, 0, 0, 1);
+    if (lent) return coffret && !v.reverberes.some((r) => r.progres > 0 && !r.allume) ? this.vers(coffret, v, 0, 0, 1) : dc < Math.min(40, cible.rayon) ? ARRET : this.vers(cible, v, 0, 0, 1);
 
     let fx = 0;
     let fy = 0;
@@ -195,9 +247,9 @@ export class Pilote {
     const fiole = v.fioles.map((f) => ({ f, d: Math.hypot(f.x - v.x, f.y - v.y) })).sort((a, b) => a.d - b.d)[0];
     if (fiole && fiole.d < 160 && (pressants >= 4 || (v.vie < 0.4 && pressants >= 2))) return this.vers(fiole.f, v, fx * 0.3, fy * 0.3, 3);
 
-    if (this.style !== 'fuyard' && dc < REVERBERE.rayonTenue - 8) {
+    if (this.style !== 'fuyard' && dc < cible.rayon - 8) {
       if (pressants === 0) return ARRET;
-      const large = dc / REVERBERE.rayonTenue;
+      const large = dc / cible.rayon;
       return this.norme(fx + ((cible.x - v.x) / (dc || 1)) * large * large * 3, fy + ((cible.y - v.y) / (dc || 1)) * large * large * 3);
     }
     if (v.vie < 0.45 && this.style !== 'presse') {

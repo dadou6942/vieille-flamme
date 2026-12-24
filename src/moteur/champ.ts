@@ -67,6 +67,12 @@ export class Champ {
     }
   }
 
+  /** Longueur du chemin jusqu'à la cible, en longeant les rues. Infinie si rien n'y mène. */
+  longueur(x: number, y: number): number {
+    const d = this.distance[this.caseDe(x, y)]!;
+    return d === 65535 ? Infinity : d * this.taille;
+  }
+
   /** Direction à suivre depuis (x, y), écrite dans sortie. Renvoie faux si aucune issue. */
   direction(x: number, y: number, sortie: { x: number; y: number }): boolean {
     const i = this.caseDe(x, y);

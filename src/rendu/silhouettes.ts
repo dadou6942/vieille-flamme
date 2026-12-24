@@ -172,6 +172,64 @@ export function reverbere(c: Pinceau): void {
   c.fill();
 }
 
+/** Où brûlent les cinq branches de la Grande Lampe, depuis son pied : le milieu d'abord, puis de proche en proche. */
+export const BRANCHES_FEUX = [[0, -138], [-28, -110], [28, -110], [-54, -90], [54, -90]] as const;
+
+/** La Grande Lampe : trois degrés, un fût bagué, et cinq lanternes au bout de ses branches. */
+function grandeLampe(c: Pinceau): void {
+  c.beginPath();
+  c.moveTo(-26, 3);
+  for (const [x, y] of [[-24, -5], [-18, -6], [-16, -13], [-11, -15], [-8, -28], [8, -28], [11, -15], [16, -13], [18, -6], [24, -5], [26, 3]] as const) c.lineTo(x, y);
+  c.fill();
+  c.fillRect(-3, -124, 6, 100);
+  for (const y of [-34, -56, -80, -120]) c.fillRect(-5.5, y, 11, 2.8);
+  c.beginPath();
+  c.ellipse(0, -68, 6.6, 9, 0, 0, T);
+  c.fill();
+  for (const s of [-1, 1]) {
+    c.lineWidth = 3.2;
+    c.beginPath();
+    c.moveTo(0, -78);
+    c.bezierCurveTo(s * 18, -58, s * 54, -56, s * 54, -80);
+    c.moveTo(0, -100);
+    c.bezierCurveTo(s * 8, -82, s * 28, -80, s * 28, -100);
+    c.stroke();
+    // volutes
+    c.lineWidth = 1.8;
+    for (const [x, y, r] of [[20, -58, 6], [38, -72, 5], [13, -80, 4]] as const) {
+      c.beginPath();
+      c.arc(s * x, y, r, 0, T);
+      c.stroke();
+    }
+  }
+  BRANCHES_FEUX.forEach(([x, y], i) => {
+    const k = i ? 1 : 1.4;
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    c.beginPath();
+    c.moveTo(-4, 11);
+    c.lineTo(4, 11);
+    c.lineTo(6, 7);
+    c.lineTo(-6, 7);
+    c.fill();
+    trait(c, 1.3, -5, 7, -7.5, -7);
+    trait(c, 1.3, 5, 7, 7.5, -7);
+    c.beginPath();
+    c.moveTo(-9.5, -7);
+    c.lineTo(9.5, -7);
+    c.quadraticCurveTo(4, -11, 2.5, -16);
+    c.lineTo(-2.5, -16);
+    c.quadraticCurveTo(-4, -11, -9.5, -7);
+    c.fill();
+    trait(c, 1.4, 0, -16, 0, -21);
+    c.beginPath();
+    c.arc(0, -19, 1.7, 0, T);
+    c.fill();
+    c.restore();
+  });
+}
+
 /** Mime éveillé : le fût s'est fendu en pattes, la lanterne en mâchoire. */
 function mime(c: Pinceau, p: number, ouverture: number): void {
   const o = Math.sin(p * T);
@@ -445,6 +503,106 @@ const CADRES: Partial<Record<TypeEnnemi, { dessin: (c: Pinceau, p: number, leve:
 /** Images de sa marche, et de son geste. */
 const POSES = [6, 4] as const;
 
+/** Le regard de chacune, autour d'un point. */
+const REGARDS: Record<TypeEnnemi, (c: Pinceau) => void> = {
+  rampant: (c) => {
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(s * 2.7, 0, 1.35, 1.6, 0, 0, T);
+      c.fill();
+    }
+  },
+  moucheur: (c) => {
+    c.beginPath();
+    c.ellipse(0, 0, 5.4, 0.95, 0, 0, T);
+    c.fill();
+  },
+  mime: (c) => {
+    c.beginPath();
+    c.ellipse(0, 0, 2.6, 3.4, 0, 0, T);
+    c.fill();
+  },
+  // elle pleure : deux traits qui coulent
+  veuve: (c) => {
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(s * 2, 0.6, 0.8, 2.3, 0, 0, T);
+      c.fill();
+    }
+  },
+  // un seul œil, sous la cloche
+  sonneur: (c) => {
+    c.beginPath();
+    c.ellipse(0, 0, 2.2, 2.2, 0, 0, T);
+    c.fill();
+  },
+  // les Jumelles se partagent leurs yeux : un chacune
+  jumelle: (c) => {
+    c.beginPath();
+    c.ellipse(0, 0, 3, 1.5, 0, 0, T);
+    c.fill();
+  },
+  // cinq fentes, dans l'entrebâillement du couvercle
+  porteur: (c) => {
+    for (let i = -2; i <= 2; i++) {
+      c.beginPath();
+      c.ellipse(i * 4.4, -i * 0.9, 1.3, 0.8, 0, 0, T);
+      c.fill();
+    }
+  },
+  mere: (c) => {
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(s * 2.6, 0.4, 1, 2.7, 0, 0, T);
+      c.fill();
+    }
+  },
+  ancien: (c) => {
+    for (const [x, y] of [[-4, 0.6], [-1.2, -1.6], [1.8, -0.4], [4.6, 1]] as const) {
+      c.beginPath();
+      c.arc(x, y, 1.1, 0, T);
+      c.fill();
+    }
+  },
+  // deux fentes au fond du capuchon
+  passeur: (c) => {
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(s * 2.5, 0, 1.7, 0.8, s * -0.3, 0, T);
+      c.fill();
+    }
+  },
+  // un rond, un trait : il a gardé son monocle
+  chef: (c) => {
+    c.beginPath();
+    c.ellipse(-2.8, 0, 1.2, 1.5, 0, 0, T);
+    c.ellipse(3, 0, 2.5, 2.5, 0, 0, T);
+    c.fill();
+  },
+  // ils sont dans la fêlure
+  bourdon: (c) => {
+    for (const [x, y] of [[-3.6, 1], [0.4, -1.6], [4, 1.6]] as const) {
+      c.beginPath();
+      c.ellipse(x, y, 1.5, 1.9, 0, 0, T);
+      c.fill();
+    }
+  },
+  tailleuse: (c) => {
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(s * 2.5, 0, 1.5, 0.6, 0, 0, T);
+      c.fill();
+    }
+  },
+  veilleur: (c) => {
+    for (const s of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(s * 2.4, 0, 1.5, 0.9, s * 0.3, 0, T);
+      c.fill();
+    }
+  },
+};
+
 export class Silhouettes {
   private readonly contours = new WeakMap<Image, HTMLCanvasElement>();
 
@@ -467,6 +625,7 @@ export class Silhouettes {
   readonly mime = serie(8, (p) => cuire(76, 92, 38, 88, (c) => mime(c, p, 1)));
   readonly mimeEveil = [0.25, 0.55, 0.85].map((e) => cuire(76, 92, 38, 88, (c) => mime(c, 0.1, e)));
   readonly reverbere = cuire(30, 100, 15, 97, reverbere);
+  readonly grandeLampe = cuire(136, 184, 68, 174, grandeLampe, 30);
   readonly cierge = cierge();
   readonly encensoir = encensoir();
   readonly veuve = serie(6, (p) => cuire(48, 66, 24, 61, (c) => veuve(c, p, false)));
@@ -529,104 +688,9 @@ export class Silhouettes {
     return this[type as Exclude<TypeEnnemi, 'passeur' | 'chef' | 'bourdon' | 'tailleuse'>][0]!;
   }
 
-  readonly yeux: Record<TypeEnnemi, HTMLCanvasElement> = {
-    rampant: yeux((c) => {
-      for (const s of [-1, 1]) {
-        c.beginPath();
-        c.ellipse(s * 2.7, 0, 1.35, 1.6, 0, 0, T);
-        c.fill();
-      }
-    }),
-    moucheur: yeux((c) => {
-      c.beginPath();
-      c.ellipse(0, 0, 5.4, 0.95, 0, 0, T);
-      c.fill();
-    }),
-    mime: yeux((c) => {
-      c.beginPath();
-      c.ellipse(0, 0, 2.6, 3.4, 0, 0, T);
-      c.fill();
-    }),
-    // elle pleure : deux traits qui coulent
-    veuve: yeux((c) => {
-      for (const s of [-1, 1]) {
-        c.beginPath();
-        c.ellipse(s * 2, 0.6, 0.8, 2.3, 0, 0, T);
-        c.fill();
-      }
-    }),
-    // un seul œil, sous la cloche
-    sonneur: yeux((c) => {
-      c.beginPath();
-      c.ellipse(0, 0, 2.2, 2.2, 0, 0, T);
-      c.fill();
-    }),
-    // les Jumelles se partagent leurs yeux : un chacune
-    jumelle: yeux((c) => {
-      c.beginPath();
-      c.ellipse(0, 0, 3, 1.5, 0, 0, T);
-      c.fill();
-    }),
-    // cinq fentes, dans l'entrebâillement du couvercle
-    porteur: yeux((c) => {
-      for (let i = -2; i <= 2; i++) {
-        c.beginPath();
-        c.ellipse(i * 4.4, -i * 0.9, 1.3, 0.8, 0, 0, T);
-        c.fill();
-      }
-    }),
-    mere: yeux((c) => {
-      for (const s of [-1, 1]) {
-        c.beginPath();
-        c.ellipse(s * 2.6, 0.4, 1, 2.7, 0, 0, T);
-        c.fill();
-      }
-    }),
-    ancien: yeux((c) => {
-      for (const [x, y] of [[-4, 0.6], [-1.2, -1.6], [1.8, -0.4], [4.6, 1]] as const) {
-        c.beginPath();
-        c.arc(x, y, 1.1, 0, T);
-        c.fill();
-      }
-    }),
-    // deux fentes au fond du capuchon
-    passeur: yeux((c) => {
-      for (const s of [-1, 1]) {
-        c.beginPath();
-        c.ellipse(s * 2.5, 0, 1.7, 0.8, s * -0.3, 0, T);
-        c.fill();
-      }
-    }),
-    // un rond, un trait : il a gardé son monocle
-    chef: yeux((c) => {
-      c.beginPath();
-      c.ellipse(-2.8, 0, 1.2, 1.5, 0, 0, T);
-      c.ellipse(3, 0, 2.5, 2.5, 0, 0, T);
-      c.fill();
-    }),
-    // ils sont dans la fêlure
-    bourdon: yeux((c) => {
-      for (const [x, y] of [[-3.6, 1], [0.4, -1.6], [4, 1.6]] as const) {
-        c.beginPath();
-        c.ellipse(x, y, 1.5, 1.9, 0, 0, T);
-        c.fill();
-      }
-    }),
-    tailleuse: yeux((c) => {
-      for (const s of [-1, 1]) {
-        c.beginPath();
-        c.ellipse(s * 2.5, 0, 1.5, 0.6, 0, 0, T);
-        c.fill();
-      }
-    }),
-    veilleur: yeux((c) => {
-      for (const s of [-1, 1]) {
-        c.beginPath();
-        c.ellipse(s * 2.4, 0, 1.5, 0.9, s * 0.3, 0, T);
-        c.fill();
-      }
-    }),
-  };
+  readonly yeux = Object.fromEntries(Object.entries(REGARDS).map(([type, f]) => [type, yeux(f)])) as Record<TypeEnnemi, HTMLCanvasElement>;
+  /** Les yeux de celles qui en veulent à la flamme qu'on garde : elle s'y reflète déjà. */
+  readonly yeuxDeBraise = Object.fromEntries((['rampant', 'moucheur', 'mime', 'ancien', 'porteur'] as const).map((type) => [type, yeux(REGARDS[type], true)])) as Partial<Record<TypeEnnemi, HTMLCanvasElement>>;
 
   /** Hauteur des yeux au-dessus du sol, et décalage vers l'avant. */
   readonly regardPetite = { x: 7.5, y: -20 };

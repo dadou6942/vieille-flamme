@@ -28,6 +28,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 16. La vitesse | La même image pour deux à trois fois moins de travail, une finesse qui suit le téléphone et s’en souvient, une mesure qui dit où part le temps | En ligne (2.1) |
 | 17. La foule | Deux fois plus d’ombres dans la rue, une ruée annoncée, un gardien qui tient tête aux armes évoluées | En ligne (2.2) |
 | 18. Jouer les habitants | Alice, Hugo, Rose, Lila et Jules portent la lampe à leur tour, chacun avec sa façon de jouer et trois cartes à lui | En ligne (2.3) |
+| 19. Des nuits au but différent | Trois autres nuits à côté de la ronde : ramener quelqu’un chez elle, tenir une seule lampe, rattraper des voleuses de flammes | En ligne (2.4) |
 
 ## Jouer
 
@@ -65,6 +66,15 @@ Chacun a aussi trois **savoir-faire**, des cartes que nul autre ne peut prendre,
 - **Le Porte-ombres** est un cercueil lent et solide. Quand il cède, tout ce qu’il portait en sort.
 - **La Grande Pleureuse** vient sous la troisième lampe : le premier grand combat de la nuit. Elle laisse un coffre.
 
+Et à partir de la troisième, la Nuit ne demande plus toujours la même chose. Le bourg propose un autre but après chaque aube ; on peut aussi choisir le sien, dans la feuille « Cette nuit » de l’accueil :
+
+| Nuit | Dès la | Ce qu’elle demande |
+|---|---|---|
+| **La ronde** | 1<sup>re</sup> | Rallumer cinq lampes, dans l’ordre qu’on veut |
+| **L’escorte** | 3<sup>e</sup> | Ramener Lou chez elle. Elle marche en dormant, seulement si l’on reste avec elle, et rallume les lampes en passant. Les ombres en veulent à sa lanterne ; soufflée, elle se rallume en restant près d’elle. Le gardien barre la rue au milieu du chemin, et la fin se court |
+| **Le siège** | 5<sup>e</sup> | Garder une seule lampe, à cinq branches. Chaque branche allumée appelle un assaut ; entre deux, il faut aller chercher l’huile de la suivante et laisser la lampe seule. À bout de flamme, elle perd une branche |
+| **La chasse** | 7<sup>e</sup> | Reprendre leurs flammes à cinq pies. Elles changent de lampe quand on approche, et leur cri réveille la rue, mais chaque vol les fatigue |
+
 Quand le bourg a retrouvé assez de lampes, ou dès qu’une aube s’est levée sur le quartier d’avant, on peut descendre ailleurs :
 
 | Quartier | Lampes | Ce que la rue y fait | Qui attend sous la cinquième |
@@ -84,7 +94,7 @@ Entre les nuits, tout se gagne en jouant, même une nuit perdue :
 - **Le bourg** : les lampes, toutes nuits comptées, font revenir les habitants et rallument les grandes silhouettes de la ville. Alice la marchande de bougies, Hugo le forgeron, Rose la voyante, Lila l’actrice et Jules l’astronome ont chacun quatre demandes, et donnent des armes de départ, des objets introuvables autrement ou des lucioles.
 - **Les épreuves** : Rose annonce des nuits plus rudes sur un point, et mieux payées. On les choisit, ou non.
 - **La difficulté** : chaque aube en ouvre une de plus, plus dure et plus généreuse.
-- **Les défis** : trente-six défis, six constellations. Chaque défi réussi remet une étoile au-dessus du bourg.
+- **Les défis** : quarante-deux défis, sept constellations. Chaque défi réussi remet une étoile au-dessus du bourg.
 - **Le bestiaire** : une page par ombre vaincue, avec son point faible.
 - **Le vitrail** : quand les talents sont bien avancés, les lucioles servent à remonter la rosace de l’église, verre par verre, du bord vers le cœur.
 - **Le mode sans fin** : après une aube, on peut rester dehors. Les lampes s’éteignent une à une, les gardiens reviennent l’un après l’autre, et l’on compte combien de temps on tient. Ce que la nuit a rapporté est déjà gagné.
@@ -117,14 +127,14 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 
 | Dossier | Rôle |
 |---|---|
-| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans et l’Âtre, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `personnages.ts` pour ceux qui portent la lampe, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts`, `vitrail.ts`, `etoiles.ts`, `carnet.ts`, `blanche.ts`, `derniere.ts` |
-| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs combinaisons, `personnage.ts` pour la règle de chacun, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Crieur et les Sœurs, `rencontres.ts` pour la procession et le marchand, `derniere.ts` pour la dernière nuit, `cite.ts` pour ce qui se passe entre les nuits |
-| `src/rendu/` | Décor et silhouettes dessinés en code, carte de lumière, particules. `gl/` : le moteur d’image de la carte graphique (WebGL 2), avec le canevas en secours. `canaux.ts`, `gare.ts`, `cloches.ts`, `jardins.ts` et `place.ts` pour ce qu’un lieu a de propre, `lampiste.ts` pour le Noctambre et les habitants, `derniere.ts` pour le poteau de la dernière nuit, `cite.ts` pour le panorama de la ville |
+| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans et l’Âtre, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `personnages.ts` pour ceux qui portent la lampe, `buts.ts` pour ce que la nuit demande, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts`, `vitrail.ts`, `etoiles.ts`, `carnet.ts`, `blanche.ts`, `derniere.ts` |
+| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs combinaisons, `personnage.ts` pour la règle de chacun, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Crieur et les Sœurs, `rencontres.ts` pour la procession et le marchand, `but.ts`, `escorte.ts`, `siege.ts` et `chasse.ts` pour les nuits qui ne sont pas des rondes, `derniere.ts` pour la dernière, `cite.ts` pour ce qui se passe entre les nuits |
+| `src/rendu/` | Décor et silhouettes dessinés en code, carte de lumière, particules. `gl/` : le moteur d’image de la carte graphique (WebGL 2), avec le canevas en secours. `canaux.ts`, `gare.ts`, `cloches.ts`, `jardins.ts` et `place.ts` pour ce qu’un lieu a de propre, `lampiste.ts` pour le Noctambre et les habitants, `buts.ts` pour Lou, la Grande Lampe et les pies, `reperes.ts` pour ce qui dit où aller, `derniere.ts` pour le poteau de la dernière nuit, `cite.ts` pour le panorama de la ville |
 | `src/son/` | Musique, ambiance et effets synthétisés (WebAudio) |
 | `src/interface/` | Jauges, écrans, choix d’amélioration, talents, armoire, bourg, album, réglages. `gestes.ts` pour le doigt qui glisse |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
 
-Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la difficulté, l’équipement et l’épreuve : `… cloche 2 3 a1 ailes`. `NUITS=5` devant la commande joue une nuit déjà connue, avec ses rencontres et ses ombres nouvelles ; `QUARTIER=gare` la joue ailleurs qu’à Cendrefond (`canaux`, `gare`, `cloches`, `jardins`, ou `place` pour la dernière nuit) ; `VITRAIL=25` pose les verres, et `BLANCHE=1` reste dehors après l’aube.
+Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la difficulté, l’équipement et l’épreuve : `… cloche 2 3 a1 ailes`. `NUITS=5` devant la commande joue une nuit déjà connue, avec ses rencontres et ses ombres nouvelles ; `QUARTIER=gare` la joue ailleurs qu’à Cendrefond (`canaux`, `gare`, `cloches`, `jardins`, ou `place` pour la dernière nuit) ; `BUT=siege` lui donne un autre but que la ronde (`escorte`, `siege`, `chasse`) ; `VITRAIL=25` pose les verres, et `BLANCHE=1` reste dehors après l’aube.
 
 ## Choix de conception
 
@@ -323,6 +333,28 @@ Le bilan du jeu avait un second reproche : un seul personnage, donc toujours les
 - **Aucun n’est un mauvais choix.** Chaque personnage a joué une vingtaine de nuits simulées, au début, en milieu de partie et en difficulté profonde : tous y voient l’aube au moins une nuit sur deux, Alice et Hugo un peu plus souvent que les autres quand la nuit est la plus dure. La première Lila perdait six nuits sur huit : ses doublures éloignaient les ombres de ses propres armes. Des feux de rampe les brûlent maintenant sur place, et la doublure entre à quelques pas, jamais sous la lampe qu’on tient.
 - **La première et la dernière nuit restent celles du Noctambre.** L’une apprend le jeu, l’autre raconte la fin avec les cinq autres dehors.
 - **Une sixième constellation**, « La Ronde » : une aube avec chacun, et une nuit avec ses trois cartes. C’est ce qui donne à faire une fois l’histoire finie.
+
+### Des nuits au but différent
+
+Restait le reproche le plus lourd du bilan : toutes les nuits avaient la même forme. Cinq lampes, deux ruées, un gardien ; le quartier changeait le danger, pas ce qu’on avait à y faire. Trois autres nuits rejoignent la ronde.
+
+- **Un but, c’est une façon de marcher.** Le jeu n’a qu’une commande, un pouce qui glisse : c’est donc là que chaque nuit doit se distinguer. Dans la ronde, on va où l’on veut et l’on tient. L’escorte fait marcher au pas de quelqu’un, le siège fait partir et revenir, la chasse fait courir.
+- **Ce qui ne change pas** : cinq lampes, un gardien, une aube, la même paie. Le bourg, les talents et l’armoire n’ont pas à savoir quelle nuit on a vécue. Ces nuits durent quatre à cinq minutes au lieu de six et demie : le record, et ce qui demandait déjà d’aller vite, ne comptent donc que les rondes.
+- **Perdre une flamme ne perd pas la nuit.** Rien ne blesse Lou : sa lanterne s’éteint, elle s’arrête, et se rallume en restant près d’elle. La Grande Lampe perd une branche, pas la partie. Une pie qui s’envole se fatigue. Seule la vie du personnage décide, comme toujours.
+- **On sait toujours où aller.** Une seule fonction (`attentes`, dans `rendu/reperes.ts`) dit ce que la nuit attend à chaque instant : Lou, sa porte, la jarre, la pie, la lampe, le gardien. Un test joue chaque but dans chaque quartier et vérifie qu’il n’y a jamais de moment sans rien à suivre.
+- **Pas de nuit « traversée ».** Elle était prévue. Mais on traverse un quartier en vingt-cinq secondes, et tenir une nuit entière aurait demandé de rallonger les rues sans rien y mettre. L’idée vit dans l’escorte, où l’on traverse au pas d’une autre.
+- **Un siège pouvait ne jamais finir.** Un joueur simulé a passé treize minutes à perdre et rallumer les mêmes branches : chacune rappelait un assaut déjà gagné, et trois Souffleurs suffisaient à vider la lampe, puisqu’ils revenaient la charger sans fin. Un assaut rompu ne revient donc plus, un Souffleur n’a qu’un souffle pour elle, et à chaque branche perdue un voisin sort abriter les autres d’un verre : elles résistent mieux ensuite, et la nuit finit toujours par avancer.
+- **Plus courte, donc plus facile ?** Aux premières difficultés, les quatre nuits se valent. Ensuite, non : la chasse s’arrêtait avant les heures les plus dures, et un personnage bien équipé y voyait l’aube à tous les coups. Envoyer plus de monde n’y changeait rien, car plus d’ombres, c’est plus de gouttes. La nuit y vieillit donc plus vite à chaque difficulté (`HATE_DES_HEURES`).
+- **On propose, on n’impose pas.** Après une aube, le bourg propose un autre but, d’abord ceux qu’on n’a jamais vécus ; une nuit perdue se retente. La première nuit et la dernière gardent leur forme à elles.
+- **Une septième constellation**, « La Pie » : une aube de chaque sorte, et trois façons de bien faire.
+
+Huit nuits simulées par case, les aubes et leur durée. C’est peu : deux ou trois aubes d’écart ne veulent rien dire. On y lit seulement que les quatre nuits se valent aux premières difficultés, et qu’à la cinquième les nouvelles restent un peu plus douces qu’une ronde.
+
+| Joueur simulé | La ronde | L’escorte | Le siège | La chasse |
+| --- | --- | --- | --- | --- |
+| Il n’esquive rien, après trois nuits (difficulté 1) | 5 aubes, 6 min 24 | 6 aubes, 4 min | 7 aubes, 4 min 22 | 6 aubes, 3 min 37 |
+| Il explore, talents au rang 3 (difficulté 3) | 8 aubes, 6 min 32 | 8 aubes, 4 min 36 | 8 aubes, 5 min | 8 aubes, 4 min 32 |
+| Il explore, talents au rang 5 (difficulté 5) | 3 aubes, 6 min 58 | 7 aubes, 5 min 25 | 6 aubes, 4 min 48 | 7 aubes, 4 min 31 |
 
 ### Les quartiers
 

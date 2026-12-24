@@ -87,4 +87,7 @@ export const PLANCHE = [
   'p_veuve',
   'p_actrice',
   'p_astronome',
+  'b_escorte',
+  'b_siege',
+  'b_chasse',
 ] as const;

@@ -1,6 +1,7 @@
 import type { IdAccord } from '../donnees/accords';
 import type { IdAmelioration } from '../donnees/ameliorations';
 import type { IdArme } from '../donnees/armes';
+import type { IdBut } from '../donnees/buts';
 import type { IdHabitant } from '../donnees/cite';
 import type { IdFelee } from '../donnees/felees';
 import type { Emplacement, IdObjet } from '../donnees/objets';
@@ -49,6 +50,8 @@ export const ICONES_OBJETS: Record<IdObjet, string> = lot('', ['chapeau', 'miroi
 /** Ce qu'on compte. */
 export const LUCIOLE = image('u_luciole');
 export const REVERBERE = image('u_lampe');
+/** Ce que la nuit demande : cinq lampes, Lou, la Grande Lampe, une pie et sa flamme. */
+export const ICONES_BUTS: Record<IdBut, string> = { ronde: REVERBERE, ...lot('b_', ['escorte', 'siege', 'chasse']) };
 
 /** Le coffret de la scène d'ouverture : le couvercle se lève à part. */
 export const COFFRE = '<i class="dedans"></i><i class="fond"></i><i class="couvercle"></i>';

@@ -7,16 +7,19 @@ import { QUARTIERS, REVERBERE, type Quartier } from '../donnees/quartier';
 import { APPARITION } from '../donnees/vagues';
 import { borner, creuser, melanger } from '../moteur/geometrie';
 import type { Compagnon, Derniere } from '../moteur/derniere';
+import { Chasse } from '../moteur/chasse';
 import type { Partie } from '../moteur/partie';
+import { Siege } from '../moteur/siege';
 import type { Ennemi, Evenement } from '../moteur/types';
 import { Air } from './air';
+import { dessinerLou, VueBut } from './buts';
 import { DALLE, Decor, QUAI } from './decor';
 import { Eclats } from './eclats';
 import { dessinerBrasiers, dessinerCortege, dessinerEtoiles, dessinerFils, dessinerFlammesDeQueue, dessinerSouffle, type Regard } from './effets';
 import { dessinerPoteau } from './derniere';
 import { Atelier, toilesDe } from './atelier';
 import { Guides, type But } from './guides';
-import { appuyer, seVoit } from './reperes';
+import { appuyer, attentes, seVoit } from './reperes';
 import { dessinerLampiste, feuxDe, lanterne, noeud, type Pose } from './lampiste';
 import { poserMorceau } from './planche';
 import { Restes } from './restes';
@@ -103,6 +106,10 @@ export class Rendu {
   private readonly eclats = new Eclats();
   private readonly restes = new Restes();
   private readonly guides = new Guides();
+  /** Lou, la Grande Lampe, les pies : ce que montre une nuit à but. */
+  private readonly but = new VueBut();
+  /** Les lampes ordinaires qui se dressent cette nuit. */
+  private lampes: readonly { x: number; y: number; allume: boolean }[] = [];
   private air!: Air;
   private fanaux = new Map<number, Fanal>();
 
@@ -359,6 +366,7 @@ export class Rendu {
     this.restes.vider();
     this.air.vider();
     this.echarpe = [];
+    this.but.recommencer();
     this.pose.qui = p.perso.id;
     this.cache = 0;
     this.eclair = 0;
@@ -376,7 +384,20 @@ export class Rendu {
     const P = this.particules;
     const E = this.eclats;
     const j = p.joueur;
+    this.but.recevoir(e, p, P, E);
     switch (e.type) {
+      case 'soufflee':
+        this.secouer(5);
+        break;
+      case 'reveilLou':
+      case 'huile':
+        this.illuminer(0.25);
+        break;
+      case 'piePrise':
+        this.courber(e.x, e.y - 80, 200, 0.5, 7);
+        this.illuminer(0.3);
+        this.secouer(3);
+        break;
       case 'mort': {
         const gros = e.petite ? 0.6 : POIDS[e.ennemi];
         this.restes.naitre(this.imageDe({ type: e.ennemi, petite: e.petite, etat: 'marche', phase: Math.random(), t: 0 } as Ennemi), e.x, e.y, e.x > j.x ? -1 : 1, e.taille, e.x - j.x, e.y - j.y, 20 / gros + 6, 0.5 + 0.12 * gros);
@@ -574,25 +595,26 @@ export class Rendu {
         P.gerbe('braise', e.x, e.y - 8, 10, 90, 0.5, 4);
         break;
       case 'sursaut': {
-        const q = p.reverberes[e.indice]!;
-        P.gerbe('braise', q.x, q.y - 70, 26, 260, 0.8, 5);
+        const q = this.but.tete(p, e.indice);
+        P.gerbe('braise', q.x, q.y, 26, 260, 0.8, 5);
         break;
       }
       case 'reveilMime':
         P.gerbe('froid', e.x, e.y - 68, 16, 120, 0.6, 5);
         break;
       case 'eteint': {
-        const r = p.reverberes[e.indice]!;
-        P.gerbe('encre', r.x, r.y - 70, 26, 90, 1.5, 16);
-        P.gerbe('braise', r.x, r.y - 70, 10, 70, 0.8, 4);
+        const q = this.but.tete(p, e.indice);
+        P.gerbe('encre', q.x, q.y, 26, 90, 1.5, 16);
+        P.gerbe('braise', q.x, q.y, 10, 70, 0.8, 4);
         break;
       }
       case 'allume': {
         const r = p.reverberes[e.indice]!;
-        P.gerbe('braise', r.x, r.y - 70, 60, 330, 1.4, 6);
+        const q = this.but.tete(p, e.indice);
+        P.gerbe('braise', q.x, q.y, 60, 330, 1.4, 6);
         E.naitre('anneau', r.x, r.y, 620, 1.5);
         this.courber(r.x, r.y, 560, 1.3, 11);
-        E.naitre('rayons', r.x, r.y - 70, 260, 0.9);
+        E.naitre('rayons', q.x, q.y, 260, 0.9);
         E.naitre('colonne', r.x, r.y, 34, 1.2);
         this.illuminer(0.7);
         this.secouer(6);
@@ -628,6 +650,7 @@ export class Rendu {
     const jx = melanger(j.ox, j.x, alpha);
     const jy = melanger(j.oy, j.y, alpha);
     this.animer(p, dt, jx, jy);
+    this.lampes = this.but.lampes(p);
 
     this.apaisee = p.apaisee;
     const v = p.gardien ?? p.mere;
@@ -686,7 +709,7 @@ export class Rendu {
     // ── ce qui brille par soi-même
     c.globalCompositeOperation = 'lighter';
     this.dessinerFenetres(c, p);
-    this.dessinerLueurs(c, p);
+    this.dessinerLueurs(R);
     this.lieu?.lueurs(R);
     this.dessinerYeux(c, p, alpha);
     this.restes.braises(c, R.visible);
@@ -708,7 +731,7 @@ export class Rendu {
       cadrer(c);
     }
     this.montrerHeros(c, p, jx, jy, dtReel);
-    this.dessinerTenue(c, p);
+    this.dessinerTenue(R);
     this.dessinerPortee(c, p, jx, jy);
     this.dessinerVie(c, p, jx, jy);
     this.dessinerPresages(c, p, jx, jy);
@@ -766,6 +789,10 @@ export class Rendu {
     if (p.doublures.length) this.vivants.set('doublure', gl.vivant('doublure', l, h, res, (c) => {
       c.translate(x, y);
       dessinerLampiste(c, this.doublure);
+    }));
+    if (p.but?.id === 'escorte') this.vivants.set('lou', gl.vivant('lou', l, h, res, (c) => {
+      c.translate(x, y);
+      dessinerLou(c, this.but.lou);
     }));
     for (const k of p.derniere?.compagnons ?? []) this.vivants.set(k.id, gl.vivant(k.id, l, h, res, (c) => {
       c.translate(x, y);
@@ -839,14 +866,17 @@ export class Rendu {
       const l = lanterne(this.pose);
       P.naitre('braise', jx + l.x, jy + l.y - 4, (Math.random() - 0.5) * 26, -26, 0.9, 2.4);
     }
-    for (const r of p.reverberes) {
+    this.but.avancer(dt, p, P);
+    p.reverberes.forEach((r, i) => {
+      const q = this.but.tete(p, i);
       if (r.enCours && Math.random() < dt * 34 * P.densite) {
         const t = Math.random();
         const l = lanterne(this.pose);
-        P.naitre('braise', melanger(jx + l.x, r.x, t), melanger(jy + l.y, r.y - 70, t) - Math.sin(t * Math.PI) * 14, (Math.random() - 0.5) * 20, -12, 0.45, 3.4);
+        const o = this.but.source(p, { x: jx + l.x, y: jy + l.y });
+        P.naitre('braise', melanger(o.x, q.x, t), melanger(o.y, q.y, t) - Math.sin(t * Math.PI) * 14, (Math.random() - 0.5) * 20, -12, 0.45, 3.4);
       }
-      if (r.allume && Math.random() < dt * 3) P.naitre('braise', r.x + (Math.random() - 0.5) * 8, r.y - 76, (Math.random() - 0.5) * 14, -20, 1.3, 2.6);
-    }
+      if (r.allume && Math.random() < dt * 3) P.naitre('braise', q.x + (Math.random() - 0.5) * 8, q.y - 5, (Math.random() - 0.5) * 14, -20, 1.3, 2.6);
+    });
   }
 
   /** L'écharpe suit : chaque point garde son élan, et reste à sa distance du précédent. */
@@ -1008,7 +1038,9 @@ export class Rendu {
   private coucherOmbres(c: PinceauGL, p: Partie, alpha: number, jx: number, jy: number): void {
     const feux: { x: number; y: number; r: number; f: number }[] = [];
     if (this.extinction < 1 && !p.derniere?.posee) feux.push({ x: jx + lanterne(this.pose).x * 0.27, y: jy, r: p.stats.halo * 1.02, f: 1 - this.extinction });
-    for (const r of p.reverberes) if (r.allume) feux.push({ x: r.x, y: r.y, r: REVERBERE.refuge.rayon * 1.3, f: 0.75 });
+    for (const r of this.lampes) if (r.allume) feux.push({ x: r.x, y: r.y, r: REVERBERE.refuge.rayon * 1.3, f: 0.75 });
+    const grande = p.but instanceof Siege ? p.reverberes[0]! : null;
+    if (grande?.allume) feux.push({ x: grande.x, y: grande.y, r: REVERBERE.refuge.rayon * 1.3, f: 0.75 });
     if (p.derniere?.posee) feux.push({ x: DERNIERE.poteau.x, y: DERNIERE.poteau.y, r: p.stats.halo * 1.4, f: 1 });
     const coucher = (im: HTMLCanvasElement, ax: number, ay: number, l: number, h: number, x: number, y: number, taille: number, haut: number): void => {
       for (const q of feux) {
@@ -1028,7 +1060,11 @@ export class Rendu {
       coucher(im.encre, im.ax, im.ay, im.l, im.h, x, y, e.taille, im.ay * 0.8 * e.taille);
     }
     const lampe = this.sil.reverbere;
-    for (const r of p.reverberes) if (this.visible(r.x - 120, r.y - 120, 240, 240)) coucher(lampe.encre, lampe.ax, lampe.ay, lampe.l, lampe.h, r.x, r.y, 1, lampe.ay * 0.8);
+    if (grande && this.visible(grande.x - 160, grande.y - 160, 320, 320)) {
+      const g = this.sil.grandeLampe;
+      coucher(g.encre, g.ax, g.ay, g.l, g.h, grande.x, grande.y, 1, g.ay * 0.7);
+    }
+    for (const r of this.lampes) if (this.visible(r.x - 120, r.y - 120, 240, 240)) coucher(lampe.encre, lampe.ax, lampe.ay, lampe.l, lampe.h, r.x, r.y, 1, lampe.ay * 0.8);
     this.quartier.ronds.forEach((r, i) => {
       if (r.type === 'arbre' && this.visible(r.x - 160, r.y - 160, 320, 320)) coucher(this.decor.arbres[i % this.decor.arbres.length]!, 60, 122, 120, 130, r.x, r.y, 1, 104);
     });
@@ -1077,7 +1113,8 @@ export class Rendu {
       c.ellipse(x, y, ENNEMIS[e.type].rayon * 1.18 * e.taille * g, ENNEMIS[e.type].rayon * 0.45 * e.taille * g, 0, 0, T);
       c.fill();
     }
-    if (!couchees) for (const r of p.reverberes) eventail(r.x, r.y, 3.4, 90, 1);
+    if (!couchees) for (const r of this.lampes) eventail(r.x, r.y, 3.4, 90, 1);
+    if (!couchees && p.but instanceof Siege) eventail(p.but.garde.x, p.but.garde.y, 9, 110, 1);
     for (const r of this.quartier.ronds) if (r.type !== 'statue' && !(couchees && r.type === 'arbre')) eventail(r.x, r.y, r.type === 'puits' ? 22 : r.type === 'cloche' ? 40 : r.type === 'fontaine' ? 52 : 5, 90, 1);
     for (const s of p.statues?.statues ?? []) eventail(s.x, s.y, 11, 90, 1);
     c.globalAlpha = 1;
@@ -1132,7 +1169,8 @@ export class Rendu {
         },
       });
     }
-    for (const r of p.reverberes) {
+    this.but.debout(R, (y, f) => pieces.push({ y, f }), (x, y) => this.poser(c, this.sil.grandeLampe, x, y, 1, 1, 1, 0, 0), this.vivants.has('lou') ? (k) => k.drawImage(this.vivants.get('lou') as unknown as CanvasImageSource, -PORTRAIT.x, -PORTRAIT.y, PORTRAIT.l, PORTRAIT.h) : undefined);
+    for (const r of this.lampes) {
       if (this.visible(r.x - 20, r.y - 100, 40, 110)) pieces.push({ y: r.y, f: () => this.poser(c, this.sil.reverbere, r.x, r.y, 1, 1, r.allume ? 1 : 0.4, 0, 0) });
     }
     for (const e of p.ennemis) {
@@ -1199,6 +1237,7 @@ export class Rendu {
         c.save();
         c.translate(jx, jy);
         if (p.joueur.repit > 0 && p.phase === 'jeu') c.globalAlpha = 0.75 + 0.25 * Math.sin(this.horloge * 32);
+        this.but.porter(c, p, this.pose.volte ?? this.pose.sens, Math.abs(Math.cos(this.pose.marche)) * 2 * this.pose.allure);
         const v = this.vivants.get('heros');
         if (v) c.drawImage(v as unknown as CanvasImageSource, -PORTRAIT.x, -PORTRAIT.y, PORTRAIT.l, PORTRAIT.h);
         else dessinerLampiste(c, this.pose, p.derniere?.posee);
@@ -1363,8 +1402,12 @@ export class Rendu {
 
     // la lueur froide se noie dans l'ambre : la règle est la même pour un réverbère et pour un Mime
     const horsHalo = (x: number, y: number): number => borner((Math.hypot(x - jx, y - jy) - p.stats.halo * 0.75) / 70, 0, 1);
+    this.but.eclairer(L, p, alpha, this.horloge);
+    const eclat = p.but instanceof Siege ? this.but.vigueur(p.but, this.horloge) : 1;
     for (let i = 0; i < p.reverberes.length; i++) {
       const q = p.reverberes[i]!;
+      if (p.but instanceof Siege && i) break; // cinq branches, mais un seul pied
+      if (p.but instanceof Chasse && p.but.pies[i]!.etat !== 'prise') continue; // sa flamme est au bec de la pie
       if (q.allume) {
         let f = this.fanaux.get(i);
         if (!f) {
@@ -1373,7 +1416,7 @@ export class Rendu {
         }
         const naissance = Math.min(1, q.allumeDepuis * 2.5 + a);
         const reserve = 0.5 + 0.5 * (q.reserve / REVERBERE.refuge.reserve);
-        L.fanal(f, naissance * reserve * (1 + Math.sin(this.horloge * 5 + i) * 0.03), 0.6 + 0.4 * naissance);
+        L.fanal(f, naissance * reserve * eclat * (1 + Math.sin(this.horloge * 5 + i) * 0.03), 0.6 + 0.4 * naissance);
       } else {
         L.point(q.x, q.y - 30, 62, 0.75 * horsHalo(q.x, q.y), true);
         if (q.progres > 0) L.point(q.x, q.y, REVERBERE.rayonTenue * 1.25, (q.enCours ? 0.55 : 0.2) + q.progres * 0.4);
@@ -1440,23 +1483,28 @@ export class Rendu {
   }
 
   /** Lueurs des réverbères : ambre s'ils vivent, froide s'ils attendent. Et celles qui mentent. */
-  private dessinerLueurs(c: Pinceau, p: Partie): void {
+  private dessinerLueurs(R: Regard): void {
+    const { c, p } = R;
     const poser = (x: number, y: number, r: number, force: number, froid: boolean): void => {
       if (force <= 0.01 || !this.visible(x - r, y - r, r * 2, r * 2)) return;
       c.globalAlpha = force;
       c.drawImage(froid ? GLOIRE_FROIDE : GLOIRE, x - r, y - r, r * 2, r * 2);
     };
-    for (const r of p.reverberes) {
+    const eclat = p.but instanceof Siege ? this.but.vigueur(p.but, this.horloge) : 1;
+    p.reverberes.forEach((r, i) => {
+      if (p.but instanceof Chasse && p.but.pies[i]!.etat !== 'prise') return;
+      const { x, y } = this.but.tete(p, i);
       if (r.allume) {
-        if (this.visible(r.x - 30, r.y - 100, 60, 50)) this.air.papillons(c, r.x, r.y - 72, r.x);
-        const n = 0.92 + Math.sin(this.horloge * 11 + r.x) * 0.05;
-        poser(r.x, r.y - 71, 58, n, false);
-        poser(r.x, r.y - 71, 15, 1, false);
+        if (this.visible(x - 30, y - 29, 60, 50)) this.air.papillons(c, x, y - 1, x);
+        const n = (0.92 + Math.sin(this.horloge * 11 + x) * 0.05) * eclat;
+        poser(x, y, 58, n, false);
+        poser(x, y, 15, eclat, false);
       } else {
-        poser(r.x, r.y - 71, 24, 0.75 * (1 - r.progres), true);
-        if (r.progres > 0) poser(r.x, r.y - 71, 14 + 36 * r.progres, Math.min(1, r.progres * 1.3), false);
+        poser(x, y, 24, 0.75 * (1 - r.progres), true);
+        if (r.progres > 0) poser(x, y, 14 + 36 * r.progres, Math.min(1, r.progres * 1.3), false);
       }
-    }
+    });
+    this.but.lueurs(R, poser);
     for (const d of p.doublures) for (const [fx, fy] of feuxDe('actrice')) poser(d.x + fx * d.sens, d.y + fy, 15 + Math.sin(this.horloge * 13 + fx) * 1.4, 0.8 * Math.min(1, d.t * 4), false);
     const D = p.derniere;
     if (D) {
@@ -1508,7 +1556,7 @@ export class Rendu {
       const l = 26 * taille;
       const h = 16 * taille * ouverture;
       const penche = e.type === 'moucheur' && e.etat === 'fonce' ? 12 * sens : 0;
-      c.drawImage(this.sil.yeux[e.type], x + g.x * sens * e.taille + penche - l / 2, y + g.y * e.taille - h / 2, l, h);
+      c.drawImage((e.proie && this.sil.yeuxDeBraise[e.type]) || this.sil.yeux[e.type], x + g.x * sens * e.taille + penche - l / 2, y + g.y * e.taille - h / 2, l, h);
     }
     c.globalAlpha = 1;
   }
@@ -1806,7 +1854,9 @@ export class Rendu {
   }
 
   /** Cercle à tenir autour d'un réverbère, gradué comme un cadran. */
-  private dessinerTenue(c: Pinceau, p: Partie): void {
+  private dessinerTenue(R: Regard): void {
+    const { c, p } = R;
+    if (p.but) return this.but.net(R, (x, y, r, presence, progres, dedans, couleur) => this.cadranTenue(c, x, y, r, presence, progres, dedans, couleur));
     for (const r of p.reverberes) {
       if (r.allume) continue;
       const d = Math.hypot(r.x - p.joueur.x, r.y - p.joueur.y);
@@ -1916,29 +1966,26 @@ export class Rendu {
     this.guides.ouvrir();
     const vue = { gx: this.gx, gy: this.gy, l: this.vl, h: this.vh, haut: this.gy + this.hautLibre / this.echelle };
     /** `vers` : par où passer pour y aller, si ce n'est pas tout droit. */
-    const guide = (but: But, x: number, y: number, force: number, grand = false, vers = { x, y }): void => {
+    const guide = (but: But, x: number, y: number, force: number, grand = false, vers = { x, y }, part?: number, alarme?: number): void => {
       // c'est le but lui-même qui doit se voir : le pont qui y mène peut être à l'écran sans que rien ne dise où aller
       if (seVoit(vue, x, y)) return;
-      this.guides.poser(c, but, vue, appuyer(vue, jx, jy, vers), force * borner(1.25 - Math.hypot(x - jx, y - jy) / 2600, 0.6, 1), grand, this.horloge);
+      this.guides.poser(c, but, vue, appuyer(vue, jx, jy, vers), force * borner(1.25 - Math.hypot(x - jx, y - jy) / 2600, 0.6, 1), grand, this.horloge, part, alarme);
     };
-    // la lampe la plus proche se voit d'abord ; les deux suivantes restent en retrait
-    const eteints = p.reverberes.filter((r) => !r.allume).sort((a, b) => Math.hypot(a.x - jx, a.y - jy) - Math.hypot(b.x - jx, b.y - jy));
-    eteints.slice(0, 3).forEach((r, i) => {
-      guide('lampe', r.x, r.y, i ? 0.62 : 1, !i, p.versLeBut(r.x, r.y));
-    });
+    const { alarme } = this.but;
+    for (const a of attentes(p, jx, jy, alarme)) guide(a.but, a.x, a.y, a.force, a.grand, a.vers, a.part, a.part === undefined ? 0 : alarme);
     for (const q of p.coffrets) if (!q.pris && (p.plan || Math.hypot(q.x - jx, q.y - jy) < COFFRET.lueur)) guide('coffre', q.x, q.y, 0.95);
     const { procession, marchand } = p.rencontres;
     if (marchand && Math.hypot(marchand.x - jx, marchand.y - jy) < MARCHAND.lueur) guide('ami', marchand.x, marchand.y, 0.95);
     const porte = procession?.coffret ? procession.file[PROCESSION.rang]! : null;
     if (porte?.la && !procession!.efface && Math.hypot(porte.x - jx, porte.y - jy) < MARCHAND.lueur) guide('coffre', porte.x, porte.y, 0.95);
-    if (p.apaisee) guide('lampe', DERNIERE.poteau.x, DERNIERE.poteau.y, 1, true);
     const { ruee } = p;
-    if (ruee && ruee.t > -RUEE.preavis && ruee.t < RUEE.duree) guide('foule', jx + Math.cos(ruee.angle) * 700, jy + Math.sin(ruee.angle) * 700, 1, true);
-    const grand = p.gardien ?? p.mere;
-    if (grand && !grand.e.mort) guide('grand', grand.e.x, grand.e.y, 1, true);
+    if (ruee && ruee.t > -RUEE.preavis && ruee.t < (ruee.autour?.duree ?? RUEE.duree)) {
+      const { x, y } = ruee.autour ?? { x: jx, y: jy };
+      for (const a of ruee.angles) guide('foule', x + Math.cos(a) * 700, y + Math.sin(a) * 700, 1, true);
+    }
     for (const e of p.ennemis) if (e.type === 'sonneur' && e.etat !== 'emerge' && Math.hypot(e.x - jx, e.y - jy) < 640) guide('cloche', e.x, e.y - 30, 0.95);
     for (const e of p.ennemis) {
-      if (e.etat === 'feinte' && eteints.length && Math.hypot(e.x - jx, e.y - jy) < MIME.distanceLeurre) guide('lampe', e.x, e.y, 0.62 * paupiereMime(p.temps, e.phase));
+      if (e.etat === 'feinte' && !p.but && p.nbAllumes < p.reverberes.length && Math.hypot(e.x - jx, e.y - jy) < MIME.distanceLeurre) guide('lampe', e.x, e.y, 0.62 * paupiereMime(p.temps, e.phase));
     }
     c.globalAlpha = 1;
   }

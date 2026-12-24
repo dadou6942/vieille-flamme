@@ -6,8 +6,10 @@ import { decoder, ecrireCode, lireCode, reglagesDeBase, sauvegardeVide, VERSION,
 /** Ce qui se compare d'une version à l'autre ; la malle offerte se vérifie à part. */
 const sansMalle = ({ malle: _m, portes: _p, ...s }: Sauvegarde) => s;
 
-/** Avant la version 7, toutes les nuits se passaient aux Cendres. */
-const auxCendres = (nuits: number): Sauvegarde['rues'] => ({ ...sauvegardeVide().rues, cendres: { nuits, aubes: 0 } });
+/** Avant la version 7, toutes les nuits se passaient aux Cendres ; avant la version 11, c'étaient toutes des rondes. */
+const auxCendres = (nuits: number): Pick<Sauvegarde, 'rues' | 'but' | 'buts'> => ({
+  rues: { ...sauvegardeVide().rues, cendres: { nuits, aubes: 0 } }, but: 'escorte', buts: { ...sauvegardeVide().buts, ronde: { nuits, aubes: 0 } },
+});
 
 describe('la sauvegarde', () => {
   it('part de zéro sans rien, ou avec un texte abîmé', () => {
@@ -28,12 +30,12 @@ describe('la sauvegarde', () => {
 
   it.each([1, 2])('fait relire les indices à qui a connu les règles de la version %i', (version) => {
     const s = decoder(JSON.stringify({ version, son: false, nuits: 5, victoires: 2, record: 3, meilleurTemps: 80, indicesVus: ['cire', 'coup'] }));
-    expect(sansMalle(s)).toEqual(sansMalle({ ...sauvegardeVide(), son: false, nuits: 5, rues: auxCendres(5), record: 3, lampes: 3, etincelles: 20 }));
+    expect(sansMalle(s)).toEqual(sansMalle({ ...sauvegardeVide(), son: false, nuits: 5, ...auxCendres(5), record: 3, lampes: 3, etincelles: 20 }));
   });
 
   it('garde les réglages de l’étape précédente, et compte ses nuits en étincelles', () => {
     const s = decoder(JSON.stringify({ version: 3, son: false, nuits: 30, victoires: 4, record: 3, meilleurTemps: 91, indicesVus: ['cire'] }));
-    expect(sansMalle(s)).toEqual(sansMalle({ ...sauvegardeVide(), son: false, nuits: 30, rues: auxCendres(30), record: 3, indicesVus: ['cire'], lampes: 3, etincelles: 40 }));
+    expect(sansMalle(s)).toEqual(sansMalle({ ...sauvegardeVide(), son: false, nuits: 30, ...auxCendres(30), record: 3, indicesVus: ['cire'], lampes: 3, etincelles: 40 }));
   });
 
   it('refuse les talents, armes et profondeurs impossibles', () => {
@@ -83,6 +85,22 @@ describe('la sauvegarde', () => {
     expect(choisir('canaux')).toBe('canaux');
     expect(choisir('gare')).toBe('cendres');
     expect(choisir('nulle part')).toBe('cendres');
+  });
+
+  it('compte les nuits d’avant comme des rondes, et propose d’abord l’escorte', () => {
+    const { but: _, buts: __, ...avant } = { ...sauvegardeVide(), nuits: 14, victoires: 5, lampes: 60 };
+    avant.rues = { ...avant.rues, cendres: { nuits: 9, aubes: 4 }, canaux: { nuits: 5, aubes: 1 } };
+    const s = decoder(JSON.stringify({ ...avant, version: 10 }));
+    expect(s.but).toBe('escorte');
+    expect(s.buts).toEqual({ ...sauvegardeVide().buts, ronde: { nuits: 14, aubes: 5 } });
+    // trop tôt pour elle
+    expect(decoder(JSON.stringify({ ...avant, version: 10, nuits: 1 })).but).toBe('ronde');
+    // un but fermé, inconnu, ou des comptes impossibles
+    const lire = (x: object): Sauvegarde => decoder(JSON.stringify({ ...sauvegardeVide(), ...x }));
+    expect(lire({ nuits: 3, but: 'siege' }).but).toBe('ronde');
+    expect(lire({ nuits: 30, but: 'promenade' }).but).toBe('ronde');
+    expect(lire({ nuits: 30, but: 'chasse', buts: { chasse: { nuits: 4, aubes: 'x' }, promenade: { nuits: 2 } } })).toMatchObject({ but: 'chasse', buts: { ...sauvegardeVide().buts, chasse: { nuits: 4, aubes: 0 } } });
+    expect(lire({ nuits: 30, buts: 7 }).buts).toEqual(sauvegardeVide().buts);
   });
 
   it('porte toujours la version courante', () => {

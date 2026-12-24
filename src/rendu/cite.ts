@@ -1144,7 +1144,7 @@ const TEINTES_FENETRE = ['#ffb551', '#ffc370', '#ffa63e', '#ffbc60', '#ffae49'];
 const BECS = [-24, 60, 158, 206, -64];
 const LANTERNES_PONT = [[-222, -20], [-186, -30.5], [-150, -32], [-114, -30.5], [-78, -20]] as const;
 /** Où se lève chaque constellation, autour du soleil mort. */
-const AU_CIEL: readonly [number, number][] = [[-208, -452], [-208, -384], [150, -456], [-126, -446], [146, -382], [66, -446]];
+const AU_CIEL: readonly [number, number][] = [[-208, -452], [-208, -384], [150, -456], [-126, -446], [146, -382], [66, -446], [-122, -380]];
 /** Logis des habitants, sur le quai : place, largeur, hauteur du mur, hauteur du toit. */
 const LOGIS: readonly [IdHabitant, number, number, number, number][] = [
   ['ciriere', -18, 50, 44, 24], ['fondeur', 72, 62, 38, 20], ['veuve', 172, 30, 74, 30],

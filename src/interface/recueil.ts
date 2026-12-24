@@ -10,7 +10,7 @@ import { ouvrirCarnet, ouvrirCiel, ouvrirVitrail, type ActionsPages } from './pa
 import { rosace } from './rosace';
 
 /** Où tombe chaque constellation dans le petit ciel. */
-const COINS: readonly [number, number, number][] = [[2, 4, 0.44], [56, 0, 0.42], [2, 40, 0.42], [4, 75, 0.44], [56, 73, 0.44], [57, 37, 0.4]];
+const COINS: readonly [number, number, number][] = [[1, 3, 0.38], [59, 0, 0.38], [2, 32, 0.37], [2, 62, 0.4], [61, 61, 0.38], [62, 31, 0.36], [40, 83, 0.34]];
 const CARNET_VU = 2;
 
 type Page = 'ciel' | 'carnet' | 'vitrail';

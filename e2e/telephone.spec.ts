@@ -132,6 +132,7 @@ test('perdre la vie termine la nuit, et l’on peut repartir', async ({ page }) 
 async function revenirAvec(page: Page, save: object): Promise<void> {
   await page.addInitScript((s) => { if (!localStorage.getItem('dernier-lampiste')) localStorage.setItem('dernier-lampiste', s); }, JSON.stringify({ version: 5, nuits: 3, ...save }));
   await page.goto('./?essai&graine=11');
+  await expect(page.locator('#attente:not(.parti)')).toHaveCount(0); // l'écran de chargement ne prend plus le doigt
 }
 
 /** Un doigt qui balaie l'écran, d'un point à un autre, puis se lève. */
@@ -223,6 +224,14 @@ test('un téléphone couché garde une image et tous ses boutons', async ({ page
   await onglet(page, 'Jouer').tap();
   await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
   await expect.poll(() => page.evaluate(() => (window as unknown as Prise).lampiste.partie.temps)).toBeGreaterThan(0.3);
+  // l'écran est bas : ni titre ni jauge du gardien ne tombent sur le personnage, au milieu
+  const titre = await page.locator('.lieu.la').boundingBox();
+  expect(titre!.y).toBeGreaterThan(360 * 0.6);
+  await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.appelerGardien(); });
+  await expect(page.locator('.gardien')).toBeVisible();
+  const jauge = await page.locator('.gardien').boundingBox();
+  expect(jauge!.y + jauge!.height).toBeLessThan(360 * 0.25);
+  expect(jauge!.x + jauge!.width).toBeLessThan((await page.getByRole('button', { name: 'Pause' }).boundingBox())!.x);
   expect(erreurs).toEqual([]);
 });
 
@@ -427,6 +436,42 @@ test('on choisit où descendre, et chaque quartier a sa rue et son gardien', asy
   await expect(page.locator('.jauge-gardien, .gardien').first()).toContainText('Le Maître des Rails');
 });
 
+test('la nuit change de but : on le choisit, il se nomme, et l’aube en propose un autre', async ({ page }) => {
+  await revenirAvec(page, { version: VERSION, nuits: 5, lampes: 30, but: 'ronde' });
+  const partir = page.locator('.destination');
+  await partir.tap();
+  const feuille = page.getByRole('dialog', { name: 'Cette nuit' });
+  await feuille.locator('[data-but=ronde]').tap(); // c'est déjà elle : la feuille est montée, et rien ne change
+  await expect(feuille.locator('[data-but=ronde]')).toHaveAttribute('aria-pressed', 'true');
+  await feuille.locator('[data-but=chasse]').tap({ force: true }); // pas encore ouverte : rien ne se passe
+  await expect(feuille.locator('[data-but=chasse]')).toContainText('Dans 1 nuit');
+  await expect(feuille.locator('[data-but=ronde]')).toHaveAttribute('aria-pressed', 'true');
+  await feuille.locator('[data-but=escorte]').tap();
+  await expect(feuille.locator('[data-but=escorte]')).toHaveAttribute('aria-pressed', 'true');
+  await feuille.locator('.fermer').tap();
+  await expect(partir).toContainText('L’escorte');
+  expect(await lireSave(page)).toMatchObject({ but: 'escorte' });
+
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await expect(page.getByText('Lou marche en dormant. Ramène-la chez elle.')).toBeVisible();
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await expect(page.locator('.ecran')).toContainText('L’escorte');
+  await page.getByRole('button', { name: 'Reprendre' }).tap();
+
+  // elle est chez elle : c'est l'aube, sans autre combat
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    p.ennemis = [];
+    p.reverberes.forEach((r) => { r.allume = true; r.progres = 1; });
+    Object.assign(p.but!, { etape: 'rentree', t: 9 });
+  });
+  await expect(page.getByText('Demain, elle dira qu’elle a rêvé de toi.')).toBeVisible({ timeout: 9000 });
+  // la sixième nuit en ouvre une autre : c'est elle qu'on propose
+  await expect(page.getByText('Une nouvelle nuit s’ouvre : La chasse')).toBeVisible();
+  expect(await lireSave(page)).toMatchObject({ nuits: 6, victoires: 1, but: 'chasse', buts: { escorte: { nuits: 1, aubes: 1 }, ronde: { nuits: 0, aubes: 0 } } });
+  await expect(page.locator('[data-jouer]')).toContainText('Prochaine nuit : La chasse');
+});
+
 test('le son se coupe et le choix est retenu', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Couper le son' }).tap();
@@ -528,7 +573,7 @@ test('le jeu s’ouvre et se joue hors ligne', async ({ page, context }) => {
 
 /** Une nuit déjà connue, sans personne dans la rue : on y pose ce qu'on veut voir. */
 async function nuitCalme(page: Page): Promise<void> {
-  await revenirAvec(page, { nuits: 4, lampes: 8 });
+  await revenirAvec(page, { version: VERSION, nuits: 4, lampes: 8, but: 'ronde' });
   await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
   await page.evaluate(() => {
     const { partie: p } = (window as unknown as Prise).lampiste;
@@ -580,7 +625,7 @@ test('le ciel, le carnet et le vitrail s’ouvrent dans le recueil, et un verre 
   await revenirAvec(page, { version: VERSION, lampes: 96, nuits: 20, victoires: 4, etincelles: 200, talents: { coeur: 5, poigne: 5, optique: 5, jambes: 5 }, carnet: { rampant: 4000, mime: 3 }, vitrail: [0] });
   // ce qui était déjà fait a rallumé ses étoiles
   await onglet(page, 'Album').tap();
-  await expect(page.locator('[data-page=ciel]')).toContainText(/[1-9]\d* défis? réussis? sur 36/);
+  await expect(page.locator('[data-page=ciel]')).toContainText(/[1-9]\d* défis? réussis? sur 42/);
   await page.locator('[data-page=ciel]').tap();
   await expect(page.getByRole('heading', { name: 'La Lanterne' })).toBeVisible();
   await expect(page.locator('.feuille')).toContainText('Premier matin');

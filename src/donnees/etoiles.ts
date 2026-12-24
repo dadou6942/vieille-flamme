@@ -41,7 +41,7 @@ export const CONSTELLATIONS: readonly Constellation[] = [
     etoiles: [
       auLong('Premier matin', 'Vois l’aube', 1, (s) => s.victoires),
       auLong('Rue par rue', 'Rallume 60 lampes, toutes nuits comptées', 60, (s) => s.lampes),
-      alAube('D’un bon pas', 'Vois l’aube en moins de six minutes', (n) => n.temps < 360),
+      alAube('D’un bon pas', 'Vois l’aube d’une ronde en moins de six minutes', (n) => n.but === 'ronde' && n.temps < 360),
       alAube('De justesse', 'Vois l’aube après être descendu sous un dixième de ta vie', (n) => n.vieMin < 0.1),
       alAube('Presque sans trembler', 'Vois l’aube sans jamais descendre sous la moitié de ta vie', (n) => n.vieMin >= 0.5),
       alAube('Au fond de la Nuit', 'Vois l’aube en difficulté 5 ou plus', (n) => n.profondeur >= 5),
@@ -105,6 +105,18 @@ export const CONSTELLATIONS: readonly Constellation[] = [
       avec('Sous les bravos', 'Vois l’aube avec Lila', 'actrice'),
       avec('Vu d’en bas', 'Vois l’aube avec Jules', 'astronome'),
       dansLaNuit('Maître de son art', 'Réunis les trois savoir-faire d’un même personnage', (n) => n.savoirs >= 3),
+    ],
+  },
+  {
+    nom: 'La Pie', legende: 'Elle en a une septième au bec. On la voit certains soirs, si l’on ne dit rien.',
+    places: [[95, 25], [73, 15], [45, 34], [5, 63], [27, 8], [60, 51]], traits: [[0, 1], [1, 2], [2, 3], [2, 4], [1, 5], [5, 2]],
+    etoiles: [
+      auLong('Bonne nuit, Lou', 'Ramène Lou chez elle', 1, (s) => s.buts.escorte.aubes),
+      alAube('Sans un souffle', 'Ramène Lou sans que sa lanterne s’éteigne', (n) => n.but === 'escorte' && n.intacte),
+      auLong('Tenir la place', 'Vois l’aube d’un siège', 1, (s) => s.buts.siege.aubes),
+      alAube('Toutes ses branches', 'Vois l’aube d’un siège sans perdre une seule branche', (n) => n.but === 'siege' && n.intacte),
+      auLong('Rendez-moi ça', 'Vois l’aube d’une chasse', 1, (s) => s.buts.chasse.aubes),
+      alAube('À vol d’oiseau', 'Vois l’aube d’une chasse en moins de trois minutes et demie', (n) => n.but === 'chasse' && n.temps < 210),
     ],
   },
 ];

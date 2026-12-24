@@ -3,11 +3,18 @@ import { ecarter, type Appui, type Vue } from './reperes';
 
 const T = Math.PI * 2;
 /** Ce qu'un médaillon annonce, hors de l'écran. */
-export type But = 'lampe' | 'coffre' | 'ami' | 'cloche' | 'grand' | 'foule';
+export type But = 'lampe' | 'coffre' | 'ami' | 'cloche' | 'grand' | 'foule' | 'lou' | 'maison' | 'candelabre' | 'jarre' | 'pie';
 
 const TONS: Record<But, readonly [bord: string, dessin: string]> = {
   lampe: [FROID, '#e6eeff'], coffre: [AMBRE, AMBRE_CLAIR], ami: [AMBRE, AMBRE_CLAIR], cloche: [NUIT, NUIT_CLAIRE], grand: [NUIT, NUIT_CLAIRE],
   foule: [NUIT, NUIT_CLAIRE],
+  lou: [AMBRE, AMBRE_CLAIR], maison: [AMBRE, AMBRE_CLAIR], candelabre: [AMBRE, AMBRE_CLAIR], jarre: [AMBRE, AMBRE_CLAIR], pie: [AMBRE, AMBRE_CLAIR],
+};
+/** Le fond du médaillon, du haut vers le bas : bleu pour une lampe qui attend, violet pour la Nuit, brun pour ce qui est à nous. */
+const FONDS = { bleu: ['#4a62b8', '#16204a'], violet: ['#5b3c9c', '#1d1240'], brun: ['#7a4d2c', '#2a1812'] } as const;
+const FOND: Record<But, keyof typeof FONDS> = {
+  lampe: 'bleu', cloche: 'violet', grand: 'violet', foule: 'violet',
+  coffre: 'brun', ami: 'brun', lou: 'brun', maison: 'brun', candelabre: 'brun', jarre: 'brun', pie: 'brun',
 };
 
 const DESSINS: Record<But, (c: Pinceau, t: number) => void> = {
@@ -87,6 +94,95 @@ const DESSINS: Record<But, (c: Pinceau, t: number) => void> = {
     }
     c.fill();
   },
+  // un bonnet de nuit, son pompon, et ce qu'on voit dessous
+  lou(c) {
+    c.beginPath();
+    c.moveTo(-6, 1);
+    c.bezierCurveTo(-6, -7, 1, -9.4, 5.6, -6.4);
+    c.quadraticCurveTo(3, -5, 5.6, 1);
+    c.closePath();
+    c.moveTo(9.4, -4.4);
+    c.arc(7.2, -4.4, 2.2, 0, T);
+    c.fill();
+    c.fillRect(-7, 1.4, 13.6, 2.6);
+    c.beginPath();
+    c.arc(-0.2, 4.4, 4.8, 0.1, Math.PI - 0.1);
+    c.fill();
+  },
+  maison(c) {
+    c.beginPath();
+    c.moveTo(-8, 0);
+    c.lineTo(0, -8);
+    c.lineTo(8, 0);
+    c.closePath();
+    c.fill();
+    c.beginPath();
+    c.moveTo(-5.6, 1);
+    c.lineTo(-5.6, 7);
+    c.lineTo(-1.9, 7);
+    c.lineTo(-1.9, 3);
+    c.lineTo(1.9, 3);
+    c.lineTo(1.9, 7);
+    c.lineTo(5.6, 7);
+    c.lineTo(5.6, 1);
+    c.closePath();
+    c.fill();
+  },
+  // trois flammes sur un seul pied
+  candelabre(c) {
+    c.beginPath();
+    c.moveTo(0, 8);
+    c.lineTo(0, -2);
+    c.moveTo(-6.4, -1.4);
+    c.quadraticCurveTo(-6.4, 3.6, 0, 3.6);
+    c.quadraticCurveTo(6.4, 3.6, 6.4, -1.4);
+    c.moveTo(-4, 8);
+    c.lineTo(4, 8);
+    c.stroke();
+    c.beginPath();
+    for (const [x, y] of [[-6.4, -2.6], [0, -3.4], [6.4, -2.6]] as const) {
+      c.moveTo(x, y - 6);
+      c.quadraticCurveTo(x + 3.4, y - 1.6, x, y);
+      c.quadraticCurveTo(x - 3.4, y - 1.6, x, y - 6);
+    }
+    c.fill();
+  },
+  jarre(c) {
+    c.beginPath();
+    c.moveTo(-3.4, -7.4);
+    c.lineTo(3.4, -7.4);
+    c.lineTo(2.6, -4.6);
+    c.bezierCurveTo(8.4, -2, 7.4, 4, 3.4, 8);
+    c.lineTo(-3.4, 8);
+    c.bezierCurveTo(-7.4, 4, -8.4, -2, -2.6, -4.6);
+    c.closePath();
+    c.fill();
+    c.beginPath();
+    c.moveTo(-3, -5.6);
+    c.quadraticCurveTo(-8.4, -6, -6.4, -1);
+    c.moveTo(3, -5.6);
+    c.quadraticCurveTo(8.4, -6, 6.4, -1);
+    c.stroke();
+  },
+  // sa longue queue, son bec, et ce qu'elle a pris
+  pie(c) {
+    c.beginPath();
+    c.moveTo(-9, 6.6);
+    c.quadraticCurveTo(-4, 1, -2.4, -2);
+    c.quadraticCurveTo(0, -6.6, 4, -5.6);
+    c.quadraticCurveTo(6, -5.2, 6.2, -3.2);
+    c.lineTo(9, -2);
+    c.lineTo(6, -1.4);
+    c.quadraticCurveTo(5.4, 4, -0.6, 4.4);
+    c.quadraticCurveTo(-5, 4.6, -9, 6.6);
+    c.fill();
+    c.beginPath();
+    c.moveTo(0, 4);
+    c.lineTo(-0.4, 8);
+    c.moveTo(2.6, 3.4);
+    c.lineTo(2.8, 8);
+    c.stroke();
+  },
 };
 
 /** Les médaillons au bord de l'écran : ce qui attend plus loin, et de quel côté. */
@@ -98,14 +194,15 @@ export class Guides {
     this.poses = [];
   }
 
-  poser(c: Pinceau, but: But, v: Vue, appui: Appui, force: number, grand: boolean, t: number): void {
+  /** `part` : ce qui reste d'une flamme qu'on garde, tout autour. `alarme` : on vient d'y toucher. */
+  poser(c: Pinceau, but: But, v: Vue, appui: Appui, force: number, grand: boolean, t: number, part?: number, alarme = 0): void {
     const r = grand ? 15 : 11.5;
     const { angle } = appui;
     const { x, y } = ecarter(v, appui, this.poses);
     this.poses.push({ x, y });
     const [bord, dessin] = TONS[but];
     c.save();
-    c.translate(x, y);
+    c.translate(x + Math.sin(t * 50) * 2.4 * alarme, y);
     c.globalAlpha = force;
     // la pointe, puis le disque qui la porte
     c.save();
@@ -131,16 +228,26 @@ export class Guides {
     c.arc(0, 0, r + 2, 0, T);
     c.fill();
     const g = c.createRadialGradient(0, -r * 0.5, 0, 0, -r * 0.5, r * 1.6);
-    g.addColorStop(0, but === 'coffre' || but === 'ami' ? '#7a4d2c' : but === 'lampe' ? '#4a62b8' : '#5b3c9c');
-    g.addColorStop(1, but === 'coffre' || but === 'ami' ? '#2a1812' : but === 'lampe' ? '#16204a' : '#1d1240');
+    const [clair, sombre] = FONDS[FOND[but]];
+    g.addColorStop(0, clair);
+    g.addColorStop(1, sombre);
     c.fillStyle = g;
     c.beginPath();
     c.arc(0, 0, r, 0, T);
     c.fill();
     c.strokeStyle = bord;
-    c.lineWidth = 1.7;
+    c.lineWidth = part === undefined ? 1.7 : 3;
+    if (part !== undefined) {
+      c.globalAlpha = force * 0.28;
+      c.beginPath();
+      c.arc(0, 0, r - 1, 0, T);
+      c.stroke();
+      c.globalAlpha = force;
+      if (alarme > 0.05) c.strokeStyle = '#fff6e0';
+    }
     c.beginPath();
-    c.arc(0, 0, r - 0.6, 0, T);
+    if (part === undefined) c.arc(0, 0, r - 0.6, 0, T);
+    else c.arc(0, 0, r - 1, -Math.PI / 2, -Math.PI / 2 + part * T);
     c.stroke();
     c.fillStyle = c.strokeStyle = dessin;
     c.lineWidth = 1.5;
