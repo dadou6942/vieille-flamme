@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,6 +31,8 @@ function horsLigne(): Plugin {
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 
 export default defineConfig({
+  // la limite n'est là que contre un essai qui ne finirait jamais : la machine en ligne est deux à trois fois plus lente
+  test: { testTimeout: 30_000 },
   define: { __VERSION__: JSON.stringify(version) },
   // chemins relatifs : le jeu marche à la racine comme sous /vieille-flamme/
   base: './',
