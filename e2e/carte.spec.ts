@@ -87,6 +87,18 @@ test('une fois la nuit prête, ni ombre nouvelle ni gardien ne font attendre la 
   expect(r.points).toBeLessThan(120_000);
 });
 
+test('ce qui reste à préparer avance aussi pendant une pause', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?essai&graine=7&qualite=2&rendu=gl');
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).click();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const reste = (): Promise<number> => page.evaluate(() => (window as unknown as { lampiste: { rendu: { atelier: { reste: number } } } }).lampiste.rendu.atelier.reste);
+  const avant = await reste();
+  expect(avant).toBeGreaterThan(40);
+  await expect.poll(reste, { timeout: 40_000 }).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { lampiste: { etat: string } }).lampiste.etat)).toBe('pause');
+});
+
 test('elle peint la ville et la nuit sans une erreur, et le jeu survit si elle disparaît', async ({ page }, info) => {
   test.setTimeout(90_000);
   const plaintes: string[] = [];

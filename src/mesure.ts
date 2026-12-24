@@ -24,8 +24,9 @@ interface Palier {
  */
 export const PALIERS: readonly Palier[] = [
   { scene: 'foule', quartier: 'cendres', ombres: 20, finesse: 0, duree: 4 }, { scene: 'foule', quartier: 'cendres', ombres: 300, finesse: 0, duree: 5 },
-  { scene: 'combat', quartier: 'cendres', ombres: 110, finesse: 0, duree: 7 }, { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 0, duree: 8 },
-  { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 1, duree: 5 }, { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 0, duree: 4, etapes: true },
+  { scene: 'combat', quartier: 'cendres', ombres: 110, finesse: 0, duree: 7 }, { scene: 'combat', quartier: 'cendres', ombres: 110, finesse: 0, duree: 3, etapes: true },
+  { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 0, duree: 7 }, { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 0, duree: 3, etapes: true },
+  { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 1, duree: 4 },
 ];
 
 /** Qui se presse dans un combat : une ombre sur trois n'est pas une Rampante. */
@@ -154,6 +155,9 @@ export class Mesure {
     this.rendu.dessiner(p, 1, Math.min(0.1, dt), null);
     if (this.t < P.duree) return;
     this.lignes.push(P.etapes ? this.detailler() : this.dire(P));
+    this.rendu.chronometrer(false);
+    this.chrono = null;
+    this.calcul = this.prises = 0;
     this.images = [];
     this.t = 0;
     this.palier++;

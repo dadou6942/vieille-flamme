@@ -89,3 +89,22 @@ export function sortirDuRond(p: Point, rayon: number, x: number, y: number, r: n
   p.y = y + (dy / d) * min;
   return true;
 }
+
+/** Ce qui reste d'un rectangle une fois ôtés ces trous : des rectangles qui se touchent sans se recouvrir. */
+export function creuser(tout: Rect, trous: readonly Rect[]): Rect[] {
+  let reste: Rect[] = [tout];
+  for (const t of trous) {
+    reste = reste.flatMap((r) => {
+      const x0 = Math.max(r.x, t.x);
+      const y0 = Math.max(r.y, t.y);
+      const x1 = Math.min(r.x + r.l, t.x + t.l);
+      const y1 = Math.min(r.y + r.h, t.y + t.h);
+      if (x1 <= x0 || y1 <= y0) return [r];
+      return [
+        { x: r.x, y: r.y, l: r.l, h: y0 - r.y }, { x: r.x, y: y1, l: r.l, h: r.y + r.h - y1 },
+        { x: r.x, y: y0, l: x0 - r.x, h: y1 - y0 }, { x: x1, y: y0, l: r.x + r.l - x1, h: y1 - y0 },
+      ].filter((q) => q.l > 0 && q.h > 0);
+    });
+  }
+  return reste;
+}

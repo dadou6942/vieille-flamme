@@ -1,6 +1,6 @@
 import { JOUEUR } from '../donnees/lampiste';
 import type { Evenement } from '../moteur/types';
-import { Musique, type Air, type Humeur } from './musique';
+import { enBande, Musique, preparerMatieres, type Air, type Humeur, type Matieres } from './musique';
 
 /** Gamme mineure clairsemée (Hz), accordée à la boîte à musique. */
 const GAMME = [293.66, 349.23, 392, 440, 523.25, 587.33, 698.46];
@@ -22,11 +22,17 @@ export class Son {
   private dernierImpact = 0;
   private derniereCire = 0;
   private suiteCire = 0;
+  private matieres: Matieres | null = null;
 
   constructor(private actif: boolean, private volumes: { musique: number; effets: number }) {}
 
   get allume(): boolean {
     return this.actif;
+  }
+
+  /** Ce qui est long à calculer, avant que le premier toucher n'en ait besoin. */
+  apprendre(): void {
+    if (!this.ctx) this.matieres ??= preparerMatieres();
   }
 
   /** À appeler depuis un geste de l'utilisateur : les navigateurs l'exigent. */
@@ -82,9 +88,9 @@ export class Son {
     this.echo.connect(retard).connect(sombre).connect(retour).connect(retard);
     sombre.connect(this.filtre);
 
-    this.bruit = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
-    const d = this.bruit.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const matieres = this.matieres ?? preparerMatieres();
+    this.matieres = null;
+    this.bruit = enBande(ctx, matieres.souffle, matieres.taux);
 
     const boucle = (type: BiquadFilterType, freq: number, q: number, sortie: GainNode): BiquadFilterNode => {
       const s = ctx.createBufferSource();
@@ -126,7 +132,7 @@ export class Son {
     }
     fb.connect(bourdon).connect(this.filtre);
 
-    this.musique = new Musique(ctx, this.maitre, this.bruit);
+    this.musique = new Musique(ctx, this.maitre, this.bruit, matieres);
     this.musique.regler(this.volumes.musique);
   }
 

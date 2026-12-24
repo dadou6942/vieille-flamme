@@ -20,6 +20,38 @@ const hz = (n: number): number => 440 * 2 ** ((n - 69) / 12);
 /** On écrit les notes un peu à l'avance (s) : l'air ne tremble pas quand une image tarde. */
 const AVANCE = 0.32;
 
+/** Ce qui se calcule avant le premier son : une dent aiguë, une grave (les autres notes s'en déduisent), et du souffle. */
+export interface Matieres { taux: number; dents: { base: number; onde: Float32Array<ArrayBuffer> }[]; souffle: Float32Array<ArrayBuffer> }
+
+/** Une dent pincée : la fondamentale tient, les partiels d'acier s'éteignent vite. */
+function forger(n: number, base: number, chute: number, duree: number): Matieres['dents'][number] {
+  const d = new Float32Array(Math.floor(n * duree));
+  const w = 2 * Math.PI * hz(base);
+  for (let i = 0; i < d.length; i++) {
+    const t = i / n;
+    const e = Math.min(1, t / 0.003) * Math.min(1, (duree - t) / 0.2);
+    d[i] = e * (Math.exp(-chute * t) * Math.sin(w * t) + 0.16 * Math.exp(-5 * t) * Math.sin(w * 3.01 * t)
+      + 0.06 * Math.exp(-11 * t) * Math.sin(w * 5.4 * t) + 0.03 * Math.exp(-24 * t) * Math.sin(w * 8.2 * t));
+  }
+  return { base, onde: d };
+}
+
+/**
+ * Trois cent mille échantillons : au premier toucher, ils arrêtaient l'image un instant. On les calcule pendant le chargement.
+ * `taux` : si l'appareil en préfère un autre, il convertit de lui-même.
+ */
+export function preparerMatieres(taux = 48000): Matieres {
+  const souffle = new Float32Array(taux * 3);
+  for (let i = 0; i < souffle.length; i++) souffle[i] = Math.random() * 2 - 1;
+  return { taux, dents: [forger(taux, 74, 2.1, 3), forger(taux, 50, 1.5, 3.4)], souffle };
+}
+
+export function enBande(ctx: BaseAudioContext, onde: Float32Array<ArrayBuffer>, taux: number): AudioBuffer {
+  const son = ctx.createBuffer(1, onde.length, taux);
+  son.copyToChannel(onde, 0);
+  return son;
+}
+
 /** Une boîte à musique synthétisée : un peigne d'acier, un ressort qui faiblit, quelqu'un qui le remonte. */
 export class Musique {
   private readonly filtre: BiquadFilterNode;
@@ -34,7 +66,7 @@ export class Musique {
   private prochaine = 0;
   private mesure = 0;
 
-  constructor(private readonly ctx: BaseAudioContext, sortie: AudioNode, bruit: AudioBuffer) {
+  constructor(private readonly ctx: BaseAudioContext, sortie: AudioNode, bruit: AudioBuffer, { dents, taux }: Matieres) {
     this.bruit = bruit;
     this.volume = ctx.createGain();
     this.filtre = ctx.createBiquadFilter();
@@ -51,27 +83,12 @@ export class Musique {
     doux.frequency.value = 1700;
     this.echo.connect(retard).connect(doux).connect(retour).connect(retard);
     doux.connect(this.filtre);
-    this.dents = [this.forger(74, 2.1, 3), this.forger(50, 1.5, 3.4)];
+    this.dents = dents.map(({ base, onde }) => ({ base, son: enBande(ctx, onde, taux) }));
     this.ouvrir();
   }
 
   regler(volume: number): void {
     this.volume.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.05);
-  }
-
-  /** Une dent pincée : la fondamentale tient, les partiels d'acier s'éteignent vite. */
-  private forger(base: number, chute: number, duree: number): { base: number; son: AudioBuffer } {
-    const n = this.ctx.sampleRate;
-    const son = this.ctx.createBuffer(1, Math.floor(n * duree), n);
-    const d = son.getChannelData(0);
-    const w = 2 * Math.PI * hz(base);
-    for (let i = 0; i < d.length; i++) {
-      const t = i / n;
-      const e = Math.min(1, t / 0.003) * Math.min(1, (duree - t) / 0.2);
-      d[i] = e * (Math.exp(-chute * t) * Math.sin(w * t) + 0.16 * Math.exp(-5 * t) * Math.sin(w * 3.01 * t)
-        + 0.06 * Math.exp(-11 * t) * Math.sin(w * 5.4 * t) + 0.03 * Math.exp(-24 * t) * Math.sin(w * 8.2 * t));
-    }
-    return { base, son };
   }
 
   private ouvrir(): void {

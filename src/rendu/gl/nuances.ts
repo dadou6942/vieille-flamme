@@ -116,6 +116,24 @@ void main() {
   couleur = vec4(t.rgb * uEchelle, t.a);
 }`;
 
+/** Le sol : le pavé, et par-dessus le lavis du quartier, qui n'a pas de relief. */
+export const FRAGMENT_SOL = `${TETE}
+in vec2 uv;
+in vec4 teinte;
+in vec4 quoi;
+uniform sampler2D uPaves;
+uniform sampler2D uLavis;
+uniform vec4 uPas;
+uniform float uEchelle;
+layout(location=0) out vec4 couleur;
+layout(location=1) out vec4 relief;
+void main() {
+  vec2 p = fract(uv * uPas.x) * vec2(uPas.y, 1.);
+  vec4 l = textureLod(uLavis, uv * uPas.zw, 0.);
+  couleur = vec4((l.rgb + textureLod(uPaves, p, 0.).rgb * (1. - l.a)) * uEchelle, 1.);
+  relief = vec4(textureLod(uPaves, p + vec2(.5, 0.), 0.).rgb, 1.);
+}`;
+
 export const SOMMET_PLEIN = `${TETE}
 out vec2 uv;
 void main() {
@@ -540,6 +558,8 @@ void main() {
     vec2 d = p * uTaille - uOndes[i].xy;
     float r = length(d);
     float e = (r - uOndes[i].z) / (26. + uOndes[i].z * .12);
+    // loin de l'anneau, elle ne pousse rien : presque tout l'écran s'épargne la suite
+    if (abs(e) > 3.) continue;
     float k = exp(-e * e) * uOndes[i].w;
     pousse -= normalize(d + 1e-4) * k * sign(e + .0001) * smoothstep(0., .6, abs(e));
     ecart += k;

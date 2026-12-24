@@ -30,7 +30,7 @@ it('la mesure joue jusqu’au bout, à chaque finesse, et rend au téléphone ce
   expect(m.fini).toBe(true);
   // un niveau gagné ne l'arrête pas en route
   expect(jouees.reduce((s, p) => s + p.temps, 0)).toBeGreaterThan(duree - 0.5);
-  expect(crans).toEqual([0, 0, 0, 0, 4, 0, 1]);
+  expect(crans).toEqual([0, 0, 0, 0, 0, 0, 4, 1]);
   // une foule, puis deux combats : un gardien qui tient, des lampes allumées, et des ombres qui tombent vraiment
   expect(jouees.map((p) => p.quartier.id)).toEqual(['cendres', 'cendres', 'canaux']);
   expect([...grands]).toEqual(['cendres', 'canaux']);
@@ -43,7 +43,11 @@ it('la mesure joue jusqu’au bout, à chaque finesse, et rend au téléphone ce
   expect(lignes[1]).toContain('300 ombres (10×20) : 60 images/s');
   expect(lignes[2]).toContain('combat à Cendrefond, 110 ombres et un gardien (10×20) : 60 images/s');
   expect(lignes[2]).toContain('pire 17 ms');
-  expect(lignes.at(-1)).toContain('scène 3.0, halos 2.0 ; total 5.0, attente 1.0');
+  // chaque détail repart de zéro
+  for (const [i, lieu] of [[3, 'Cendrefond'], [5, 'Noyelune']] as const) {
+    expect(lignes[i]).toContain(`étapes en ms, combat à ${lieu}`);
+    expect(lignes[i]).toContain('scène 3.0, halos 2.0 ; total 5.0, attente 1.0');
+  }
 });
 
 it('la mesure attend que le quartier soit prêt avant de compter', () => {

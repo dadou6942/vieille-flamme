@@ -1,8 +1,10 @@
 import earcut from 'earcut';
+import type { Rect } from '../../moteur/geometrie';
 import type { Pinceau } from '../outils';
 import { couleur, ranger } from './couleur';
 import { Degrade } from './nuanciers';
-import { FRAGMENT_EAU, FRAGMENT_PINCEAU, programme, SOMMET_PINCEAU, UNITES } from './nuances';
+import { PLEIN, type Contour } from './contour';
+import { FRAGMENT_EAU, FRAGMENT_PINCEAU, FRAGMENT_SOL, programme, SOMMET_PINCEAU, UNITES } from './nuances';
 
 /** Une image qui vit dans la carte graphique : on y peint, puis on la pose ailleurs. */
 export class Surface {
@@ -25,6 +27,8 @@ export interface Texture {
   u: number;
   v: number;
   relief: boolean;
+  /** Ce qu'il y a vraiment à peindre : le reste est vide. */
+  contour?: Contour;
 }
 
 /** Une image née dans la carte graphique, avec son relief. */
@@ -59,6 +63,8 @@ const MOTS = 6;
 const MAX_SOMMETS = 60_000;
 const MAX_INDICES = MAX_SOMMETS * 3;
 const TOUR = Math.PI * 2;
+/** Qui peint le paquet : le pinceau de tout le monde, l'eau, ou le sol. */
+type Main = 'commun' | 'eau' | 'sol';
 /** Largeur du bord adouci des aplats, en pixels. */
 const BORD = 0.9;
 const MODES: Partial<Record<GlobalCompositeOperation, [Mode, 0 | 1]>> = {
@@ -114,11 +120,12 @@ export class PinceauGL implements Pinceau {
   private cadre: Cadre | null = null;
   private masque = false;
 
-  private readonly prog: WebGLProgram;
-  private readonly progEau: WebGLProgram;
-  private readonly lieux: Record<'commun' | 'eau', { cible: WebGLUniformLocation | null; echelle: WebGLUniformLocation | null; temps: WebGLUniformLocation | null }>;
-  /** Le paquet en cours est de l'eau. */
-  private onde = false;
+  private readonly progs: Record<Main, WebGLProgram>;
+  private readonly lieux: Record<Main, { cible: WebGLUniformLocation | null; echelle: WebGLUniformLocation | null; temps: WebGLUniformLocation | null; pas: WebGLUniformLocation | null }>;
+  /** Qui peint le paquet en cours. */
+  private main: Main = 'commun';
+  /** Le sol : pavés par unité du monde, part de l'image qu'ils occupent, et quartier par unité du monde. */
+  private pas: [number, number, number, number] = [1, 1, 1, 1];
   private readonly vao: WebGLVertexArrayObject;
   private readonly vbo: WebGLBuffer;
   private readonly ibo: WebGLBuffer;
@@ -126,8 +133,7 @@ export class PinceauGL implements Pinceau {
   private readonly rangs = new Map<string, number>();
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly textureDe: (s: HTMLCanvasElement) => Texture, private readonly bruit: WebGLTexture) {
-    this.prog = programme(gl, SOMMET_PINCEAU, FRAGMENT_PINCEAU);
-    this.progEau = programme(gl, SOMMET_PINCEAU, FRAGMENT_EAU);
+    this.progs = { commun: programme(gl, SOMMET_PINCEAU, FRAGMENT_PINCEAU), eau: programme(gl, SOMMET_PINCEAU, FRAGMENT_EAU), sol: programme(gl, SOMMET_PINCEAU, FRAGMENT_SOL) };
     this.vao = gl.createVertexArray()!;
     this.vbo = gl.createBuffer()!;
     this.ibo = gl.createBuffer()!;
@@ -141,14 +147,18 @@ export class PinceauGL implements Pinceau {
     gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, pas, 16);
     gl.vertexAttribIPointer(3, 4, gl.UNSIGNED_BYTE, pas, 20);
     gl.bindVertexArray(null);
-    const lieux = (p: WebGLProgram) => ({ cible: gl.getUniformLocation(p, 'uCible'), echelle: gl.getUniformLocation(p, 'uEchelle'), temps: gl.getUniformLocation(p, 'uTemps') });
-    this.lieux = { commun: lieux(this.prog), eau: lieux(this.progEau) };
-    gl.useProgram(this.progEau);
-    gl.uniform1i(gl.getUniformLocation(this.progEau, 'uBruit'), UNITES + 1);
-    gl.useProgram(this.prog);
-    for (let i = 0; i < UNITES; i++) gl.uniform1i(gl.getUniformLocation(this.prog, `T${i}`), i);
-    gl.uniform1i(gl.getUniformLocation(this.prog, 'uNuancier'), UNITES);
-    gl.uniform1i(gl.getUniformLocation(this.prog, 'uBruit'), UNITES + 1);
+    const lieux = (p: WebGLProgram) => ({ cible: gl.getUniformLocation(p, 'uCible'), echelle: gl.getUniformLocation(p, 'uEchelle'), temps: gl.getUniformLocation(p, 'uTemps'), pas: gl.getUniformLocation(p, 'uPas') });
+    const { commun, eau, sol } = this.progs;
+    this.lieux = { commun: lieux(commun), eau: lieux(eau), sol: lieux(sol) };
+    gl.useProgram(eau);
+    gl.uniform1i(gl.getUniformLocation(eau, 'uBruit'), UNITES + 1);
+    gl.useProgram(sol);
+    gl.uniform1i(gl.getUniformLocation(sol, 'uPaves'), 0);
+    gl.uniform1i(gl.getUniformLocation(sol, 'uLavis'), 1);
+    gl.useProgram(commun);
+    for (let i = 0; i < UNITES; i++) gl.uniform1i(gl.getUniformLocation(commun, `T${i}`), i);
+    gl.uniform1i(gl.getUniformLocation(commun, 'uNuancier'), UNITES);
+    gl.uniform1i(gl.getUniformLocation(commun, 'uBruit'), UNITES + 1);
     this.nuancier = gl.createTexture()!;
     gl.activeTexture(gl.TEXTURE0 + UNITES);
     gl.bindTexture(gl.TEXTURE_2D, this.nuancier);
@@ -651,7 +661,7 @@ export class PinceauGL implements Pinceau {
   /** De l'eau vivante : le nuanceur la peint, en coordonnées du monde pour qu'elle ne suive pas la caméra. */
   eau(x: number, y: number, l: number, h: number, force = 1): void {
     const { a, b, c, d, e, f } = this;
-    this.place(4, 6, true);
+    this.place(4, 6, 'eau');
     const o = Math.round(force * 255);
     const col = (o | (o << 8) | (o << 16) | (o << 24)) >>> 0;
     const quoi = (GENRE.eau << 8) | (1 << 24);
@@ -661,6 +671,26 @@ export class PinceauGL implements Pinceau {
   }
 
   // ───────────────────────── images ─────────────────────────
+
+  /**
+   * Le sol d'un quartier : son pavé répété, et le lavis qui en change la teinte d'un bout à l'autre, peints d'un seul geste.
+   * C'est la plus grande surface de l'image : la peindre deux fois coûtait autant que tout ce qui marche dessus.
+   */
+  sol(paves: HTMLCanvasElement, lavis: HTMLCanvasElement, morceaux: readonly Rect[], dalle: number, largeur: number, hauteur: number): void {
+    this.vider();
+    const P = this.textureDe(paves);
+    const W = this.textureDe(lavis);
+    this.place(morceaux.length * 4, morceaux.length * 6, 'sol');
+    this.unites.push(P.tex, W.tex);
+    this.pas = [1 / dalle, P.u, 1 / largeur, 1 / hauteur];
+    const { a, b, c, d, e, f } = this;
+    for (const { x, y, l, h } of morceaux) {
+      const k = this.ns;
+      for (const [px, py] of [[x, y], [x + l, y], [x, y + h], [x + l, y + h]] as const) this.sommet(a * px + c * py + e, b * px + d * py + f, px, py, 0xffffffff, 0);
+      this.indices(k, k + 1, k + 2, k + 3);
+    }
+    this.vider();
+  }
 
   drawImage(image: CanvasImageSource | Surface | ImageGL, x: number, y: number, l?: number, h?: number, dx?: number, dy?: number, dl?: number, dh?: number): void {
     const force = this.globalAlpha;
@@ -685,20 +715,27 @@ export class PinceauGL implements Pinceau {
       L = dl!;
       H = dh!;
     }
-    this.place(4, 6);
+    const forme = (dx === undefined && T.contour) || PLEIN;
+    this.place(forme.length, forme.length * 3);
     const unite = this.unite(T.tex);
     const o = Math.min(255, Math.round(force * 255));
     const col = (o | (o << 8) | (o << 16) | (o << 24)) >>> 0;
     const quoi = unite | this.additif() | (T.relief ? 1 << 24 : 0);
     const { a, b, c, d, e, f } = this;
-    const k = this.ns;
     const x0 = a * X + c * Y + e;
     const y0 = b * X + d * Y + f;
-    this.sommet(x0, y0, u0, v0, col, quoi);
-    this.sommet(x0 + a * L, y0 + b * L, u1, v0, col, quoi);
-    this.sommet(x0 + c * H, y0 + d * H, u0, v1, col, quoi);
-    this.sommet(x0 + a * L + c * H, y0 + b * L + d * H, u1, v1, col, quoi);
-    this.indices(k, k + 1, k + 2, k + 3);
+    const poser = (u: number, v: number): void => this.sommet(x0 + a * L * u + c * H * v, y0 + b * L * u + d * H * v, u0 + (u1 - u0) * u, v0 + (v1 - v0) * v, col, quoi);
+    this.etaler(forme, poser);
+  }
+
+  /** Pose les coins d'une forme, tranche après tranche, puis les relie. `poser` place un point donné en parts de l'image. */
+  private etaler(forme: Contour, poser: (u: number, v: number) => void): void {
+    const k = this.ns;
+    for (let i = 0; i < forme.length; i += 3) {
+      poser(forme[i + 1]!, forme[i]!);
+      poser(forme[i + 2]!, forme[i]!);
+    }
+    for (let i = k; i + 2 < this.ns; i += 2) this.indices(i, i + 1, i + 2, i + 3);
   }
 
   /**
@@ -707,15 +744,14 @@ export class PinceauGL implements Pinceau {
    */
   consumer(image: HTMLCanvasElement, x: number, y: number, l: number, h: number, t: number, graine: number): void {
     const T = this.textureDe(image);
-    this.place(4, 6);
+    const forme = T.contour ?? PLEIN;
+    this.place(forme.length, forme.length * 3);
     const add = this.additif();
     const quoi = this.unite(T.tex) | (GENRE.cendre << 8) | add | (T.relief ? 1 << 24 : 0);
     const { a, b, c, d, e, f } = this;
-    const k = this.ns;
     const o = (v: number): number => Math.max(0, Math.min(255, Math.round(v * 255)));
     const col = (o(t) | (o(graine) << 8) | (o(Math.max(l, h) / 256) << 16) | (o(this.globalAlpha) << 24)) >>> 0;
-    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) this.sommet(a * (x + u * l) + c * (y + v * h) + e, b * (x + u * l) + d * (y + v * h) + f, u * T.u, v * T.v, col, quoi);
-    this.indices(k, k + 1, k + 2, k + 3);
+    this.etaler(forme, (u, v) => this.sommet(a * (x + u * l) + c * (y + v * h) + e, b * (x + u * l) + d * (y + v * h) + f, u * T.u, v * T.v, col, quoi));
   }
 
   /**
@@ -724,21 +760,20 @@ export class PinceauGL implements Pinceau {
    */
   ombre(image: HTMLCanvasElement | ImageGL, ax: number, ay: number, l: number, h: number, x: number, y: number, ux: number, uy: number, longueur: number, taille: number, force: number): void {
     const T = image instanceof ImageGL ? image.texture : this.textureDe(image);
-    this.place(4, 6);
+    const forme = T.contour ?? PLEIN;
+    this.place(forme.length, forme.length * 3);
     const unite = this.unite(T.tex);
     const { a, b, c, d, e, f } = this;
-    const k = this.ns;
     const sens = uy < 0 ? 1 : -1;
     // l'image est couchée : sa hauteur suit la lumière, sa largeur est en travers, aplatie comme le sol
-    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+    this.etaler(forme, (u, v) => {
       const travers = (u * l - ax) * taille;
       const long = ((ay - v * h) / ay) * longueur;
       const X = x + ux * long + Math.abs(uy) * travers;
       const Y = y + uy * long * 0.8 + ux * sens * travers * 0.62;
-      const o = Math.max(0, Math.min(255, Math.round(force * (v ? 1 : 0.12) * 255)));
+      const o = Math.max(0, Math.min(255, Math.round(force * (0.12 + 0.88 * v) * 255)));
       this.sommet(a * X + c * Y + e, b * X + d * Y + f, u * T.u, v * T.v, (o << 24) >>> 0, unite);
-    }
-    this.indices(k, k + 1, k + 2, k + 3);
+    });
   }
 
   // ───────────────────────── découpe ─────────────────────────
@@ -837,12 +872,12 @@ export class PinceauGL implements Pinceau {
   }
 
   /** Fait de la place, et change de paquet si la façon de mêler les couleurs change. */
-  private place(sommets: number, indices: number, onde = false): void {
+  private place(sommets: number, indices: number, main: Main = 'commun'): void {
     const M = MODES[this.globalCompositeOperation];
     if (!M) throw new Error(`Mélange inconnu : ${this.globalCompositeOperation}`);
-    if (M[0] !== this.mode || onde !== this.onde || this.ns + sommets > MAX_SOMMETS || this.ni + indices > MAX_INDICES) this.vider();
+    if (M[0] !== this.mode || main !== this.main || this.ns + sommets > MAX_SOMMETS || this.ni + indices > MAX_INDICES) this.vider();
     this.mode = M[0];
-    this.onde = onde;
+    this.main = main;
   }
 
   private sommet(x: number, y: number, u: number, v: number, col: number, quoi: number): void {
@@ -874,12 +909,13 @@ export class PinceauGL implements Pinceau {
     const { gl } = this;
     // entre-temps, une surface a pu naître et prendre la place
     this.reprendre();
-    gl.useProgram(this.onde ? this.progEau : this.prog);
-    const u = this.onde ? this.lieux.eau : this.lieux.commun;
+    gl.useProgram(this.progs[this.main]);
+    const u = this.lieux[this.main];
     gl.bindVertexArray(this.vao);
     // dans une surface, la première ligne est en haut ; à l'écran, elle est en bas
     gl.uniform4f(u.cible, 2 / this.l, this.cible ? 2 / this.h : -2 / this.h, -1, this.cible ? -1 : 1);
-    if (this.onde) gl.uniform1f(u.temps, this.temps);
+    if (this.main === 'eau') gl.uniform1f(u.temps, this.temps);
+    if (this.main === 'sol') gl.uniform4f(u.pas, ...this.pas);
     gl.uniform1f(u.echelle, this.cible?.echelle ?? 1);
     // les places libres aussi : une image restée là pourrait être celle où l'on peint
     for (let i = 0; i < UNITES; i++) {

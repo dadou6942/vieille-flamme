@@ -3,7 +3,7 @@ import { accordDe } from './donnees/accords';
 import { IDS_AMELIORATIONS, lireCarte, peutEvoluer, type IdCarte } from './donnees/ameliorations';
 import { IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from './donnees/armes';
 import { COFFRET } from './donnees/lampiste';
-import { REVERBERE } from './donnees/quartier';
+import { QUARTIERS, REVERBERE } from './donnees/quartier';
 import { prixTalent } from './donnees/talents';
 import { GRANDS, TEXTES } from './donnees/textes';
 import { Ecran } from './ecran';
@@ -59,7 +59,7 @@ const ecran = new Ecran(toile);
 const choix = params.get('rendu');
 const moteur = choix === '2d' || (!choix && !carteSure()) ? null : MoteurGL.ouvrir(toile, choix === 'gl');
 CARTE.active = !!moteur;
-const rendu = new Rendu(toile, moteur);
+const rendu = new Rendu(toile, moteur, QUARTIERS[save.quartier]);
 const son = new Son(save.son, save.reglages);
 const commandes = new Commandes(toile);
 
@@ -99,6 +99,9 @@ let gel = 0;
 /** Reprise en douceur après un choix, le temps de reposer le pouce : la vitesse remonte de là à 1, en un tiers de seconde. */
 const REPRISE = 0.5;
 let elan = 1;
+/** Quand une rue n'est pas prête, le jeu l'attend un peu avant de partir, au plus ce temps (s) : c'est court, et l'œil est au rideau. */
+const RETENUE = 0.7;
+let retenue = 0;
 let finDans = 0;
 let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [], quartiers: [], etoiles: [], pages: [] };
 let restee: Restee | null = null;
@@ -154,6 +157,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     accumulateur = 0;
     gel = 0;
     elan = 1;
+    retenue = RETENUE;
     finDans = 0;
     attenteChoix = 0;
     etat = 'jeu';
@@ -173,6 +177,8 @@ const ui = new Interface(document.querySelector('#interface')!, {
     etat = partie.phase === 'choix' ? 'choix' : 'jeu';
     if (etat === 'choix') ui.montrerChoix(partie);
     elan = REPRISE;
+    retenue = RETENUE;
+    noter('reprise');
   },
   // souffler la mèche ne fait rien perdre : la nuit compte comme une autre
   abandonner: () => (partie.blanche === null ? conclure(false, 0.01) : conclureBlanche(0.01)),
@@ -202,6 +208,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
       if (genre !== 'evolution' && murmure) ui.dire(murmure);
       etat = 'jeu';
       elan = REPRISE;
+      noter('carte');
     };
     if (genre !== 'evolution') return suite();
     const accords = partie.accords.slice(connus);
@@ -220,6 +227,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     ui.fermer();
     etat = 'jeu';
     elan = REPRISE;
+    noter('carte');
   },
   relancer() {
     if (partie.relancer()) ui.montrerChoix(partie);
@@ -236,6 +244,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     if (!lieuOuvert(save, id)) return;
     save.quartier = id;
     enregistrer(save);
+    emmenager(300);
   },
   apprendre(id) {
     const prix = prixTalent(id, save.talents);
@@ -377,6 +386,16 @@ function finirMesure(): void {
 function revenirAuSeuil(): void {
   etat = 'seuil';
   ui.montrerSeuil();
+  emmenager();
+}
+
+let demenagement = 0;
+/** La rue où l'on descendra se prépare depuis la ville. `delai` : le temps de choisir (ms), pour ne pas bâtir tous les quartiers qu'on fait défiler. */
+function emmenager(delai = 0): void {
+  clearTimeout(demenagement);
+  demenagement = window.setTimeout(() => {
+    if (etat === 'seuil') rendu.habiter(QUARTIERS[save.quartier]);
+  }, delai);
 }
 
 function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 : 5.6) : 1.9): void {
@@ -573,12 +592,19 @@ let etatVu: Etat = 'seuil';
 /** Ce qui vient de se passer, et quand : une image qui accroche a presque toujours sa cause dans la précédente. */
 let recents: { type: string; quand: number }[] = [];
 
-/** « Noyelune 2:31, 48 ombres, 3 lampes, gardien, après allume mort » */
+/** Ce que l'interface vient de faire compte aussi : fermer une feuille de cartes, c'est de la mise en page. */
+function noter(type: string): void {
+  recents.push({ type, quand: performance.now() });
+}
+/** Durée de notre propre travail dans l'image précédente (ms) : le reste d'un accroc vient de la carte graphique, du navigateur ou du téléphone. */
+let calcul = 0;
+
+/** « Noyelune 2:31, 48 ombres, 3 lampes, gardien, calcul 3 ms, après allume mort » */
 function raconter(): string {
   const p = partie;
   const grand = p.gardien ? ', gardien' : p.mere ? ', mère' : '';
   const apres = [...new Set(recents.map((f) => f.type))].slice(0, 6).join(' ');
-  return `${p.quartier.nom} ${Math.floor(p.temps / 60)}:${String(Math.floor(p.temps % 60)).padStart(2, '0')}, ${p.ennemis.length} ombres, ${p.nbAllumes} lampes${grand}${rendu.prepare ? '' : ', en préparation'}${apres ? `, après ${apres}` : ''}`;
+  return `${p.quartier.nom} ${Math.floor(p.temps / 60)}:${String(Math.floor(p.temps % 60)).padStart(2, '0')}, ${p.ennemis.length} ombres, ${p.nbAllumes} lampes${grand}${rendu.prepare ? '' : ', en préparation'}, calcul ${calcul.toFixed(0)} ms${apres ? `, après ${apres}` : ''}`;
 }
 
 function surveiller(dt: number): void {
@@ -620,7 +646,9 @@ function image(maintenant: number): void {
 
   if (etat === 'jeu') {
     if (gel > 0) gel -= dt;
+    else if (retenue > 0 && !rendu.prepare) retenue -= dt;
     else {
+      retenue = 0;
       elan = Math.min(1, elan + dt * 1.6);
       accumulateur += dt * elan;
       let n = 0;
@@ -655,6 +683,8 @@ function image(maintenant: number): void {
   }
 
   const fige = etat === 'pause' || (etat === 'choix' && attenteChoix <= 0);
+  // ce qui reste à préparer avance plus vite quand rien ne bouge
+  rendu.hate = fige || etat === 'mesure' || (etat === 'jeu' && retenue > 0) ? 3 : 1;
   if (etat === 'seuil' || etat === 'finale') {
     jour = etat === 'finale' ? Math.min(1, jour + dt / 9) : save.fin ? Math.max(AUBE_GARDEE, jour - dt / 2) : 0;
     rendu.peindre((c, l, h, dpr, refleter) => {
@@ -673,7 +703,7 @@ function image(maintenant: number): void {
   } else {
     // à l'arrêt, la même image reste à l'écran : la repeindre soixante fois par seconde ne ferait que chauffer le téléphone
     figees = fige ? figees + 1 : 0;
-    if (figees < 10 || figees % 30 === 0 || retaille) rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null, dt);
+    if (figees < 10 || figees % 30 === 0 || retaille || !rendu.prepare) rendu.dessiner(partie, Math.min(1, accumulateur / PAS), fige ? 0 : dt, etat === 'jeu' ? commandes.pouce : null, dt);
   }
   son.suivre(partie.vie / partie.stats.vieMax, etat === 'jeu', air(), {
     lampes: partie.nbAllumes, tenue: partie.reverberes.some((r) => r.enCours), phase: (partie.gardien ?? partie.mere)?.phase ?? 1, loin: etat === 'pause' || etat === 'choix',
@@ -685,7 +715,9 @@ let ratees = 0;
 /** Une erreur ne doit jamais figer l'écran : on passe à l'image suivante, et si rien ne revient, on le dit. */
 function tourner(maintenant: number): void {
   try {
+    const debut = performance.now();
     image(maintenant);
+    calcul = performance.now() - debut;
     ratees = 0;
   } catch (e) {
     if (ratees++ === 0) reportError(e);
@@ -719,6 +751,7 @@ document.addEventListener('visibilitychange', () => {
     son.endormir();
   } else {
     dernier = performance.now();
+    noter('retour');
     figees = 0; // au retour, l'écran peut avoir été vidé
     son.reprendre();
   }
@@ -736,6 +769,7 @@ const aCharger = [
   chargerPieces(), ...PREMIERES.map(peindreDAvance),
   ...['400 20px "IM Fell English SC"', 'italic 400 20px "IM Fell English"', '500 16px "Bricolage Grotesque"', '700 16px "Bricolage Grotesque"'].map((f) => document.fonts.load(f)),
 ];
+son.apprendre();
 let faits = 0;
 for (const p of aCharger) void p.catch(() => undefined).then(() => attente?.style.setProperty('--fait', String(++faits / aCharger.length)));
 void Promise.race([Promise.allSettled(aCharger), new Promise((r) => setTimeout(r, 8000))]).then(() => {

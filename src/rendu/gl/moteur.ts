@@ -1,6 +1,7 @@
 import type { Rect } from '../../moteur/geometrie';
 import { K, peindreHalo, POINT, POINT_FROID, RAYON_MAX, type CarteLumiere, type Fanal } from '../lumiere';
 import type { Pinceau } from '../outils';
+import { contourDe, type Contour } from './contour';
 import { matiereDe, type Matiere } from './matiere';
 import {
   ECHELLE_CLAIR, FEUX, FRAGMENT_AGRANDIR, FRAGMENT_CIEL, FRAGMENT_FINALE, FRAGMENT_LAMPES, FRAGMENT_LUMIERE, FRAGMENT_REDUIRE, FRAGMENT_RELIEF, FRAGMENT_SEUIL, FRAGMENT_VILLE, ONDES, UNITES, programme,
@@ -227,6 +228,9 @@ function bruiter(): Uint8Array {
   return t;
 }
 
+/** Au-delà (en pixels), on ne cherche pas le contour d'une image : c'est un sol ou un mur, elle est pleine. */
+const GRANDE = 1e6;
+
 /** Le moteur d'image : la scène et son relief, puis la lumière, puis ce qui brille, puis l'image finie. */
 export class MoteurGL {
   pinceau!: PinceauGL;
@@ -239,6 +243,8 @@ export class MoteurGL {
   temps = 0;
 
   private textures = new WeakMap<HTMLCanvasElement, Texture>();
+  /** Le contour de chaque dessin, gardé même si la carte oublie tout. `null` : à peindre en entier. */
+  private readonly contours = new WeakMap<HTMLCanvasElement, Contour | null>();
   private bruit!: WebGLTexture;
   private scene: Surface | null = null;
   private claire: Surface | null = null;
@@ -382,6 +388,14 @@ export class MoteurGL {
       t = { tex: double, u: toile.width / (toile.width * 2 + 4), v: 1, relief: true };
       this.pinceau.reprendre();
     } else t = { tex: brute, u: 1, v: 1, relief: false };
+    if (m?.genre !== 'pierre' && toile.width * toile.height <= GRANDE) {
+      let forme = this.contours.get(toile);
+      if (forme === undefined) {
+        forme = contourDe(toile.getContext('2d')!.getImageData(0, 0, toile.width, toile.height).data, toile.width, toile.height);
+        this.contours.set(toile, forme);
+      }
+      if (forme) t.contour = forme;
+    }
     this.textures.set(toile, t);
     return t;
   }
@@ -389,6 +403,7 @@ export class MoteurGL {
   /** Ces toiles ont changé, ou ne serviront plus. */
   oublier(toiles: Iterable<HTMLCanvasElement>): void {
     for (const t of toiles) {
+      this.contours.delete(t);
       const x = this.textures.get(t);
       if (!x) continue;
       this.gl.deleteTexture(x.tex);
@@ -459,7 +474,7 @@ export class MoteurGL {
         this.tableau(300, 650);
         poser();
         c.eau(1, 1, 4, 4);
-        c.vider();
+        c.sol(images[0]!, images[1]!, [{ x: 1, y: 1, l: 4, h: 4 }], 4, 4, 4);
       },
       () => {
         eclairee();

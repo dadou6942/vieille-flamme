@@ -5,7 +5,7 @@ import { COFFRET, JOUEUR } from '../donnees/lampiste';
 import { DERNIERE } from '../donnees/derniere';
 import { QUARTIERS, REVERBERE, type Quartier } from '../donnees/quartier';
 import { APPARITION } from '../donnees/vagues';
-import { borner, melanger } from '../moteur/geometrie';
+import { borner, creuser, melanger } from '../moteur/geometrie';
 import type { Derniere } from '../moteur/derniere';
 import type { Partie } from '../moteur/partie';
 import type { Ennemi, Evenement } from '../moteur/types';
@@ -38,6 +38,8 @@ import { Place } from './place';
 import { Silhouettes, type Image } from './silhouettes';
 
 const T = Math.PI * 2;
+/** Le sol passe un peu sous les murs : leur bord adouci le laisse deviner. */
+const SEUIL_MAISON = 3;
 
 /** Clignement du Mime : deux battements rapprochés. Les vraies lueurs, elles, ne cillent pas. */
 export function paupiereMime(temps: number, phase: number): number {
@@ -85,8 +87,7 @@ export interface Pouce {
 export class Rendu {
   /** Le canevas ordinaire, quand il n'y a pas de carte graphique. */
   private ctx: Pinceau | null = null;
-  private quartier: Quartier = QUARTIERS.cendres;
-  private decor = new Decor(this.quartier);
+  private decor!: Decor;
   /** Ce que le quartier a de propre : son eau, ses trains… */
   private lieu: Lieu | null = null;
   sil = new Silhouettes();
@@ -99,7 +100,7 @@ export class Rendu {
   private readonly eclats = new Eclats();
   private readonly restes = new Restes();
   private readonly guides = new Guides();
-  private air = new Air(this.quartier.id);
+  private air!: Air;
   private fanaux = new Map<number, Fanal>();
 
   private largeur = 0;
@@ -108,8 +109,8 @@ export class Rendu {
   echelle = 1;
   vl = 400;
   vh = 800;
-  private cx = this.quartier.depart.x;
-  private cy = this.quartier.depart.y;
+  private cx = 0;
+  private cy = 0;
   gx = 0;
   gy = 0;
   private secousse = 0;
@@ -140,6 +141,8 @@ export class Rendu {
   /** Contours nets : un trait clair autour des ombres, une ligne de portée plus forte. */
   contours = false;
   private readonly atelier = new Atelier();
+  /** Ce qu'on prépare à chaque image : peu quand le jeu bouge, davantage quand il est arrêté. */
+  hate = 1;
   /** La carte graphique dont on a déjà essayé tous les mélanges. */
   private essaye = -1;
   /** Ceux qui restent à faire : une nuit qui commence vide la file, elle ne doit pas les perdre. */
@@ -152,12 +155,13 @@ export class Rendu {
   cran = 0;
 
   /** `gl` : le moteur de la carte graphique, s'il y en a une. */
-  constructor(private toile: HTMLCanvasElement, private gl: MoteurGL | null = null) {
+  /** `quartier` : celui où l'on descendra sans doute. Tout s'y prépare pendant qu'on regarde la ville. */
+  constructor(private toile: HTMLCanvasElement, private gl: MoteurGL | null = null, private quartier: Quartier = QUARTIERS.cendres) {
     // une carte qui a renoncé en route garde la toile : il en faut une neuve
     if (!gl) this.ctx = toile.getContext('2d', { alpha: false }) ?? this.doubler();
     else this.generation = gl.generation;
     this.redimensionner();
-    this.preparer();
+    this.batir();
   }
 
   get moteur(): string {
@@ -279,7 +283,7 @@ export class Rendu {
   /** Laisse une autre vue peindre tout l'écran. */
   peindre(vue: (c: Pinceau, l: number, h: number, dpr: number, refleter?: (v: Panorama) => Pinceau) => void): void {
     if (!this.pret(1 / 60)) return;
-    this.atelier.avancer();
+    this.atelier.avancer(this.hate);
     const { gl } = this;
     if (!gl) return vue(this.ctx!, this.largeur, this.hauteur, this.dpr);
     gl.temps += 1 / 60;
@@ -291,7 +295,7 @@ export class Rendu {
   /** Ce que le quartier a de propre se bâtit avec lui. */
   private batir(): void {
     const q = this.quartier;
-    if (this.gl) {
+    if (this.gl && this.decor) {
       this.gl.oublier(this.decor.toiles());
       this.gl.oublier(toilesDe(this.lieu));
       this.gl.oublier(this.sil.autresGardiens(q.gardien));
@@ -333,11 +337,15 @@ export class Rendu {
   }
 
   /** Nouvelle nuit. */
+  /** On ira là : autant s'y préparer. */
+  habiter(q: Quartier): void {
+    if (q === this.quartier) return;
+    this.quartier = q;
+    this.batir();
+  }
+
   recommencer(p: Partie): void {
-    if (p.quartier !== this.quartier) {
-      this.quartier = p.quartier;
-      this.batir();
-    }
+    this.habiter(p.quartier);
     for (const f of this.fanaux.values()) this.lumiere.oublier(f);
     this.fanaux.clear();
     this.gl?.calmer();
@@ -570,7 +578,7 @@ export class Rendu {
     this.horloge += dt;
     this.eclair = Math.max(0, this.eclair - dtReel * 2.8); // même si la rue se fige, un éclair passe
     if (!this.pret(dtReel)) return;
-    this.atelier.avancer();
+    this.atelier.avancer(this.hate);
     const { gl } = this;
     const j = p.joueur;
     const jx = melanger(j.ox, j.x, alpha);
@@ -854,17 +862,26 @@ export class Rendu {
         for (let x = Math.floor((this.gx - derive) / 240) * 240 + derive; x < this.gx + this.vl; x += 240) c.drawImage(this.decor.eau, x, y, 240.6, 240.6);
       }
     }
-    const x0 = Math.max(0, Math.floor(this.gx / DALLE)) * DALLE;
-    const y0 = Math.max(0, Math.floor(this.gy / DALLE)) * DALLE;
-    c.save();
-    c.beginPath();
-    c.rect(0, 0, this.quartier.largeur, this.quartier.hauteur);
-    c.clip();
-    for (let y = y0; y < Math.min(this.gy + this.vh, this.quartier.hauteur); y += DALLE) {
-      for (let x = x0; x < Math.min(this.gx + this.vl, this.quartier.largeur); x += DALLE) c.drawImage(this.decor.paves, x, y, DALLE + 0.6, DALLE + 0.6);
+    const { largeur, hauteur } = this.quartier;
+    const x1 = Math.min(this.gx + this.vl, largeur);
+    const y1 = Math.min(this.gy + this.vh, hauteur);
+    if (c instanceof PinceauGL) {
+      const x0 = Math.max(0, this.gx);
+      const y0 = Math.max(0, this.gy);
+      // sous une maison, personne ne le verra
+      const maisons = this.decor.batiments.filter(({ b }) => b.type !== 'wagon' && b.l > 60 && b.h > 60 && this.visible(b.x, b.y, b.l, b.h)).map(({ b }) => ({ x: b.x + SEUIL_MAISON, y: b.y + SEUIL_MAISON, l: b.l - 2 * SEUIL_MAISON, h: b.h - 2 * SEUIL_MAISON }));
+      if (x1 > x0 && y1 > y0) c.sol(this.decor.paves, this.decor.lavis, creuser({ x: x0, y: y0, l: x1 - x0, h: y1 - y0 }, maisons), DALLE, largeur, hauteur);
+    } else {
+      c.save();
+      c.beginPath();
+      c.rect(0, 0, largeur, hauteur);
+      c.clip();
+      for (let y = Math.max(0, Math.floor(this.gy / DALLE)) * DALLE; y < y1; y += DALLE) {
+        for (let x = Math.max(0, Math.floor(this.gx / DALLE)) * DALLE; x < x1; x += DALLE) c.drawImage(this.decor.paves, x, y, DALLE + 0.6, DALLE + 0.6);
+      }
+      c.restore();
+      c.drawImage(this.decor.lavis, 0, 0, largeur, hauteur);
     }
-    c.restore();
-    c.drawImage(this.decor.lavis, 0, 0, this.quartier.largeur, this.quartier.hauteur);
     for (const t of this.decor.taches) if (this.visible(t.x, t.y, t.l, t.h)) c.drawImage(t.toile, t.x, t.y, t.l, t.h);
     // le quai : au-delà, l'eau noire
     if (dehors) this.dessinerQuai(c);

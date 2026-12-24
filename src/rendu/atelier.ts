@@ -18,10 +18,10 @@ export class Atelier {
     this.file = [];
   }
 
-  /** Une image de plus : on avance d'autant qu'elle peut porter, et d'une tâche au moins. */
-  avancer(): void {
+  /** Une image de plus : on avance d'autant qu'elle peut porter, et d'une tâche au moins. `hate` : combien d'images d'un coup, quand rien ne bouge. */
+  avancer(hate = 1): void {
     let charge = 0;
-    while (this.file.length && charge < 1) {
+    while (this.file.length && charge < hate) {
       const q = this.file.shift()!;
       charge += q.poids;
       q.faire();
