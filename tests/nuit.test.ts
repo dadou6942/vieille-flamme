@@ -204,12 +204,18 @@ describe('la Nuit', () => {
     return p;
   };
 
-  it('laisse un novice tenir les réverbères sans bouger', () => {
+  describe('laisse un novice tenir les réverbères sans bouger', () => {
     // le défaut signalé sur le deuxième essai : impossible de rester sous une lampe
-    const nuits = [3000, 3001, 3002, 3003].map((g) => jouer('novice', g));
-    for (const p of nuits) expect(p.nbAllumes).toBeGreaterThanOrEqual(2);
-    expect(nuits.some((p) => p.nbAllumes === 5)).toBe(true);
-  }, 30_000);
+    const graines = [3000, 3001, 3002, 3003];
+    const lampes = new Map<number, number>();
+    const tenir = (g: number): number => {
+      if (!lampes.has(g)) lampes.set(g, jouer('novice', g).nbAllumes);
+      return lampes.get(g)!;
+    };
+    // une nuit par essai : ensemble, elles frôlaient la limite de temps sur une machine lente
+    it.each(graines)('nuit %i : deux lampes au moins', (g) => expect(tenir(g)).toBeGreaterThanOrEqual(2), 30_000);
+    it('l’une d’elles va jusqu’à la cinquième', () => expect(graines.some((g) => tenir(g) === 5)).toBe(true), 60_000);
+  });
 
   it('ne se gagne pas sans bouger', () => {
     for (const g of [1000, 1001, 1002]) expect(jouer('immobile', g).phase).toBe('defaite');
