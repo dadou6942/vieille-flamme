@@ -27,6 +27,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 15. La finition | Une nuit interrompue se reprend, un vrai chargement, des passages d’un lieu à l’autre, une icône peinte, les licences, une image pour les liens | En ligne (2.0) |
 | 16. La vitesse | La même image pour deux à trois fois moins de travail, une finesse qui suit le téléphone et s’en souvient, une mesure qui dit où part le temps | En ligne (2.1) |
 | 17. La foule | Deux fois plus d’ombres dans la rue, une ruée annoncée, un gardien qui tient tête aux armes évoluées | En ligne (2.2) |
+| 18. Jouer les habitants | Alice, Hugo, Rose, Lila et Jules portent la lampe à leur tour, chacun avec sa façon de jouer et trois cartes à lui | En ligne (2.3) |
 
 ## Jouer
 
@@ -41,6 +42,19 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 - **Accepter un pacte**, ou non : un gros avantage, un vrai prix, écrits tous les deux sur la carte.
 - **Tenir bon devant la ruée** : après la deuxième et la quatrième lampe, une foule arrive d’un seul côté. Un médaillon plein d’yeux dit lequel. Rompue, elle rend d’un coup toutes les gouttes laissées par terre.
 - **Marcher sur une fiole d’huile** : tout s’embrase autour. Il y en a une près de chaque lampe, et les gros ennemis en lâchent.
+
+Dès qu’un habitant a vu sa première demande remplie, il peut prendre la lampe. On choisit qui sort sur l’accueil, en touchant le portrait :
+
+| Qui | Part avec | Sa façon de jouer | Le prix |
+|---|---|---|---|
+| **Le Noctambre** | L’arme de ton choix | Aucune règle à lui, et il connaît les lampes mieux que personne | Rien |
+| **Alice** | Bougies | Les gouttes viennent de très loin ; toutes les vingt, une bougie s’allume sous ses pas | Ses armes frappent 15 % moins fort |
+| **Hugo** | Souffle de feu | Quand on le touche, un choc brûle et repousse tout autour ; il frappe plus fort et tient mieux | Il marche 10 % moins vite |
+| **Rose** | Papillons | Quatre cartes à chaque choix, au lieu de trois | Son cercle est 12 % plus petit |
+| **Lila** | Le Manège | Toutes les douze secondes, une doublure attire les ombres, les brûle, puis éclate. Une Fausse lampe en devient une | 15 de vie en moins |
+| **Jules** | Allume-étoiles | Il voit 22 % plus loin, et des étoiles tombent sur l’ombre la plus solide | Ses armes frappent 15 % moins souvent |
+
+Chacun a aussi trois **savoir-faire**, des cartes que nul autre ne peut prendre, proposées aux niveaux 4, 9 et 14.
 
 À partir de la deuxième nuit, les cinq lampes changent de place, et l’on croise du monde :
 
@@ -70,7 +84,7 @@ Entre les nuits, tout se gagne en jouant, même une nuit perdue :
 - **Le bourg** : les lampes, toutes nuits comptées, font revenir les habitants et rallument les grandes silhouettes de la ville. Alice la marchande de bougies, Hugo le forgeron, Rose la voyante, Lila l’actrice et Jules l’astronome ont chacun quatre demandes, et donnent des armes de départ, des objets introuvables autrement ou des lucioles.
 - **Les épreuves** : Rose annonce des nuits plus rudes sur un point, et mieux payées. On les choisit, ou non.
 - **La difficulté** : chaque aube en ouvre une de plus, plus dure et plus généreuse.
-- **Les défis** : trente défis, cinq constellations. Chaque défi réussi remet une étoile au-dessus du bourg.
+- **Les défis** : trente-six défis, six constellations. Chaque défi réussi remet une étoile au-dessus du bourg.
 - **Le bestiaire** : une page par ombre vaincue, avec son point faible.
 - **Le vitrail** : quand les talents sont bien avancés, les lucioles servent à remonter la rosace de l’église, verre par verre, du bord vers le cœur.
 - **Le mode sans fin** : après une aube, on peut rester dehors. Les lampes s’éteignent une à une, les gardiens reviennent l’un après l’autre, et l’on compte combien de temps on tient. Ce que la nuit a rapporté est déjà gagné.
@@ -78,7 +92,7 @@ Entre les nuits, tout se gagne en jouant, même une nuit perdue :
 
 Dans **Réglages** (à côté du bouton du son) : volumes séparés, grands textes, effets calmes, contours nets, un **code** qui garde ou rend la partie entière, et une **mesure** d’une demi-minute qui dit comment le jeu tourne sur ce téléphone.
 
-Au clavier : flèches ou ZQSD pour marcher, `1` `2` `3` pour choisir, `Échap` pour la pause, `M` pour le son.
+Au clavier : flèches ou ZQSD pour marcher, `1` à `4` pour choisir, `Échap` pour la pause, `M` pour le son.
 
 ## Développer
 
@@ -103,9 +117,9 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 
 | Dossier | Rôle |
 |---|---|
-| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans et l’Âtre, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts`, `vitrail.ts`, `etoiles.ts`, `carnet.ts`, `blanche.ts`, `derniere.ts` |
-| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs combinaisons, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Crieur et les Sœurs, `rencontres.ts` pour la procession et le marchand, `derniere.ts` pour la dernière nuit, `cite.ts` pour ce qui se passe entre les nuits |
-| `src/rendu/` | Décor et silhouettes dessinés en code, carte de lumière, particules. `gl/` : le moteur d’image de la carte graphique (WebGL 2), avec le canevas en secours. `canaux.ts`, `gare.ts`, `cloches.ts`, `jardins.ts` et `place.ts` pour ce qu’un lieu a de propre, `derniere.ts` pour les habitants dehors, `cite.ts` pour le panorama de la ville |
+| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans et l’Âtre, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `personnages.ts` pour ceux qui portent la lampe, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts`, `vitrail.ts`, `etoiles.ts`, `carnet.ts`, `blanche.ts`, `derniere.ts` |
+| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs combinaisons, `personnage.ts` pour la règle de chacun, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Crieur et les Sœurs, `rencontres.ts` pour la procession et le marchand, `derniere.ts` pour la dernière nuit, `cite.ts` pour ce qui se passe entre les nuits |
+| `src/rendu/` | Décor et silhouettes dessinés en code, carte de lumière, particules. `gl/` : le moteur d’image de la carte graphique (WebGL 2), avec le canevas en secours. `canaux.ts`, `gare.ts`, `cloches.ts`, `jardins.ts` et `place.ts` pour ce qu’un lieu a de propre, `lampiste.ts` pour le Noctambre et les habitants, `derniere.ts` pour le poteau de la dernière nuit, `cite.ts` pour le panorama de la ville |
 | `src/son/` | Musique, ambiance et effets synthétisés (WebAudio) |
 | `src/interface/` | Jauges, écrans, choix d’amélioration, talents, armoire, bourg, album, réglages. `gestes.ts` pour le doigt qui glisse |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
@@ -298,6 +312,17 @@ En rejouant des centaines de nuits simulées pour un bilan du jeu, trois défaut
 - **Plus la flamme est forte, plus son ombre est grande** (`GARDIEN`). La vie du gardien suit le nombre d’armes évoluées : 30 à 45 secondes de combat pour une partie bien menée, et presque rien de changé pour qui n’a rien fait évoluer. Entre deux phases il se referme deux secondes : aucune arme ne saute plus une phase entière.
 - **Les échos de la dernière nuit ne se referment pas** et gardent leur vie. Avec la règle des vrais gardiens, le pilote ne voyait plus jamais le jour.
 - **Ce qui comptait les morts a suivi** : lucioles, Tablier de cuir, cloches de Tombeglas, feux follets, et le défi « Un grand ménage » (8 000 ombres au lieu de 3 000 ; qui l’avait réussi le garde).
+
+### Jouer les habitants
+
+Le bilan du jeu avait un second reproche : un seul personnage, donc toujours les mêmes nuits. Les jeux du genre en ont dix, vingt ou cinquante. Plutôt que d’inventer des inconnus, ce sont les cinq habitants qui sortent : on les a fait revenir, ils rendent le service.
+
+- **Une règle, pas des pourcentages.** Chacun change une chose qu’on sent sous le pouce : où tombent les gouttes, ce que fait un coup reçu, combien de cartes on voit, qui les ombres poursuivent. Le point fort et le point faible sont écrits sur la même fiche.
+- **Son arme est la sienne.** Un habitant part toujours avec la même. Choisir reste le privilège du Noctambre : c’est ce qui lui garde une raison d’être.
+- **Trois cartes à lui** (`SAVOIRS`), offertes à des niveaux fixes à la place de la dernière carte. Une évolution garde toujours la sienne, et changer les cartes ne fait pas perdre un savoir-faire. Refusé, il peut revenir plus tard.
+- **Aucun n’est un mauvais choix.** Chaque personnage a joué une vingtaine de nuits simulées, au début, en milieu de partie et en difficulté profonde : tous y voient l’aube au moins une nuit sur deux, Alice et Hugo un peu plus souvent que les autres quand la nuit est la plus dure. La première Lila perdait six nuits sur huit : ses doublures éloignaient les ombres de ses propres armes. Des feux de rampe les brûlent maintenant sur place, et la doublure entre à quelques pas, jamais sous la lampe qu’on tient.
+- **La première et la dernière nuit restent celles du Noctambre.** L’une apprend le jeu, l’autre raconte la fin avec les cinq autres dehors.
+- **Une sixième constellation**, « La Ronde » : une aube avec chacun, et une nuit avec ses trois cartes. C’est ce qui donne à faire une fois l’histoire finie.
 
 ### Les quartiers
 

@@ -52,10 +52,11 @@ const lisse = (a, b, v) => { const t = borner((v - a) / (b - a), 0, 1); return t
 const norme = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 
 /** L'encre d'un tracé, rempli ou au trait. */
-function encrer(traces) {
+function encrer(traces, vue) {
   X.setTransform(1, 0, 0, 1, 0, 0);
   X.clearRect(0, 0, N, N);
-  X.setTransform(U, 0, 0, U, 0, 0);
+  if (vue) X.setTransform(U * vue[0], 0, 0, U * vue[0], U * vue[1], U * vue[2]);
+  else X.setTransform(U, 0, 0, U, 0, 0);
   X.lineCap = 'round';
   X.lineJoin = 'round';
   for (const [d, w, regle] of traces) {
@@ -209,8 +210,8 @@ function peindre(pieces) {
   const feux = [];
   for (const l of pieces) if (l.source) feux.push(l.source);
   const prets = pieces.filter((l) => !l.source).map((l) => {
-    let a = encrer(l.d.map((d) => [d, l.w, l.regle]));
-    let grave = l.t ? encrer(l.t.map(([d, w]) => [d, w ?? 1])) : null;
+    let a = encrer(l.d.map((d) => [d, l.w, l.regle]), l.vue);
+    let grave = l.t ? encrer(l.t.map(([d, w]) => [d, w ?? 1]), l.vue) : null;
     if (l.dans) { const m = encrer([[l.dans]]); a = a.map((v, i) => v * m[i]); }
     if (l.feu || l.lueur) {
       if (l.rot) a = pivoter(a, ...l.rot);

@@ -4,6 +4,7 @@ import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type BilanNuit, typ
 import type { TypeEnnemi } from '../donnees/ennemis';
 import { CONSTELLATIONS, NOMBRE_ETOILES, PRIX_ETOILE, etoile } from '../donnees/etoiles';
 import { GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, PAR_FONTE, PRIX_COMPLEMENT, TROUVAILLES, type Grade, type IdObjet, type Piece } from '../donnees/objets';
+import { IDS_PERSOS, type IdPerso } from '../donnees/personnages';
 import { IDS_PRESAGES, PRESAGES, type IdPresage } from '../donnees/presages';
 import { IDS_QUARTIERS, QUARTIERS, type IdLieu, type IdQuartier } from '../donnees/quartier';
 import { IDS_TALENTS } from '../donnees/talents';
@@ -72,6 +73,12 @@ export function remettre(s: Sauvegarde, id: IdHabitant): FicheDemande | null {
   recevoirDon(s, d.don);
   return d;
 }
+
+/** Une première demande satisfaite, et l'habitant accepte de porter la lampe à son tour. */
+export const persoOuvert = (s: Pick<Sauvegarde, 'habitants'>, id: IdPerso): boolean => id === 'noctambre' || s.habitants[id].etape > 0;
+export const persosOuverts = (s: Pick<Sauvegarde, 'habitants'>): IdPerso[] => IDS_PERSOS.filter((id) => persoOuvert(s, id));
+/** Qui sortira vraiment : la première et la dernière nuit sont celles du Noctambre. */
+export const porteurDe = (s: Pick<Sauvegarde, 'nuits' | 'quartier' | 'perso'>): IdPerso => (s.nuits === 0 || s.quartier === 'place' ? 'noctambre' : s.perso);
 
 // ───────────────────────── monuments ─────────────────────────
 

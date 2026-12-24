@@ -2,6 +2,7 @@ import { ACCORD, IDS_ACCORDS, type IdAccord } from '../donnees/accords';
 import { CHIEN, CIERGES, CLOCHE, ENCENSOIR, LANTERNE, PERCHE, PHALENES, SOUFFLET, type IdArme } from '../donnees/armes';
 import { ENNEMIS } from '../donnees/ennemis';
 import { dansRect, sortirDuRect } from './geometrie';
+import { REGLES } from '../donnees/personnages';
 import type { Partie } from './partie';
 import type { Chien, Cierge, Encensoir, Ennemi, Etoile, Fauche, Phalene, Projectile } from './types';
 
@@ -551,6 +552,13 @@ export class Arsenal {
     }
   }
 
+  /** Une bougie de plus, comme celles qu'on porte : Alice ne laisse rien perdre. */
+  offrirUneBougie(): void {
+    const { joueur: j, niveaux } = this.p;
+    const C = CIERGES.niveaux[Math.max(0, niveaux.cierges - 1)]!;
+    this.planter(j.x, j.y, C.duree, C.rayon, C.brulure, C.eclat);
+  }
+
   /** Les étoiles mettent un instant à tomber, puis frappent tout ce qui est dessous. */
   private tomber(dt: number): void {
     const { grille, ennemis, stats, evenements } = this.p;
@@ -559,13 +567,15 @@ export class Arsenal {
       const avant = o.t;
       o.t += dt;
       if (avant >= CHUTE || o.t < CHUTE) continue;
-      const r = L.rayon * stats.zone;
+      const r = (o.rayon ?? L.rayon) * stats.zone;
       grille.autour(o.x, o.y, r + 26, (i) => {
         const e = ennemis[i]!;
         if (e.mort || e.etat === 'feinte' || Math.hypot(e.x - o.x, e.y - o.y) > r + ENNEMIS[e.type].rayon * 0.5) return;
         this.p.pousser(e, e.x - o.x, e.y - o.y, 80);
-        this.p.blesser(e, L.degats * stats.degats, true);
+        this.p.blesser(e, (o.degats ?? L.degats) * stats.degats, true);
       });
+      const S = REGLES.jules.sol;
+      if (o.sol) this.brasiers.push({ x: o.x, y: o.y, t: 0, duree: S.duree, rayon: S.rayon * stats.zone, brulure: S.brulure * stats.degats, eclat: 0, tic: 0 });
       evenements.push({ type: 'etoile', x: o.x, y: o.y });
     }
     this.etoiles = this.etoiles.filter((o) => o.t < CHUTE + 0.25);

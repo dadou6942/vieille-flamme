@@ -1,6 +1,7 @@
 import type { Sauvegarde } from '../sauvegarde';
 import { CARNET } from './carnet';
 import { HABITANTS, IDS_HABITANTS, type BilanNuit } from './cite';
+import type { IdPerso } from './personnages';
 import type { IdQuartier } from './quartier';
 
 /** Des défis. Chacun remet une étoile dans le ciel ; six étoiles font une constellation. */
@@ -21,6 +22,7 @@ const auLong = (nom: string, texte: string, but: number, compter: (s: Sauvegarde
   nom, texte, faite: (s) => compter(s) >= but, compte: (s) => [Math.min(but, Math.floor(compter(s))), but],
 });
 const ailleurs = (nom: string, texte: string, id: IdQuartier): FicheEtoile => ({ nom, texte, faite: (s) => s.rues[id].aubes > 0 });
+const avec = (nom: string, texte: string, id: IdPerso): FicheEtoile => ({ nom, texte, faite: (s) => s.aubesDe[id] > 0 });
 
 export interface Constellation {
   nom: string;
@@ -91,6 +93,18 @@ export const CONSTELLATIONS: readonly Constellation[] = [
       auLong('Maître verrier', 'Pose 12 verres au vitrail', 12, (s) => s.vitrail.length),
       { ...auLong('Sans dormir', 'Tiens trois minutes en mode sans fin', 180, (s) => s.blanche), duree: true },
       auLong('Tout le monde dehors', 'Fais revenir les cinq habitants', IDS_HABITANTS.length, (s) => IDS_HABITANTS.filter((id) => s.lampes >= HABITANTS[id].retour).length),
+    ],
+  },
+  {
+    nom: 'La Ronde', legende: 'Six étoiles qui se tiennent la main. On les croyait très loin les unes des autres.',
+    places: [[50, 4], [88, 18], [88, 52], [50, 66], [12, 52], [12, 18]], traits: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]],
+    etoiles: [
+      avec('Les mains pleines', 'Vois l’aube avec Alice', 'ciriere'),
+      avec('Le pas lourd', 'Vois l’aube avec Hugo', 'fondeur'),
+      avec('C’était écrit', 'Vois l’aube avec Rose', 'veuve'),
+      avec('Sous les bravos', 'Vois l’aube avec Lila', 'actrice'),
+      avec('Vu d’en bas', 'Vois l’aube avec Jules', 'astronome'),
+      dansLaNuit('Maître de son art', 'Réunis les trois savoir-faire d’un même personnage', (n) => n.savoirs >= 3),
     ],
   },
 ];

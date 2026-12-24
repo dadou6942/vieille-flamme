@@ -1,9 +1,10 @@
 import { ARMES } from '../donnees/armes';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type Don, type IdHabitant, type IdMonument } from '../donnees/cite';
 import { GRADES, OBJETS } from '../donnees/objets';
+import type { IdPerso } from '../donnees/personnages';
 import { PRESAGES, type IdPresage } from '../donnees/presages';
 import { TEXTES } from '../donnees/textes';
-import { avanceeDe, demandeDe, demandePrete, estRevenu, fontesPossibles, monumentAllume, monumentsPrets, presagesOuverts, prochainMonument } from '../moteur/cite';
+import { avanceeDe, demandeDe, demandePrete, estRevenu, fontesPossibles, monumentAllume, monumentsPrets, persoOuvert, presagesOuverts, prochainMonument } from '../moteur/cite';
 import type { Sauvegarde } from '../sauvegarde';
 import { suivreLeDoigt } from './gestes';
 import { COCHE, FENETRE_NOIRE, HAUSSE, ICONES, REVERBERE, LUCIOLE, PORTRAITS } from './icones';
@@ -14,6 +15,7 @@ export interface ActionsCite {
   /** Première visite à quelqu'un qui vient de rentrer. */
   rencontrer(id: IdHabitant): void;
   remettre(id: IdHabitant): void;
+  prendrePerso(id: IdPerso): void;
   saluer(id: IdMonument): void;
   lirePresage(id: IdPresage | null): void;
 }
@@ -24,7 +26,7 @@ const imageDon = (d: Don): string =>
   d.type === 'objet' ? vignette({ id: d.objet, grade: d.grade }) : `<span class="objet ${d.type === 'etincelles' ? 'poudre' : 'arme'}">${d.type === 'arme' ? ICONES[d.arme] : LUCIOLE}</span>`;
 
 /** La ville en haut, ses gens dessous, dans une feuille qu'on tire jusqu'en haut de l'écran pour bien lire. */
-export function ecranCite(s: Sauvegarde, actions: ActionsCite, malle: () => void): HTMLElement {
+export function ecranCite(s: Sauvegarde, actions: ActionsCite, malle: () => void, seuil: () => void): HTMLElement {
   const C = TEXTES.cite;
   const e = el('<section class="ecran lieux cite"></section>');
   const nouveaux = new Set(IDS_HABITANTS.filter((id) => estRevenu(s, id) && !s.habitants[id].vu));
@@ -72,10 +74,11 @@ export function ecranCite(s: Sauvegarde, actions: ActionsCite, malle: () => void
             <div>
               <p>${d.texte}</p>
               ${d.but > 1 && !prete ? `<div class="avance"><span class="mesure" role="meter" aria-valuenow="${fait}" aria-valuemax="${d.but}" aria-label="${d.texte}"><i style="--p:${fait / d.but}"></i></span><span class="compte">${fait} / ${d.but}</span></div>` : ''}
-              <small>${prete ? `${COCHE}${C.tenu}` : nomDon(d.don)}</small>
+              <small>${prete ? `${COCHE}${C.tenu}` : nomDon(d.don)}${etat.etape === 0 ? `<br>${C.puisPorter(h.nom)}` : ''}</small>
             </div>
             ${prete ? `<button class="principal" data-remettre="${id}">${C.recevoir}</button>` : ''}
           </div>` : ''}
+          ${persoOuvert(s, id) ? `<button class="second" data-partir="${id}">${TEXTES.qui.prendre(h.nom)}</button>` : ''}
           ${id === 'fondeur' ? `<button class="second ${fontesPossibles(s).length ? 'pret' : ''}" data-malle>${C.fondre}</button>` : ''}
           ${id === 'veuve' ? presages() : ''}
       </li>`;
@@ -175,6 +178,10 @@ export function ecranCite(s: Sauvegarde, actions: ActionsCite, malle: () => void
     if (cible.closest('.poignee')) return etendre(!haute);
     if (!b) return;
     if ('malle' in b.dataset) return malle();
+    if (b.dataset.partir) {
+      actions.prendrePerso(b.dataset.partir as IdHabitant);
+      return seuil();
+    }
     if (b.dataset.saluer) actions.saluer(b.dataset.saluer as IdMonument);
     if (b.dataset.remettre) actions.remettre(b.dataset.remettre as IdHabitant);
     if (b.dataset.presage !== undefined) actions.lirePresage((b.dataset.presage || null) as IdPresage | null);

@@ -290,6 +290,29 @@ test('l’arme de départ se choisit, et une arme fermée dit comment l’ouvrir
   await expect.poll(() => page.evaluate(() => (window as unknown as Prise).lampiste.partie.niveaux.encensoir)).toBe(1);
 });
 
+test('un habitant rentré prend la lampe, et part avec son arme et sa façon de jouer', async ({ page }) => {
+  await revenirAvec(page, { version: VERSION, nuits: 9, lampes: 40, habitants: { veuve: { etape: 1, progres: 0, vu: true } } });
+  await page.getByRole('button', { name: 'Personnage : Noctambre. Changer' }).tap();
+  const feuille = page.getByRole('dialog', { name: 'Qui porte la lampe' });
+  await expect(feuille).toBeVisible();
+  // un absent se regarde, mais ne se prend pas
+  await feuille.getByRole('button', { name: /^Jules/ }).tap();
+  await expect(feuille.getByRole('heading', { name: 'Jules' })).toBeVisible();
+  await expect(feuille.getByRole('button', { name: /^Partir avec/ })).toHaveCount(0);
+  await feuille.getByRole('button', { name: /^Rose/ }).tap();
+  await feuille.getByRole('button', { name: 'Partir avec Rose' }).tap();
+  await expect(feuille).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!).perso)).toBe('veuve');
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
+  expect(await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    p.cireRecue = 1000;
+    return [p.perso.id, p.niveaux.phalenes, p.niveaux.lanterne];
+  })).toEqual(['veuve', 1, 0]);
+  await expect(page.locator('.carte')).toHaveCount(4);
+});
+
 test('la cinquième lampe fait venir le Veilleur, et sa fin fait venir l’aube', async ({ page }) => {
   await commencer(page);
   await page.evaluate(() => {
@@ -557,7 +580,7 @@ test('le ciel, le carnet et le vitrail s’ouvrent dans le recueil, et un verre 
   await revenirAvec(page, { version: VERSION, lampes: 96, nuits: 20, victoires: 4, etincelles: 200, talents: { coeur: 5, poigne: 5, optique: 5, jambes: 5 }, carnet: { rampant: 4000, mime: 3 }, vitrail: [0] });
   // ce qui était déjà fait a rallumé ses étoiles
   await onglet(page, 'Album').tap();
-  await expect(page.locator('[data-page=ciel]')).toContainText(/[1-9]\d* défis? réussis? sur 30/);
+  await expect(page.locator('[data-page=ciel]')).toContainText(/[1-9]\d* défis? réussis? sur 36/);
   await page.locator('[data-page=ciel]').tap();
   await expect(page.getByRole('heading', { name: 'La Lanterne' })).toBeVisible();
   await expect(page.locator('.feuille')).toContainText('Premier matin');

@@ -97,6 +97,8 @@ export interface Ennemi {
   lien: Ennemi | null;
   /** Qui la mène, si c'est un grand. */
   maitre: Grand | null;
+  /** La doublure qu'elle poursuit, au lieu du porteur de lampe. */
+  leurre: Doublure | null;
 }
 
 export interface Projectile {
@@ -133,7 +135,7 @@ export interface Onde {
   touches: Set<number>;
   /** Temps où les ombres touchées restent figées (s). */
   fige?: number;
-  type: 'fiole' | 'cloche' | 'cierge' | 'reverbere' | 'souffle' | 'montre' | 'moisson' | 'follet';
+  type: 'fiole' | 'cloche' | 'cierge' | 'reverbere' | 'souffle' | 'montre' | 'moisson' | 'follet' | 'choc';
 }
 
 /** Un encensoir en orbite, situé par rapport au Lampiste. */
@@ -199,6 +201,19 @@ export interface Etoile {
   x: number;
   y: number;
   t: number;
+  /** Une étoile de Jules : son rayon, sa force, et si le sol brûle après elle. Absents : celles de la Voie lactée. */
+  rayon?: number;
+  degats?: number;
+  sol?: boolean;
+}
+
+/** Une doublure de Lila : les ombres la prennent pour elle, jusqu'au baisser de rideau. */
+export interface Doublure {
+  x: number;
+  y: number;
+  t: number;
+  duree: number;
+  sens: number;
 }
 
 /** Une larme de Veuve : lente, et séchée par la lumière d'un réverbère. */
@@ -287,6 +302,11 @@ export type Evenement =
   | { type: 'frisson'; x: number; y: number }
   | { type: 'pierre'; x: number; y: number; frappe: boolean }
   | { type: 'phase'; phase: number; x: number; y: number }
+  /** Rose : la carte prise en cachait une deuxième. */
+  | { type: 'deuxAs' }
+  | { type: 'contrecoup'; x: number; y: number; r: number }
+  | { type: 'doublure'; x: number; y: number }
+  | { type: 'rideau'; x: number; y: number; r: number }
   | { type: 'ruee'; x: number; y: number }
   | { type: 'rueeRompue'; x: number; y: number; gouttes: number }
   | { type: 'mortGardien'; ennemi: TypeEnnemi; x: number; y: number }

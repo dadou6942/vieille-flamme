@@ -2,6 +2,7 @@ import type { Sauvegarde } from '../sauvegarde';
 import type { IdArme } from './armes';
 import type { TypeEnnemi } from './ennemis';
 import type { Grade, IdObjet } from './objets';
+import type { IdPerso } from './personnages';
 import type { IdLieu } from './quartier';
 
 /** Ce que retient une nuit : c'est là-dessus que se comptent les demandes des habitants. */
@@ -27,6 +28,9 @@ export interface BilanNuit {
   armes: number;
   accords: number;
   felees: number;
+  /** Qui portait la lampe, et ses savoir-faire en main. */
+  perso: IdPerso;
+  savoirs: number;
   /** Ombres dissipées par la rue elle-même, et coups qu'elle a portés au Lampiste. */
   rue: number;
   coupsDeRue: number;

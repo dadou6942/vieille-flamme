@@ -508,6 +508,23 @@ export class Son {
         this.cloche(220, 0.17);
         this.souffle('lowpass', 300, 5000, 0.22, 0.9);
         break;
+      case 'contrecoup':
+        // le marteau, puis l'enclume qui chante
+        this.souffle('lowpass', 1400, 80, 0.3, 0.22);
+        this.note(523.25, 'triangle', 0.09, 0.9, 0.01, 0.4, 0.985);
+        this.note(1396.91, 'sine', 0.04, 0.7, 0.01, 0.4);
+        break;
+      case 'doublure':
+        // les trois coups
+        for (let i = 0; i < 3; i++) this.note(110, 'triangle', 0.12, 0.12, i * 0.11, 0.2, 0.6);
+        break;
+      case 'rideau':
+        this.souffle('bandpass', 2400, 500, 0.24, 0.5);
+        this.note(196, 'triangle', 0.1, 0.8, 0, 0.5, 0.7);
+        break;
+      case 'deuxAs':
+        [659.26, 987.77, 1318.51].forEach((f, i) => this.note(f, 'triangle', 0.07, 0.6, i * 0.08, 0.5));
+        break;
       case 'mimeAllume':
         this.note(587.33, 'triangle', 0.08, 1.6, 0, 0.7);
         this.note(880, 'sine', 0.05, 1.8, 0.09, 0.7);

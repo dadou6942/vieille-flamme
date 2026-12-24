@@ -13,7 +13,7 @@ import { decoder, sauvegardeVide, VERSION } from '../src/sauvegarde';
 
 const nuit = (n: Partial<BilanNuit> = {}): BilanNuit => ({
   ombres: 0, veuves: 0, anciens: 0, fioles: 0, coffrets: 0, evolutions: 0, cire: 0, lampes: 0, vieMin: 0.3, aube: false, profondeur: 1, presage: false, quartier: 'cendres',
-  temps: 600, armes: 3, accords: 0, felees: 0, rue: 0, coupsDeRue: 3, tues: {}, ...n,
+  temps: 600, armes: 3, accords: 0, felees: 0, perso: 'noctambre', savoirs: 0, rue: 0, coupsDeRue: 3, tues: {}, ...n,
 });
 const instruite = () => {
   const s = sauvegardeVide();
@@ -95,14 +95,14 @@ describe('le vitrail', () => {
 });
 
 describe('les étoiles', () => {
-  it('sont trente, en cinq constellations bien reliées', () => {
-    expect(NOMBRE_ETOILES).toBe(30);
+  it('sont trente-six, en six constellations bien reliées', () => {
+    expect(NOMBRE_ETOILES).toBe(36);
     for (const c of CONSTELLATIONS) {
       expect(c.etoiles).toHaveLength(6);
       expect(c.places).toHaveLength(6);
       expect(new Set(c.traits.flat())).toEqual(new Set([0, 1, 2, 3, 4, 5].filter((i) => c.nom !== 'La Lanterne' || i !== 3)));
     }
-    expect(new Set(Array.from({ length: 30 }, (_, i) => etoile(i).nom)).size).toBe(30);
+    expect(new Set(Array.from({ length: 36 }, (_, i) => etoile(i).nom)).size).toBe(36);
   });
 
   it('une partie neuve n’en a aucune, une nuit parfaite en donne beaucoup', () => {

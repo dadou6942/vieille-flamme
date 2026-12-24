@@ -4,6 +4,7 @@ import type { IdArme } from '../donnees/armes';
 import type { IdHabitant } from '../donnees/cite';
 import type { IdFelee } from '../donnees/felees';
 import type { Emplacement, IdObjet } from '../donnees/objets';
+import type { IdPerso, IdSavoir } from '../donnees/personnages';
 import type { IdOffre } from '../donnees/rencontres';
 import type { IdTalent } from '../donnees/talents';
 import { COLONNES, PLANCHE } from './planche';
@@ -35,6 +36,10 @@ export const ICONES_FELEES: Record<IdFelee, string> = lot('f_', ['coeur', 'folle
 export const ICONES_OFFRES: Record<IdOffre, string> = lot('o_', ['flamme', 'souffle', 'veille', 'plan', 'fioles']);
 /** Ce que réveillent deux armes évoluées. */
 export const ICONES_ACCORDS: Record<IdAccord, string> = lot('a_', ['midi', 'moisson', 'lactee', 'tocsin', 'vepres', 'follets', 'unisson']);
+/** Les savoir-faire, trois par porteur de lampe. */
+export const ICONES_SAVOIRS: Record<IdSavoir, string> = lot('s_', ['tour', 'guet', 'geste', 'fonte', 'veillee', 'miel', 'enclume', 'cuir', 'rouge', 'marc', 'deuxAs', 'pressentiment', 'rappel', 'salut', 'coulisses', 'carteDuCiel', 'terreBrulee', 'longueVue']);
+/** Ceux qui portent la lampe, vus de près. */
+export const BUSTES: Record<IdPerso, string> = lot('p_', ['noctambre', 'ciriere', 'fondeur', 'veuve', 'actrice', 'astronome']);
 /** L'atelier. */
 export const ICONES_TALENTS: Record<IdTalent, string> = {
   ...lot('t_', ['coeur', 'poigne', 'patience', 'relance']), optique: ICONES.verre, jambes: ICONES.semelles, flair: ICONES.gant, souffle: ICONES.meche,

@@ -6,18 +6,18 @@ import { DERNIERE } from '../donnees/derniere';
 import { QUARTIERS, REVERBERE, type Quartier } from '../donnees/quartier';
 import { APPARITION } from '../donnees/vagues';
 import { borner, creuser, melanger } from '../moteur/geometrie';
-import type { Derniere } from '../moteur/derniere';
+import type { Compagnon, Derniere } from '../moteur/derniere';
 import type { Partie } from '../moteur/partie';
 import type { Ennemi, Evenement } from '../moteur/types';
 import { Air } from './air';
 import { DALLE, Decor, QUAI } from './decor';
 import { Eclats } from './eclats';
 import { dessinerBrasiers, dessinerCortege, dessinerEtoiles, dessinerFils, dessinerFlammesDeQueue, dessinerSouffle, type Regard } from './effets';
-import { dessinerCompagnon, dessinerPoteau, feuxDe } from './derniere';
+import { dessinerPoteau } from './derniere';
 import { Atelier, toilesDe } from './atelier';
 import { Guides, type But } from './guides';
 import { appuyer, seVoit } from './reperes';
-import { dessinerLampiste, lanterne, noeud, type Pose } from './lampiste';
+import { dessinerLampiste, feuxDe, lanterne, noeud, type Pose } from './lampiste';
 import { poserMorceau } from './planche';
 import { Restes } from './restes';
 import { dessinerDangers } from './dangers';
@@ -53,6 +53,9 @@ export function paupiereMime(temps: number, phase: number): number {
 
 /** Le cadre où l'on peint le héros à part, pour qu'il prenne la lumière : ses pieds sont en (46, 74). */
 const PORTRAIT = { l: 92, h: 84, x: 46, y: 74 };
+
+/** Un habitant qui marche avec nous, la dernière nuit. */
+const marcheDe = (k: Compagnon): Pose => ({ qui: k.id, sens: k.sens, marche: k.t * 10.5 + k.y * 0.02, allure: k.allure, concentration: 0, balancier: Math.sin(k.t * 3.1) * 0.16, repit: 0, souffle: k.t });
 
 /** Hauteur des jauges sous la barre d'état. */
 export const JAUGES = 84;
@@ -123,6 +126,8 @@ export class Rendu {
   /** 0 → 1 : le Veilleur sort des pavés. */
   private entree = 1;
   private horloge = 0;
+  /** Une doublure de Lila salue sans fin. Elles jouent toutes la même scène : un seul dessin leur suffit. */
+  private doublure: Pose = { qui: 'actrice', sens: 1, marche: 0, allure: 0, concentration: 0, balancier: 0, repit: 0, souffle: 0 };
   private pose: Pose = { sens: 1, volte: 1, marche: 0, allure: 0, concentration: 0, balancier: 0, repit: 0, souffle: 0 };
   private balancierV = 0;
   /** Son écharpe, point par point, dans la rue : elle a son propre élan. */
@@ -354,6 +359,7 @@ export class Rendu {
     this.restes.vider();
     this.air.vider();
     this.echarpe = [];
+    this.pose.qui = p.perso.id;
     this.cache = 0;
     this.eclair = 0;
     Object.assign(this.elan, { x: 0, y: 0, vx: 0, vy: 0 });
@@ -468,6 +474,27 @@ export class Rendu {
         for (const [r, t] of [[90, 0.6], [170, 1], [260, 1.5]] as const) E.naitre('anneau', e.x, e.y - 20, r, t, 'froid');
         this.courber(e.x, e.y - 40, 300, 0.8, 9);
         this.secouer(7);
+        break;
+      case 'contrecoup':
+        P.gerbe('braise', e.x, e.y - 10, 34, e.r * 2.4, 0.6, 6);
+        E.naitre('rayons', e.x, e.y - 8, e.r, 0.4);
+        E.naitre('etoile', e.x, e.y - 14, 60, 0.22);
+        this.courber(e.x, e.y - 8, e.r * 1.4, 0.45, 8);
+        break;
+      case 'doublure':
+        P.gerbe('braise', e.x, e.y - 26, 22, 130, 0.8, 4.6);
+        E.naitre('colonne', e.x, e.y, 26, 0.5);
+        E.naitre('anneau', e.x, e.y, 70, 0.45);
+        break;
+      case 'rideau':
+        P.gerbe('braise', e.x, e.y - 22, 46, e.r * 2.6, 0.9, 6);
+        E.naitre('rayons', e.x, e.y - 14, e.r * 1.1, 0.5);
+        this.courber(e.x, e.y - 14, e.r * 1.4, 0.5, 7);
+        this.illuminer(0.2);
+        break;
+      case 'deuxAs':
+        E.naitre('colonne', p.joueur.x, p.joueur.y, 40, 0.9);
+        P.gerbe('braise', p.joueur.x, p.joueur.y - 20, 34, 190, 1, 5);
         break;
       case 'ruee':
         for (let i = 0; i < 26; i++) {
@@ -736,9 +763,13 @@ export class Rendu {
       c.translate(x, y);
       dessinerLampiste(c, this.pose, p.derniere?.posee);
     }));
+    if (p.doublures.length) this.vivants.set('doublure', gl.vivant('doublure', l, h, res, (c) => {
+      c.translate(x, y);
+      dessinerLampiste(c, this.doublure);
+    }));
     for (const k of p.derniere?.compagnons ?? []) this.vivants.set(k.id, gl.vivant(k.id, l, h, res, (c) => {
       c.translate(x, y);
-      dessinerCompagnon(c, k.id, k.t * 10.5 + k.y * 0.02, k.allure, k.sens);
+      dessinerLampiste(c, marcheDe(k));
     }));
   }
 
@@ -759,6 +790,10 @@ export class Rendu {
       else this.particules.naitre('poussiere', jx - this.pose.sens * 5, jy, -j.vx * 0.12, -14, 0.5, 6);
     }
     this.flotter(dt, jx, jy);
+    this.doublure.souffle! += dt * 3;
+    this.doublure.marche = Math.sin(this.horloge * 2.6) * 0.9;
+    this.doublure.allure = 0.55;
+    this.doublure.balancier = Math.sin(this.horloge * 5) * 0.5;
     this.restes.avancer(dt);
     for (const r of this.restes.liste) if (r.duree > 2 && Math.random() < dt * 40) this.particules.naitre('braise', r.x + (Math.random() - 0.5) * 60, r.y - Math.random() * 130, (Math.random() - 0.5) * 40, -60, 1.6, 5);
     this.air.avancer(dt, this, p, jx, jy);
@@ -1068,7 +1103,7 @@ export class Rendu {
         c.fill();
         const v = this.vivants.get(k.id);
         if (v) c.drawImage(v as unknown as CanvasImageSource, -PORTRAIT.x, -PORTRAIT.y, PORTRAIT.l, PORTRAIT.h);
-        else dessinerCompagnon(c, k.id, k.t * 10.5 + k.y * 0.02, k.allure, k.sens);
+        else dessinerLampiste(c, marcheDe(k));
         c.restore();
       });
     }
@@ -1167,6 +1202,21 @@ export class Rendu {
         const v = this.vivants.get('heros');
         if (v) c.drawImage(v as unknown as CanvasImageSource, -PORTRAIT.x, -PORTRAIT.y, PORTRAIT.l, PORTRAIT.h);
         else dessinerLampiste(c, this.pose, p.derniere?.posee);
+        c.restore();
+      },
+    });
+    for (const d of p.doublures) if (this.visible(d.x - 40, d.y - 70, 80, 80)) pieces.push({
+      y: d.y,
+      f: () => {
+        const f = Math.min(1, d.t * 6, (d.duree - d.t) * 5);
+        c.save();
+        c.translate(d.x, d.y);
+        // elle entre en scène : large et basse, puis debout
+        c.scale(d.sens * (1 + 0.5 * (1 - Math.min(1, d.t * 6))), 0.3 + 0.7 * Math.min(1, d.t * 6));
+        c.globalAlpha = f * (0.8 + 0.12 * Math.sin(this.horloge * 19 + d.x));
+        const v = this.vivants.get('doublure');
+        if (v) c.drawImage(v as unknown as CanvasImageSource, -PORTRAIT.x, -PORTRAIT.y, PORTRAIT.l, PORTRAIT.h);
+        else dessinerLampiste(c, this.doublure);
         c.restore();
       },
     });
@@ -1407,6 +1457,7 @@ export class Rendu {
         if (r.progres > 0) poser(r.x, r.y - 71, 14 + 36 * r.progres, Math.min(1, r.progres * 1.3), false);
       }
     }
+    for (const d of p.doublures) for (const [fx, fy] of feuxDe('actrice')) poser(d.x + fx * d.sens, d.y + fy, 15 + Math.sin(this.horloge * 13 + fx) * 1.4, 0.8 * Math.min(1, d.t * 4), false);
     const D = p.derniere;
     if (D) {
       for (const k of D.compagnons) for (const [fx, fy] of feuxDe(k.id)) poser(k.x + fx * k.sens, k.y + fy, 17 + Math.sin(this.horloge * 12 + k.x + fx) * 1.2, 0.85 * Math.min(1, k.t), false);
@@ -1562,6 +1613,13 @@ export class Rendu {
     if (p.gardePrete) {
       c.globalAlpha = 0.5 + 0.2 * Math.sin(this.horloge * 3);
       c.drawImage(GLOIRE_FROIDE, jx - 13, jy - 49, 26, 26);
+      c.globalAlpha = 1;
+    }
+
+    // Hugo chauffé au rouge
+    if (p.perso.rouge > 0) {
+      c.globalAlpha = Math.min(1, p.perso.rouge * 2) * (0.32 + 0.1 * Math.sin(this.horloge * 14));
+      c.drawImage(GLOIRE, jx - 38, jy - 56, 76, 76);
       c.globalAlpha = 1;
     }
 

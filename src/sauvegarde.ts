@@ -5,14 +5,15 @@ import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, type IdHabitant, type IdMonume
 import type { TypeEnnemi } from './donnees/ennemis';
 import { NOMBRE_ETOILES } from './donnees/etoiles';
 import { GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, type Emplacement, type Grade, type IdObjet, type Piece } from './donnees/objets';
+import { IDS_PERSOS, type IdPerso } from './donnees/personnages';
 import type { IdPresage } from './donnees/presages';
 import { IDS_QUARTIERS, type IdLieu, type IdQuartier } from './donnees/quartier';
 import { IDS_TALENTS, TALENTS, talentsVides, type RangsTalents } from './donnees/talents';
 import { INDICES, type IdIndice } from './donnees/textes';
 import { appuis, VERRES } from './donnees/vitrail';
-import { armesOuvertes, presagesOuverts, lieuOuvert } from './moteur/cite';
+import { armesOuvertes, persoOuvert, presagesOuverts, lieuOuvert } from './moteur/cite';
 
-export const VERSION = 9;
+export const VERSION = 10;
 const CLE = 'dernier-lampiste';
 /** La partie remplacée par un code collé : de quoi revenir en arrière. */
 const CLE_AVANT = 'dernier-lampiste-avant';
@@ -52,6 +53,9 @@ export interface Sauvegarde {
   /** Réverbères rallumés, toutes nuits confondues : ils ouvrent les armes de départ. */
   lampes: number;
   arme: IdArme;
+  /** Qui portera la lampe, et combien d'aubes chacun a vues. */
+  perso: IdPerso;
+  aubesDe: Record<IdPerso, number>;
   /** Nuit la plus profonde ouverte, et celle où l'on compte aller. */
   profondeurMax: number;
   profondeur: number;
@@ -87,11 +91,12 @@ const malleVide = (): Sauvegarde['malle'] => Object.fromEntries(IDS_OBJETS.map((
 const rienPorte = (): Sauvegarde['portes'] => Object.fromEntries(IDS_EMPLACEMENTS.map((e) => [e, null])) as Sauvegarde['portes'];
 const absents = (): Sauvegarde['habitants'] => Object.fromEntries(IDS_HABITANTS.map((id) => [id, { etape: 0, progres: 0, vu: false }])) as Sauvegarde['habitants'];
 
+const sansAubes = (): Sauvegarde['aubesDe'] => Object.fromEntries(IDS_PERSOS.map((id) => [id, 0])) as Sauvegarde['aubesDe'];
 const ruesVides = (): Sauvegarde['rues'] => Object.fromEntries(IDS_QUARTIERS.map((id) => [id, { nuits: 0, aubes: 0 }])) as Sauvegarde['rues'];
 
 export const sauvegardeVide = (): Sauvegarde => ({
   version: VERSION, son: true, reglages: reglagesDeBase(), nuits: 0, victoires: 0, record: 0, meilleurTemps: null, indicesVus: [],
-  etincelles: 0, talents: talentsVides(), lampes: 0, arme: 'lanterne', profondeurMax: 1, profondeur: 1,
+  etincelles: 0, talents: talentsVides(), lampes: 0, arme: 'lanterne', perso: 'noctambre', aubesDe: sansAubes(), profondeurMax: 1, profondeur: 1,
   malle: malleVide(), portes: rienPorte(), habitants: absents(), monuments: [], presage: null, quartier: 'cendres', rues: ruesVides(),
   vitrail: [], etoiles: [], etoilesVues: 0, carnet: {}, armesAube: [], blanche: 0, fin: 0, veilles: 0,
 });
@@ -136,6 +141,8 @@ const MIGRATIONS: Record<number, (s: Brut) => Brut> = {
   7: (s) => s,
   // la dernière nuit s'est ouverte : personne n'a encore posé sa lampe
   8: (s) => s,
+  // les habitants peuvent porter la lampe : jusque-là, toutes les aubes étaient celles du Noctambre
+  9: (s) => ({ ...s, aubesDe: { noctambre: nombre(s.victoires, 0) } }),
 };
 
 /** Lit une sauvegarde, même abîmée ou ancienne. Ne lève jamais d'erreur. */
@@ -182,6 +189,8 @@ export function decoder(texte: string | null): Sauvegarde {
     const lu = objet(objet(s.rues)[id]);
     rues[id] = { nuits: Math.floor(nombre(lu.nuits, 0)), aubes: Math.floor(nombre(lu.aubes, 0)) };
   }
+  const aubesDe = sansAubes();
+  for (const id of IDS_PERSOS) aubesDe[id] = Math.floor(nombre(objet(s.aubesDe)[id], 0));
   const r = objet(s.reglages);
   const base = reglagesDeBase();
   const reglages: Reglages = {
@@ -215,6 +224,8 @@ export function decoder(texte: string | null): Sauvegarde {
     profondeur: Math.min(profondeurMax, Math.max(1, Math.floor(nombre(s.profondeur, 1)))),
     monuments: IDS_MONUMENTS.filter((id) => Array.isArray(s.monuments) && s.monuments.includes(id)),
     arme: vide.arme,
+    perso: vide.perso,
+    aubesDe,
     presage: null,
     quartier: vide.quartier,
     rues, vitrail, etoiles, carnet,
@@ -226,6 +237,7 @@ export function decoder(texte: string | null): Sauvegarde {
   };
   // ce qu'on a choisi doit encore être ouvert
   lue.arme = armesOuvertes(lue).find((id) => id === s.arme) ?? vide.arme;
+  lue.perso = IDS_PERSOS.find((id) => id === s.perso && persoOuvert(lue, id)) ?? vide.perso;
   lue.presage = presagesOuverts(lue).find((id) => id === s.presage) ?? null;
   lue.quartier = ([...IDS_QUARTIERS, 'place'] as const).find((id) => id === s.quartier && lieuOuvert(lue, id)) ?? vide.quartier;
   return lue;

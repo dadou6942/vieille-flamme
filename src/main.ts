@@ -15,7 +15,7 @@ import { graver, reprendre as rouvrir } from './moteur/memoire';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { JAUGES, Rendu } from './rendu/rendu';
-import { armeOuverte, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, porter, lieuOuvert, quartiersOuverts, remettre, saluer, trouvailles } from './moteur/cite';
+import { armeOuverte, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, persoOuvert, porter, porteurDe, lieuOuvert, quartiersOuverts, remettre, saluer, trouvailles } from './moteur/cite';
 import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
@@ -146,7 +146,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     son.reveiller();
     oublierNuit();
     partie = new Partie(nouvelleGraine(), {
-      arme: save.arme, talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, quartier: save.quartier, veilles: save.fin ? 0 : save.veilles,
+      arme: save.arme, perso: porteurDe(save), talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, quartier: save.quartier, veilles: save.fin ? 0 : save.veilles,
       pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
     });
     if (!params.has('qualite') && !allege && allure.recommencer()) {
@@ -234,6 +234,13 @@ const ui = new Interface(document.querySelector('#interface')!, {
   },
   prendreArme(id) {
     save.arme = id;
+    enregistrer(save);
+  },
+  prendrePerso(id) {
+    if (!persoOuvert(save, id)) return;
+    save.perso = id;
+    if (save.quartier === 'place' && id !== 'noctambre') save.quartier = 'cendres'; // la dernière nuit n'est qu'à lui
+    son.enfiler();
     enregistrer(save);
   },
   descendre(profondeur) {
@@ -421,6 +428,7 @@ function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 :
     rue.aubes++;
     save.victoires++;
     if (!partie.derniere) save.meilleurTemps = Math.min(save.meilleurTemps ?? Infinity, partie.temps);
+    save.aubesDe[partie.perso.id]++;
     if (!save.armesAube.includes(partie.armeDeDepart)) save.armesAube.push(partie.armeDeDepart);
   }
   const pages = remplirCarnet(save, partie.bilan.tues);
@@ -492,6 +500,9 @@ function recevoir(e: Evenement): void {
     case 'gardien':
       ui.nommer('', (partie.derniere && TEXTES.derniere.echos[e.ennemi]) || GRANDS[e.ennemi]!.entree); // son nom est déjà sur sa jauge
       ui.indiquer(e.ennemi === 'mere' ? 'mere' : 'brulure');
+      break;
+    case 'deuxAs':
+      ui.dire(TEXTES.qui.double);
       break;
     case 'ruee':
       ui.nommer(TEXTES.ruee.titre, TEXTES.ruee.phrase);
@@ -699,7 +710,7 @@ function image(maintenant: number): void {
         lampes: save.lampes, aubes: save.victoires, etoiles: save.etoiles,
         habitants: IDS_HABITANTS.filter((id) => estRevenu(save, id)),
         monuments: IDS_MONUMENTS.filter((id) => monumentAllume(save, id)),
-        jour, libre: etat === 'finale',
+        jour, libre: etat === 'finale', qui: etat === 'finale' ? 'noctambre' : porteurDe(save),
       }, eau, haut, refleter);
     });
   } else if (mesure) {
@@ -746,7 +757,7 @@ window.addEventListener('keydown', (e) => {
     else if (etat === 'pause') document.querySelector<HTMLElement>('[data-reprendre]')?.click();
   }
   if (e.code === 'KeyM') ui.changerSon();
-  if (etat === 'choix' && /^Digit[123]$/.test(e.code)) {
+  if (etat === 'choix' && /^Digit[1234]$/.test(e.code)) {
     document.querySelectorAll<HTMLElement>('.carte')[Number(e.code.slice(5)) - 1]?.click();
   }
 });

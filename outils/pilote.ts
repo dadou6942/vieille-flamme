@@ -1,5 +1,5 @@
 import { ARMES, IDS_ARMES } from '../src/donnees/armes';
-import { estFelee, estOffre, type IdCarte } from '../src/donnees/ameliorations';
+import { estFelee, estOffre, estSavoir, type IdCarte } from '../src/donnees/ameliorations';
 import { FELEES } from '../src/donnees/felees';
 import { DERNIERE } from '../src/donnees/derniere';
 import { TRAIN } from '../src/donnees/fleaux';
@@ -71,6 +71,7 @@ export function choisirCarte(p: Pick<Partie, 'choix' | 'niveaux'>, style: Style)
   const n = p.niveaux;
   const note = (id: IdCarte): number => {
     if (estFelee(id)) return FELEES[id].effets.degats === 0.5 || FELEES[id].effets.cadence ? 11 : FELEES[id].niveaux ? 9 : 4;
+    if (estSavoir(id)) return 13;
     if (estOffre(id)) return 0;
     if (id in ARMES) return n[id] >= 5 ? 100 : n[id] > 0 ? 10 + n[id] : IDS_ARMES.filter((a) => n[a] > 0).length < 2 ? 9 : 5;
     return IDS_ARMES.some((a) => n[a] > 0 && ARMES[a].evolution.avec === id) && n[id] === 0 ? 12 : n[id] > 0 ? 8 : 6;

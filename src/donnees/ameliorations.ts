@@ -1,17 +1,19 @@
 import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type IdArme } from './armes';
 import { FELEES, type IdFelee } from './felees';
 import { IDS_PASSIFS, PASSIFS, type IdPassif } from './passifs';
+import { SAVOIRS, type IdSavoir } from './personnages';
 import { OFFRES, type IdOffre } from './rencontres';
 
 /** Tout ce qu'une carte peut proposer quand on monte de niveau. */
 export type IdAmelioration = IdArme | IdPassif;
-/** Tout ce qui peut s'afficher en carte : améliorations, cartes fêlées, et ce que vend le marchand. */
-export type IdCarte = IdAmelioration | IdFelee | IdOffre;
+/** Tout ce qui peut s'afficher en carte : améliorations, cartes fêlées, savoir-faire, et ce que vend le marchand. */
+export type IdCarte = IdAmelioration | IdFelee | IdSavoir | IdOffre;
 export type Niveaux = Record<IdAmelioration, number>;
 
 export const IDS_AMELIORATIONS: IdAmelioration[] = [...IDS_ARMES, ...IDS_PASSIFS];
 export const estArme = (id: IdCarte): id is IdArme => id in ARMES;
 export const estFelee = (id: IdCarte): id is IdFelee => id in FELEES;
+export const estSavoir = (id: IdCarte): id is IdSavoir => id in SAVOIRS;
 export const estOffre = (id: IdCarte): id is IdOffre => id in OFFRES;
 export const estAmelioration = (id: IdCarte): id is IdAmelioration => id in ARMES || id in PASSIFS;
 
@@ -35,7 +37,7 @@ export function estProposable(id: IdAmelioration, n: Niveaux): boolean {
 export interface TexteCarte {
   nom: string;
   effet: string;
-  genre: 'arme' | 'puissance' | 'lumiere' | 'vie' | 'evolution' | 'felee' | 'offre';
+  genre: 'arme' | 'puissance' | 'lumiere' | 'vie' | 'evolution' | 'felee' | 'savoir' | 'offre';
   /** Niveau atteint si on la prend. */
   niveau: number;
   nouvelle: boolean;
@@ -51,6 +53,10 @@ export function lireCarte(id: IdCarte, n: Niveaux): TexteCarte {
   if (estFelee(id)) {
     const f = FELEES[id];
     return { nom: f.nom, effet: f.gain, prix: f.prix, genre: 'felee', niveau: 1, nouvelle: false, murmure: f.texte };
+  }
+  if (estSavoir(id)) {
+    const s = SAVOIRS[id];
+    return { nom: s.nom, effet: s.effet, genre: 'savoir', niveau: 1, nouvelle: false, murmure: s.texte };
   }
   if (estOffre(id)) {
     const o = OFFRES[id];
