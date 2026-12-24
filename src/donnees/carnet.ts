@@ -11,7 +11,7 @@ export interface Page {
 }
 
 export const CARNET: readonly Page[] = [
-  { type: 'rampant', nom: 'Le Rôdeur', mots: 'Ce qui reste d’un pas quand on a marché trop longtemps dans le noir.', faible: 'Seul, il n’est rien. Garde-les tous du même côté.' },
+  { type: 'rampant', nom: 'Le Rôdeur', mots: 'Ce qui reste d’un pas quand on a marché trop longtemps dans le noir.', faible: 'Seul, il n’est rien. Mais les petites le suivent par grappes : garde-les toutes du même côté.' },
   { type: 'moucheur', nom: 'Le Souffleur', mots: 'Il soufflait les bougies des enfants. On lui disait merci.', faible: 'Il inspire avant de foncer. Un pas de côté, et il passe.' },
   { type: 'mime', nom: 'La Fausse lampe', mots: 'Elle a attendu qu’on l’allume. Personne n’est venu, alors elle s’est mise à marcher.', faible: 'Sa lueur cligne des yeux. Celle des vraies lampes, jamais.' },
   { type: 'veuve', nom: 'La Pleureuse', mots: 'Elle a oublié qui elle pleure. Elle n’a pas oublié de pleurer.', faible: 'Ses larmes sont lentes, et la lumière d’une lampe les sèche.' },

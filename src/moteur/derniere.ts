@@ -2,7 +2,8 @@ import { DERNIERE, PORTEURS } from '../donnees/derniere';
 import type { IdHabitant } from '../donnees/cite';
 import { sortirDuRect, vueLibre } from './geometrie';
 import type { Partie } from './partie';
-import type { TypeEnnemi } from '../donnees/ennemis';
+import { ENNEMIS, type TypeEnnemi } from '../donnees/ennemis';
+import { durete, PROFONDEUR } from '../donnees/talents';
 
 /** Quelqu'un qui porte sa propre lampe. */
 export interface Compagnon {
@@ -90,8 +91,11 @@ export class Derniere {
     if (this.etape === 'adieu') return this.finir(dt);
     if (this.file.length && !p.gardien && (this.attente -= dt) <= 0) {
       const type = this.file.shift()!;
-      const { e } = p.appelerGardien(type);
-      if (type !== 'veilleur') e.vie = e.vieMax *= DERNIERE.vieEcho[DERNIERE.echos.indexOf(type)]!;
+      const g = p.appelerGardien(type);
+      if (type !== 'veilleur') {
+        g.echo = true;
+        g.e.vie = g.e.vieMax = ENNEMIS[type].vie * (1 + PROFONDEUR.vie * durete(DERNIERE.profondeur)) * DERNIERE.vieEcho[DERNIERE.echos.indexOf(type)]!;
+      }
     }
   }
 

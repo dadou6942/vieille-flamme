@@ -29,6 +29,7 @@ export const TEXTES = {
   relancer: 'Changer les cartes',
   porte: { armes: 'Armes', objets: 'Objets', eveil: 'Combinaison', fele: 'Pacte' },
   silence: 'La Nuit retient son souffle.',
+  ruee: { titre: 'La ruée', phrase: 'Elles arrivent toutes du même côté.', rompue: 'La ruée est rompue. Toutes les gouttes reviennent à toi.' },
   mereVaincue: 'Elle laisse un coffre. Elle ne savait plus pour qui.',
   offrande: 'Elles posent le coffre, et te saluent.',
   profanation: 'Elles se sont retournées.',

@@ -493,6 +493,12 @@ function recevoir(e: Evenement): void {
       ui.nommer('', (partie.derniere && TEXTES.derniere.echos[e.ennemi]) || GRANDS[e.ennemi]!.entree); // son nom est déjà sur sa jauge
       ui.indiquer(e.ennemi === 'mere' ? 'mere' : 'brulure');
       break;
+    case 'ruee':
+      ui.nommer(TEXTES.ruee.titre, TEXTES.ruee.phrase);
+      break;
+    case 'rueeRompue':
+      ui.dire(TEXTES.ruee.rompue);
+      break;
     case 'mortGardien':
       if (e.ennemi === 'mere') ui.dire(TEXTES.mereVaincue);
       gel = 0.12;

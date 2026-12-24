@@ -109,7 +109,7 @@ describe('les étoiles', () => {
     const s = sauvegardeVide();
     expect(releverEtoiles(s, null)).toEqual([]);
     s.victoires = 1;
-    const n = nuit({ aube: true, temps: 300, vieMin: 0.6, profondeur: 6, evolutions: 3, accords: 1, felees: 1, armes: 1, coffrets: 6, ombres: 3400, quartier: 'gare', rue: 60, coupsDeRue: 0 });
+    const n = nuit({ aube: true, temps: 300, vieMin: 0.6, profondeur: 6, evolutions: 3, accords: 1, felees: 1, armes: 1, coffrets: 6, ombres: 8400, quartier: 'gare', rue: 60, coupsDeRue: 0 });
     const neuves = releverEtoiles(s, n).map((i) => etoile(i).nom);
     expect(neuves).toEqual(expect.arrayContaining(['Premier matin', 'D’un bon pas', 'Presque sans trembler', 'Au fond de la Nuit', 'À deux voix', 'Un seul outil', 'Un grand ménage', 'La rue s’en charge', 'Pied sûr']));
     expect(neuves).not.toContain('Une dernière goutte');
@@ -249,11 +249,13 @@ describe('la nuit blanche', () => {
     const p = aube();
     p.rester();
     const vies: number[] = [];
+    let vu: unknown = null;
     tenir(p, BLANCHE.premierGrand + BLANCHE.intervalle * 2.5, () => {
       if (p.ennemis.length > 50) p.ennemis = p.ennemis.filter((o) => o.maitre);
       const e = (p.gardien ?? p.mere)?.e;
       if (!e || e.maitre!.intouchable) return;
-      vies.push(e.vieMax / ENNEMIS[e.type].vie);
+      if (e !== vu) vies.push(e.vieMax / ENNEMIS[e.type].vie);
+      vu = e;
       p.blesser(e, 1e7, false);
     });
     expect(vies.length).toBeGreaterThanOrEqual(2);

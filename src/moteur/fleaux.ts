@@ -1,3 +1,4 @@
+import { NUEE } from '../donnees/ennemis';
 import { BOURDONS, MAREE, STATUES, TRAIN } from '../donnees/fleaux';
 import { JOUEUR } from '../donnees/lampiste';
 import type { Voie } from '../donnees/quartier';
@@ -179,7 +180,7 @@ export class Bourdons {
     const B = BOURDONS;
     for (const c of this.cloches) {
       if (c.repos > 0 || Math.hypot(c.x - e.x, c.y - e.y) > B.ecoute) continue;
-      c.entendu += e.type === 'rampant' ? 1 : 2;
+      c.entendu += e.petite ? NUEE.poids : e.type === 'rampant' ? 1 : 2;
       c.vibre = 1;
       if (c.entendu >= B.seuil) this.repondre(c);
     }

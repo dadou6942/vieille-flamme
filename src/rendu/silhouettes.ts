@@ -43,6 +43,43 @@ function rampant(c: Pinceau, p: number): void {
   trait(c, 2.4, -7, -5, -10 - o * 3, -8, -12 - o * 4, 0);
 }
 
+/** Une petite : une tête trop grosse, deux oreilles de tissu, et une traîne qui n'a pas fini de sortir des pavés. Elle va par bonds. */
+function petite(c: Pinceau, p: number): void {
+  const o = Math.sin(p * T);
+  const saut = Math.max(0, o) * 5;
+  const y = -saut;
+  const tasse = 1 - 0.12 * Math.max(0, -o);
+  // pattes
+  trait(c, 3, -3, -7 + y, -6 - o * 3, -3 + y * 0.6, -5 - o * 5, 0);
+  trait(c, 3, 5, -7 + y, 7 + o * 3, -3 + y * 0.6, 9 + o * 4, 0);
+  c.save();
+  c.translate(0, y);
+  c.scale(1 + (1 - tasse) * 0.7, tasse);
+  // corps et traîne
+  c.beginPath();
+  c.moveTo(9, -9);
+  c.quadraticCurveTo(6, -3, -2, -4);
+  c.quadraticCurveTo(-9, -3, -15 - o * 2, -5 + o * 2.4);
+  c.quadraticCurveTo(-13, -9, -18 - o * 1.5, -12 + o * 2);
+  c.quadraticCurveTo(-9, -13, -5, -19);
+  c.fill();
+  // tête
+  c.beginPath();
+  c.ellipse(4, -19, 11.5, 10, 0.12, 0, T);
+  c.fill();
+  // oreilles
+  for (const [x, l, t] of [[-3, 11, -0.55], [8, 9, 0.3]] as const) {
+    c.beginPath();
+    c.moveTo(x - 4, -24);
+    c.quadraticCurveTo(x + t * 6 - 2, -30 - l * 0.4, x + t * l - o * 1.6, -26 - l - o);
+    c.quadraticCurveTo(x + 4, -30, x + 4, -25);
+    c.fill();
+  }
+  // bras tendus
+  trait(c, 2.2, 6, -11, 14, -13 - o * 2, 19 + o * 1.5, -10 - o * 3);
+  c.restore();
+}
+
 /** Moucheur : un éteignoir pour tête, une robe de fumée. */
 function moucheur(c: Pinceau, p: number, inspire: boolean): void {
   const o = Math.sin(p * T);
@@ -424,6 +461,7 @@ export class Silhouettes {
   }
 
   readonly rampant = serie(8, (p) => cuire(48, 30, 23, 26, (c) => rampant(c, p)));
+  readonly petite = serie(6, (p) => cuire(48, 52, 22, 46, (c) => petite(c, p), 11));
   readonly moucheur = serie(6, (p) => cuire(44, 62, 22, 57, (c) => moucheur(c, p, false)));
   readonly moucheurInspire = serie(4, (p) => cuire(44, 62, 22, 57, (c) => moucheur(c, p, true)));
   readonly mime = serie(8, (p) => cuire(76, 92, 38, 88, (c) => mime(c, p, 1)));
@@ -591,6 +629,7 @@ export class Silhouettes {
   };
 
   /** Hauteur des yeux au-dessus du sol, et décalage vers l'avant. */
+  readonly regardPetite = { x: 7.5, y: -20 };
   readonly regard: Record<TypeEnnemi, { x: number; y: number }> = {
     rampant: { x: 12.5, y: -9 },
     moucheur: { x: 1.5, y: -25.5 },

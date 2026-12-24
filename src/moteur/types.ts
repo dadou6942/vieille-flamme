@@ -27,8 +27,12 @@ export interface Grand {
   readonly t: number;
   readonly duree: number;
   readonly phase: number;
-  /** Il sort des pavés : rien ne l'atteint encore. */
+  /** Il sort des pavés, ou se referme entre deux phases : rien ne l'atteint. */
   readonly intouchable: boolean;
+  /** Vie sous laquelle il ne peut pas tomber avant de s'être refermé. */
+  readonly plancher?: number;
+  /** Un écho n'est que le souvenir d'un gardien : il ne se referme pas entre deux phases. */
+  echo?: boolean;
   /** Il a disparu, pour un instant : sous les pavés, ou dans le ciel. */
   readonly cache?: boolean;
   /** 0 → 1 : à quel point il est sorti du sol. */
@@ -80,6 +84,10 @@ export interface Ennemi {
   lum: number;
   phase: number;
   taille: number;
+  /** Une petite : une part de Rôdeur, venue en grappe (voir NUEE). */
+  petite: boolean;
+  /** Sortie avec la ruée en cours. */
+  ruee: boolean;
   mort: boolean;
   /** Temps restant sous l'effet d'une cloche de Sonneur (s) : elle va plus vite. */
   hate: number;
@@ -253,7 +261,7 @@ export interface Fiole {
 export type Evenement =
   | { type: 'salve'; x: number; y: number }
   | { type: 'impact'; x: number; y: number }
-  | { type: 'mort'; x: number; y: number; ennemi: TypeEnnemi; taille: number }
+  | { type: 'mort'; x: number; y: number; ennemi: TypeEnnemi; taille: number; petite: boolean }
   | { type: 'touche'; perte: number; x: number; y: number; souffle: boolean }
   | { type: 'pare'; x: number; y: number }
   | { type: 'arret'; x: number; y: number }
@@ -279,6 +287,8 @@ export type Evenement =
   | { type: 'frisson'; x: number; y: number }
   | { type: 'pierre'; x: number; y: number; frappe: boolean }
   | { type: 'phase'; phase: number; x: number; y: number }
+  | { type: 'ruee'; x: number; y: number }
+  | { type: 'rueeRompue'; x: number; y: number; gouttes: number }
   | { type: 'mortGardien'; ennemi: TypeEnnemi; x: number; y: number }
   | { type: 'glas'; x: number; y: number; r: number }
   | { type: 'tend'; x: number; y: number }

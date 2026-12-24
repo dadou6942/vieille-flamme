@@ -43,7 +43,7 @@ export const talentsVides = (): RangsTalents => Object.fromEntries(IDS_TALENTS.m
 export const prixTalent = (id: IdTalent, r: RangsTalents): number | null => TALENTS[id].prix[r[id]] ?? null;
 
 /** Étincelles rapportées par une nuit, gagnée ou perdue. */
-export const ETINCELLES = { parLampe: 7, ombresPourUne: 40, parNiveau: 1, aube: 45, parProfondeur: 0.5 } as const;
+export const ETINCELLES = { parLampe: 7, ombresPourUne: 100, parNiveau: 1, aube: 45, parProfondeur: 0.5 } as const;
 
 /** Chaque aube ouvre une nuit plus profonde, plus dure et mieux payée. */
 export const PROFONDEUR = { vie: 0.3, debit: 0.12, degats: 0.15, raideur: 0.35 } as const;

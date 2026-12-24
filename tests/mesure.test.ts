@@ -41,7 +41,7 @@ it('la mesure joue jusqu’au bout, à chaque finesse, et rend au téléphone ce
   const lignes = (m as unknown as { lignes: string[] }).lignes;
   expect(lignes).toHaveLength(PALIERS.length);
   expect(lignes[1]).toContain('300 ombres (10×20) : 60 images/s');
-  expect(lignes[2]).toContain('combat à Cendrefond, 110 ombres et un gardien (10×20) : 60 images/s');
+  expect(lignes[2]).toContain('combat à Cendrefond, 180 ombres et un gardien (10×20) : 60 images/s');
   expect(lignes[2]).toContain('pire 17 ms');
   // chaque détail repart de zéro
   for (const [i, lieu] of [[3, 'Cendrefond'], [5, 'Noyelune']] as const) {

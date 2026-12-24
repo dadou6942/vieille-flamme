@@ -260,10 +260,31 @@ describe('le Veilleur Creux', () => {
   it('vaincu, il laisse venir l’aube', () => {
     const p = combat();
     laisser(p, VEILLEUR.entree + 0.1);
-    p.blesser(p.gardien!.e, 1e9, true);
+    const g = p.gardien!;
+    // d'une phase à l'autre il se referme, et rien ne l'atteint : un seul coup, même énorme, ne suffit pas
+    for (const phase of [2, 3]) {
+      p.blesser(g.e, 1e9, true);
+      expect(g.e.vie).toBeCloseTo(g.e.vieMax * VEILLEUR.phases[phase - 2]!);
+      expect(g.intouchable).toBe(true);
+      while (g.intouchable) p.avancer(PAS, ARRET);
+      expect(g.phase).toBe(phase);
+      expect(p.ennemis.some((e) => e.petite)).toBe(true);
+    }
+    p.blesser(g.e, 1e9, true);
     p.avancer(PAS, ARRET);
     expect(p.phase).toBe('victoire');
-    expect(p.relever().map((e) => e.type)).toEqual(expect.arrayContaining(['mortGardien', 'victoire']));
+    expect(p.relever().map((e) => e.type)).toEqual(expect.arrayContaining(['phase', 'mortGardien', 'victoire']));
+  });
+
+  it('a l’ombre plus grande quand la flamme est plus forte', () => {
+    const vie = (evoluees: IdArme[]): number => {
+      const p = nuitVide();
+      for (const id of evoluees) p.niveaux[id] = 6;
+      return p.appelerGardien().e.vieMax;
+    };
+    expect(vie(['lanterne'])).toBeGreaterThan(vie([]));
+    expect(vie(['lanterne', 'cloche'])).toBeGreaterThan(vie(['lanterne']) * 1.3);
+    expect(vie(['lanterne', 'cloche', 'perche', 'chien', 'cierges'])).toBeGreaterThan(0);
   });
 
   it('une marque ne touche que ce qu’elle couvre', () => {

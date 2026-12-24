@@ -261,7 +261,7 @@ export class Son {
         break;
       case 'mort':
         if (t - this.dernierImpact < 0.03) return;
-        this.note(e.ennemi === 'rampant' ? 150 : 95, 'triangle', 0.09, 0.3, 0, 0.3, 0.4);
+        this.note(e.petite ? 215 : e.ennemi === 'rampant' ? 150 : 95, 'triangle', e.petite ? 0.055 : 0.09, 0.3, 0, 0.3, 0.4);
         break;
       case 'cire': {
         if (t - this.derniereCire < 0.045) return;
@@ -408,6 +408,16 @@ export class Son {
       case 'plongeon':
         this.souffle('lowpass', 2200, 110, 0.42, 1);
         [196, 155.56, 110].forEach((f, i) => this.note(f, 'sine', 0.12, 0.4, i * 0.12, 0.3, 0.7));
+        break;
+      case 'ruee':
+        // mille petits pas, et un cor étouffé
+        this.souffle('lowpass', 90, 420, 0.34, 3.2, true);
+        for (let i = 0; i < 14; i++) this.note(62 + (i % 3) * 7, 'triangle', 0.05 + i * 0.006, 0.12, 0.2 + i * 0.19, 0.2, 0.5);
+        this.note(98, 'sawtooth', 0.05, 2.4, 0, 0.7);
+        this.note(146.83, 'sawtooth', 0.03, 2.2, 0.12, 0.7);
+        break;
+      case 'rueeRompue':
+        [392, 523.25, 659.26, 783.99].forEach((f, i) => this.note(f, 'triangle', 0.09, 1.1, i * 0.07, 0.7));
         break;
       case 'phase':
         this.cloche(116.54, 0.2);

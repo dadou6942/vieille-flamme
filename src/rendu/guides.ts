@@ -3,10 +3,11 @@ import { ecarter, type Appui, type Vue } from './reperes';
 
 const T = Math.PI * 2;
 /** Ce qu'un médaillon annonce, hors de l'écran. */
-export type But = 'lampe' | 'coffre' | 'ami' | 'cloche' | 'grand';
+export type But = 'lampe' | 'coffre' | 'ami' | 'cloche' | 'grand' | 'foule';
 
 const TONS: Record<But, readonly [bord: string, dessin: string]> = {
   lampe: [FROID, '#e6eeff'], coffre: [AMBRE, AMBRE_CLAIR], ami: [AMBRE, AMBRE_CLAIR], cloche: [NUIT, NUIT_CLAIRE], grand: [NUIT, NUIT_CLAIRE],
+  foule: [NUIT, NUIT_CLAIRE],
 };
 
 const DESSINS: Record<But, (c: Pinceau, t: number) => void> = {
@@ -74,6 +75,15 @@ const DESSINS: Record<But, (c: Pinceau, t: number) => void> = {
       c.moveTo(s * 1.4, 1.6);
       c.quadraticCurveTo(s * 4, -4.4, s * 7.6, -4.6);
       c.quadraticCurveTo(s * 7, 2.4, s * 1.4, 1.6);
+    }
+    c.fill();
+  },
+  // des yeux, beaucoup d'yeux
+  foule(c) {
+    c.beginPath();
+    for (const [x, y, r] of [[-5.4, -4.6, 1.5], [-1.8, -4.6, 1.5], [3, -5.6, 1.2], [6, -5.6, 1.2], [-8, 1.2, 1.2], [-5.2, 1.2, 1.2], [0, 1, 1.7], [4, 1, 1.7], [-3.6, 6.6, 1.3], [-0.6, 6.6, 1.3], [4.6, 6, 1.1], [7, 6, 1.1]] as const) {
+      c.moveTo(x + r, y);
+      c.arc(x, y, r, 0, T);
     }
     c.fill();
   },

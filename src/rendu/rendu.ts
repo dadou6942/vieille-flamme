@@ -1,5 +1,5 @@
 import { NIVEAU_EVOLUE, PERCHE } from '../donnees/armes';
-import { ENNEMIS, MIME, MOUCHEUR, VEUVE, type TypeEnnemi } from '../donnees/ennemis';
+import { ENNEMIS, MIME, MOUCHEUR, RUEE, VEUVE, type TypeEnnemi } from '../donnees/ennemis';
 import { MARCHAND, PROCESSION } from '../donnees/rencontres';
 import { COFFRET, JOUEUR } from '../donnees/lampiste';
 import { DERNIERE } from '../donnees/derniere';
@@ -372,8 +372,8 @@ export class Rendu {
     const j = p.joueur;
     switch (e.type) {
       case 'mort': {
-        const gros = POIDS[e.ennemi];
-        this.restes.naitre(this.imageDe({ type: e.ennemi, etat: 'marche', phase: Math.random(), t: 0 } as Ennemi), e.x, e.y, e.x > j.x ? -1 : 1, e.taille, e.x - j.x, e.y - j.y, 20 / gros + 6, 0.5 + 0.12 * gros);
+        const gros = e.petite ? 0.6 : POIDS[e.ennemi];
+        this.restes.naitre(this.imageDe({ type: e.ennemi, petite: e.petite, etat: 'marche', phase: Math.random(), t: 0 } as Ennemi), e.x, e.y, e.x > j.x ? -1 : 1, e.taille, e.x - j.x, e.y - j.y, 20 / gros + 6, 0.5 + 0.12 * gros);
         P.gerbe('encre', e.x, e.y - 6, 2 * gros, 60 * gros, 0.5, 9 * gros * e.taille);
         P.gerbe('braise', e.x, e.y - 8, 4 * gros, 90, 0.7, 3.4);
         E.tacher(e.x, e.y, 13 + 8 * gros);
@@ -464,7 +464,24 @@ export class Rendu {
         break;
       case 'phase':
         P.gerbe('froid', e.x, e.y - 80, 50, 320, 1, 6);
+        P.gerbe('encre', e.x, e.y - 20, 18, 170, 1.1, 22);
+        for (const [r, t] of [[90, 0.6], [170, 1], [260, 1.5]] as const) E.naitre('anneau', e.x, e.y - 20, r, t, 'froid');
+        this.courber(e.x, e.y - 40, 300, 0.8, 9);
         this.secouer(7);
+        break;
+      case 'ruee':
+        for (let i = 0; i < 26; i++) {
+          // des lambeaux de nuit arrivent de ce côté-là
+          const t = Math.random() * 0.75 + 0.1;
+          P.gerbe('encre', melanger(j.x, e.x, t) + (Math.random() - 0.5) * 220, melanger(j.y, e.y, t) + (Math.random() - 0.5) * 220, 1, 40, 1.3, 14);
+        }
+        this.secouer(5);
+        break;
+      case 'rueeRompue':
+        for (const [r, t] of [[140, 0.5], [300, 0.9], [480, 1.3]] as const) E.naitre('anneau', e.x, e.y, r, t);
+        E.naitre('rayons', e.x, e.y - 10, 260, 0.8);
+        this.courber(e.x, e.y - 10, 380, 0.8, 8);
+        this.illuminer(0.5);
         break;
       case 'fracas':
         P.gerbe('encre', e.x, e.y, 10, e.r * 1.6, 0.6, 15);
@@ -587,7 +604,9 @@ export class Rendu {
 
     this.apaisee = p.apaisee;
     const v = p.gardien ?? p.mere;
-    this.entree = v?.geste === 'entree' ? 0.06 + 0.94 * borner(v.t / (v.duree * 0.75), 0, 1) ** 0.6 : (v?.leve ?? 1);
+    this.entree = v?.geste === 'entree' ? 0.06 + 0.94 * borner(v.t / (v.duree * 0.75), 0, 1) ** 0.6
+      : v?.geste === 'releve' ? 1 - 0.5 * Math.sin(borner(v.t / v.duree, 0, 1) * Math.PI) ** 0.7 // il se referme, puis se redresse
+      : (v?.leve ?? 1);
     if (gl) {
       gl.temps += dt;
       gl.etape('');
@@ -1160,8 +1179,8 @@ export class Rendu {
   private imageDe(e: Ennemi): Image {
     const t = this.horloge;
     if (e.type === 'rampant') {
-      const s = this.sil.rampant;
-      return s[Math.floor(((t * 1.5 + e.phase) % 1) * s.length)]!;
+      const s = e.petite ? this.sil.petite : this.sil.rampant;
+      return s[Math.floor(((t * (e.petite ? 2.1 : 1.5) + e.phase) % 1) * s.length)]!;
     }
     if (e.type === 'moucheur') {
       const s = e.etat === 'inspire' || e.etat === 'fonce' ? this.sil.moucheurInspire : this.sil.moucheur;
@@ -1410,7 +1429,7 @@ export class Rendu {
       const y = melanger(e.oy, e.y, alpha);
       const place = GABARIT[e.type];
       if (!this.visible(x - place.l, y - place.h, place.l * 2, place.h + 10)) continue;
-      const g = this.sil.regard[e.type];
+      const g = e.petite ? this.sil.regardPetite : this.sil.regard[e.type];
       const sens = e.dirX < -0.05 ? -1 : 1;
       const bat = (this.horloge * 0.35 + e.phase * 3) % 1;
       const paupiere = bat < 0.035 ? 0.1 : 1;
@@ -1855,6 +1874,8 @@ export class Rendu {
     const porte = procession?.coffret ? procession.file[PROCESSION.rang]! : null;
     if (porte?.la && !procession!.efface && Math.hypot(porte.x - jx, porte.y - jy) < MARCHAND.lueur) guide('coffre', porte.x, porte.y, 0.95);
     if (p.apaisee) guide('lampe', DERNIERE.poteau.x, DERNIERE.poteau.y, 1, true);
+    const { ruee } = p;
+    if (ruee && ruee.t > -RUEE.preavis && ruee.t < RUEE.duree) guide('foule', jx + Math.cos(ruee.angle) * 700, jy + Math.sin(ruee.angle) * 700, 1, true);
     const grand = p.gardien ?? p.mere;
     if (grand && !grand.e.mort) guide('grand', grand.e.x, grand.e.y, 1, true);
     for (const e of p.ennemis) if (e.type === 'sonneur' && e.etat !== 'emerge' && Math.hypot(e.x - jx, e.y - jy) < 640) guide('cloche', e.x, e.y - 30, 0.95);

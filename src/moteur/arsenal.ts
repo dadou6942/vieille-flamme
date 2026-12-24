@@ -100,6 +100,9 @@ export class Arsenal {
       return;
     }
     this.attente.lanterne = L.delai / stats.cadence;
+    // la foule ne sert pas de bouclier à un grand : une braise sur deux ou trois est pour lui
+    const grand = L.braises > 1 ? cibles.findIndex((c) => c.e.maitre) : -1;
+    if (grand >= L.braises) cibles.splice(L.braises - 1, 0, cibles.splice(grand, 1)[0]!);
     const base = Math.atan2(cibles[0]!.e.y - j.y, cibles[0]!.e.x - j.x);
     for (let k = 0; k < L.braises; k++) {
       const c = cibles[k];
@@ -148,6 +151,7 @@ export class Arsenal {
           b.perces.add(e.id);
           return false;
         }
+        if (e.petite && e.mort) return false; // une petite n'arrête pas une braise
         b.reste = 0;
         return true;
       });

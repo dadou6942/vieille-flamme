@@ -24,12 +24,12 @@ interface Palier {
  */
 export const PALIERS: readonly Palier[] = [
   { scene: 'foule', quartier: 'cendres', ombres: 20, finesse: 0, duree: 4 }, { scene: 'foule', quartier: 'cendres', ombres: 300, finesse: 0, duree: 5 },
-  { scene: 'combat', quartier: 'cendres', ombres: 110, finesse: 0, duree: 7 }, { scene: 'combat', quartier: 'cendres', ombres: 110, finesse: 0, duree: 3, etapes: true },
-  { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 0, duree: 7 }, { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 0, duree: 3, etapes: true },
-  { scene: 'combat', quartier: 'canaux', ombres: 110, finesse: 1, duree: 4 },
+  { scene: 'combat', quartier: 'cendres', ombres: 180, finesse: 0, duree: 7 }, { scene: 'combat', quartier: 'cendres', ombres: 180, finesse: 0, duree: 3, etapes: true },
+  { scene: 'combat', quartier: 'canaux', ombres: 180, finesse: 0, duree: 7 }, { scene: 'combat', quartier: 'canaux', ombres: 180, finesse: 0, duree: 3, etapes: true },
+  { scene: 'combat', quartier: 'canaux', ombres: 180, finesse: 1, duree: 4 },
 ];
 
-/** Qui se presse dans un combat : une ombre sur trois n'est pas une Rampante. */
+/** Qui se presse dans un combat, en plus des petites : une ombre sur trois n'est pas un Rôdeur. */
 const MELEE: readonly TypeEnnemi[] = ['rampant', 'rampant', 'moucheur', 'rampant', 'jumelle', 'rampant', 'veuve', 'rampant', 'rampant', 'sonneur', 'rampant', 'moucheur', 'rampant', 'ancien', 'rampant', 'porteur'];
 
 /** Ce que l'écran annonce : de quoi comprendre une bande vide ou une image étirée. */
@@ -120,9 +120,10 @@ export class Mesure {
       const i = this.nees++;
       const a = i * 2.4;
       const d = 110 + ((i * 37) % 330);
-      const type = P.scene === 'foule' ? (i % 9 ? 'rampant' : 'moucheur') : MELEE[i % MELEE.length]!;
       const { x, y } = p.placeLibre(p.joueur.x + Math.cos(a) * d, p.joueur.y + Math.sin(a) * d, 12);
-      p.faireNaitre(type, x, y);
+      // comme dans une vraie nuit : deux petites pour une grande
+      if (P.scene === 'combat' && i % 3) p.naitrePetite(x, y);
+      else p.faireNaitre(P.scene === 'combat' ? MELEE[(i / 3) % MELEE.length]! : i % 9 ? 'rampant' : 'moucheur', x, y);
     }
   }
 

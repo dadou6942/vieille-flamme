@@ -118,7 +118,7 @@ export const IDS_OBJETS = Object.keys(OBJETS) as IdObjet[];
 export const OBJETS_CONFIES: readonly IdObjet[] = ['capuche', 'tablier', 'cle', 'alliance'];
 
 /** Temps entre deux arrêts de la Montre (s), et ombres dissipées pour que le Tablier rende de la vie. */
-export const POUVOIRS = { arret: 25, moisson: 50, ressac: { rayon: 135, recul: 340, degats: 18 } } as const;
+export const POUVOIRS = { arret: 25, moisson: 120, ressac: { rayon: 135, recul: 340, degats: 18 } } as const;
 
 const pc = (v: number): string => `${Math.round(v * 100)} %`;
 const s = (v: number): string => `${String(v).replace('.', ',')} s`;

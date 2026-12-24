@@ -26,18 +26,20 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 14. Le mouvement | Un héros articulé et son écharpe, des ombres qui brûlent en mourant, un temps propre à chaque quartier, des oiseaux qui s’envolent | En ligne (1.6) |
 | 15. La finition | Une nuit interrompue se reprend, un vrai chargement, des passages d’un lieu à l’autre, une icône peinte, les licences, une image pour les liens | En ligne (2.0) |
 | 16. La vitesse | La même image pour deux à trois fois moins de travail, une finesse qui suit le téléphone et s’en souvient, une mesure qui dit où part le temps | En ligne (2.1) |
+| 17. La foule | Deux fois plus d’ombres dans la rue, une ruée annoncée, un gardien qui tient tête aux armes évoluées | En ligne (2.2) |
 
 ## Jouer
 
 - **Glisser** le pouce n’importe où : marcher. **Lâcher** : s’arrêter, et rien d’autre.
 - Les armes frappent seules. Le fil clair autour du personnage est leur portée.
 - **Rallumer les cinq lampes** en restant dans leur cercle, même sans bouger. On peut en sortir et y revenir, rien n’est perdu.
-- **Vaincre le gardien**, qui vient à la cinquième : à Cendrefond, c’est Cœur-Creux. Ses coups s’annoncent au sol, et la lumière d’une lampe allumée le brûle.
+- **Vaincre le gardien**, qui vient à la cinquième : à Cendrefond, c’est Cœur-Creux. Ses coups s’annoncent au sol, et la lumière d’une lampe allumée le brûle. Entre deux phases il se referme un instant, et rien ne l’atteint.
 - **Ramasser les gouttes** : barre pleine, une amélioration à choisir parmi trois. On porte trois armes et trois objets.
 - **Faire évoluer une arme** : au niveau 5, avec l’objet qui lui répond. La carte dit lequel.
 - **Ouvrir les coffres** : trois par nuit, signalés par une lueur dorée. Chacun renferme une, deux ou trois flammes : autant de cartes à prendre.
 - **Combiner deux armes** : deux armes évoluées, portées ensemble, en réveillent une troisième.
 - **Accepter un pacte**, ou non : un gros avantage, un vrai prix, écrits tous les deux sur la carte.
+- **Tenir bon devant la ruée** : après la deuxième et la quatrième lampe, une foule arrive d’un seul côté. Un médaillon plein d’yeux dit lequel. Rompue, elle rend d’un coup toutes les gouttes laissées par terre.
 - **Marcher sur une fiole d’huile** : tout s’embrase autour. Il y en a une près de chaque lampe, et les gros ennemis en lâchent.
 
 À partir de la deuxième nuit, les cinq lampes changent de place, et l’on croise du monde :
@@ -134,7 +136,7 @@ Les règles actuelles :
 - **Une première version des talents dès maintenant**, alors qu’elle était prévue à l’étape 3 : sans rien à gagner d’une nuit à l’autre, on ne relançait pas. L’équipement à raretés et les habitants sont venus à l’étape 3.
 - **On gagne toujours quelque chose.** Une nuit perdue, ou abandonnée, rapporte ses lucioles et ses lampes. L’écran de fin dit ce que la suivante peut ouvrir. Rien ne s’achète autrement qu’en jouant, rien ne fait attendre.
 - **La première nuit n’est pas faite pour être gagnée à coup sûr.** Sans talent, le pilote `curieux` voit l’aube entre une fois sur six et une fois sur deux, selon l’arme de départ ; avec deux rangs partout, 12 fois sur 12.
-- **La cinquième lampe ne termine rien, elle réveille.** Le gardien a une vie fixe : arriver tôt est possible, mais on y arrive moins armé.
+- **La cinquième lampe ne termine rien, elle réveille.** Arriver tôt au gardien est possible, mais on y arrive moins armé.
 - **Tous les coups du gardien sont marqués au sol avant de tomber**, et un test l’exige. L’attirer près d’une lampe allumée lui fait perdre moitié plus de vie : les lampes servent encore à la fin.
 - **La Pleureuse est lente, ses larmes aussi.** La lumière d’une lampe qu’on tient les sèche, pour ne jamais retrouver le défaut du deuxième essai.
 - **La Grande Flambée est devenue la cloche**, une arme à part entière. Le bronze résonne dans les grands corps creux : le Géant et Cœur-Creux en souffrent davantage.
@@ -233,7 +235,7 @@ Mesurée sur un iPhone, la 2.0.1 ne tenait que 37 images par seconde en pleine q
 - **La finesse suit le téléphone** (`rendu/finesse.ts`). Cinq crans, de 2,2 à 1,2 pixels par point. Si l’image traîne franchement, ou un peu mais longtemps, le jeu va droit au cran qu’il faut, puis vérifie que cela a servi : un téléphone en économie d’énergie, bridé à 30 images, garde sa belle image. Le début d’une nuit ne compte pas, la carte graphique met un moment à reprendre son allure. Le cran qui tient est retenu ; quand tout va bien, on en regagne un entre deux nuits, là où rien ne se voit, et une nouvelle version repart du plus beau.
 - **Tout se prépare d’avance** (`rendu/atelier.ts`). Jusqu’à la 2.1.1, la première ombre de chaque sorte, le gardien, la première lampe allumée ou la première marée demandaient d’un coup un dessin, un envoi ou un programme à la carte graphique : l’image s’arrêtait un instant, deux cents fois par nuit pour les plus petits envois. C’est maintenant fait par petites parts, à l’accueil puis dans les deux premières secondes. Sur une nuit entière à Noyelune, rejouée sur ordinateur, l’image la plus lente coûtait quatre fois l’ordinaire ; dans les cinq quartiers, la pire en coûte maintenant une fois et demie. Un test fait venir toutes les ombres à la fois et compte ce qu’on demande encore à la carte.
 - **Le jeu ne se fige plus à chaque coup.** Un arrêt sur image d’un vingtième de seconde accompagnait chaque coup reçu, chaque embrasement et la chute de chaque Géant : une centaine par nuit, jusqu’à une demi-seconde en trois secondes de mêlée. C’était voulu, et on croyait le téléphone à la peine. Il n’en reste que pour la chute d’un gardien et la renaissance. Après une carte choisie, le jeu reprend aussi son allure deux fois plus vite.
-- **La mesure ressemble à une vraie nuit.** Trois cents ombres sur une rue vide ne disaient rien de ce qu’on ressentait : elle joue maintenant deux combats, à Cendrefond et au bord de l’eau à Noyelune, avec le gardien, quatre lampes allumées, cinq armes au plus fort et cent dix ombres de toutes sortes qui tombent et renaissent. Comparés à cinq nuits jouées par le pilote, ils pèsent à peu près autant que leurs passages les plus chargés. Et le jeu retient les pires accrocs des vraies parties, avec le lieu, l’heure, la part de notre propre calcul et ce qui venait d’arriver (une ombre tombée, une carte choisie, un retour dans le jeu) : le texte copié les raconte.
+- **La mesure ressemble à une vraie nuit.** Trois cents ombres sur une rue vide ne disaient rien de ce qu’on ressentait : elle joue maintenant deux combats, à Cendrefond et au bord de l’eau à Noyelune, avec le gardien, quatre lampes allumées, cinq armes au plus fort et cent quatre-vingts ombres de toutes sortes qui tombent et renaissent. Comparés à cinq nuits jouées par le pilote, ils pèsent à peu près autant que leurs passages les plus chargés. Et le jeu retient les pires accrocs des vraies parties, avec le lieu, l’heure, la part de notre propre calcul et ce qui venait d’arriver (une ombre tombée, une carte choisie, un retour dans le jeu) : le texte copié les raconte.
 - **Peindre moins, à image égale.** Un combat à Cendrefond, sur iPhone, ne tenait que 53 images par seconde à pleine finesse. Trois surfaces se peignaient pour rien : le sol, deux fois (les pavés, puis leurs nuances ; un seul geste maintenant) ; le sol encore, sous les maisons ; et le vide autour des silhouettes, qui n’occupent qu’un tiers de leur rectangle (`rendu/gl/contour.ts` les découpe en quatre tranches). La scène couvrait quatre fois l'écran, elle le couvre deux fois et quart.
 - **La bonne rue, au bon moment.** L’accueil préparait toujours Cendrefond, même pour qui descend à Noyelune : tout était à refaire en début de nuit. Il prépare maintenant le quartier choisi. Une nuit reprise se prépare aussi pendant la pause, qui ne repeint presque rien et n'avançait donc pas. Et les notes de la boîte à musique se calculent au chargement : le premier toucher, celui qui lance la nuit, arrêtait l'image un tiers de seconde.
 - **Une piste écartée.** Calculer les ondes de choc dans une petite carte au lieu de chaque pixel : aucun gain mesuré, retiré.
@@ -275,7 +277,7 @@ Une fois la rue éclairée, les menus faisaient pauvre : des icônes au trait bl
 
 ### La nuit s’épaissit
 
-- **La première nuit n’a pas bougé** : mêmes lampes, mêmes ombres, même difficulté. La suite arrive par étapes : les lampes qui changent, les rencontres et le Crieur à la deuxième nuit, les Sœurs et la Grande Pleureuse à la troisième, le Porte-ombres à la quatrième.
+- **La première nuit n’a pas bougé** à cette étape : mêmes lampes, mêmes ombres, même difficulté. La suite arrive par étapes : les lampes qui changent, les rencontres et le Crieur à la deuxième nuit, les Sœurs et la Grande Pleureuse à la troisième, le Porte-ombres à la quatrième.
 - **Les nouvelles ombres remplacent, elles ne s’ajoutent pas.** Chacune prend la place d’une partie de la foule : la nuit change, sa dureté non. Le pilote `curieux` voit l’aube aussi souvent qu’avant.
 - **Quinze emplacements pour cinq lampes**, tirés avec un écart minimum entre eux : jamais deux lampes voisines, jamais une lampe au départ.
 - **Tout ce qui frappe s’annonce.** Le fil des Sœurs montre la bande qu’il va couper, le Crieur lève sa cloche, la Grande Pleureuse marque le sol. Le fil ne balaie jamais qui tient une lampe : ce serait retrouver le défaut du deuxième essai.
@@ -284,6 +286,18 @@ Une fois la rue éclairée, les menus faisaient pauvre : des icônes au trait bl
 - **Un seul pacte à la fois**, trois par nuit au plus, et jamais à la place d’une évolution prête.
 - **Le Chien reste près de toi** : il fond hors du cercle. C’est une arme pour qui avance.
 - **Le Souffle de feu part là où l’on marche**, donc souvent là où l’ombre n’est pas encore. Il laisse un feu bref sur les pavés, pour que ce qui poursuit le traverse ; sans cela, il ne servait qu’à ceux qui foncent.
+
+### La foule
+
+En rejouant des centaines de nuits simulées pour un bilan du jeu, trois défauts de fond sont apparus. La rue était presque vide : 20 à 30 ombres à l’écran, là où le genre vit de la foule. Le danger culminait à la quatrième minute, puis disparaissait. Et le gardien tombait en 14 secondes devant des armes évoluées.
+
+- **Les petites** (`NUEE`, dans `donnees/ennemis.ts`). Passé la première minute, un Rôdeur sur deux est une grappe de quatre à six petites, avec chacune un quart de sa vie et peu de gouttes. On en voit 50 à 70 à l’écran, 150 dans les pires moments. Les autres ombres viennent en même nombre qu’avant.
+- **La foule n’est pas la dureté.** La morsure d’une petite est faible et ne laisse qu’un court répit : avec le répit d’avant, elles auraient servi de bouclier contre les vraies. Pilotes à l’appui, chaque profil voit l’aube aussi souvent qu’avant, première nuit comprise.
+- **Elles ne servent de mur à personne.** Une braise traverse une petite qu’elle vient de dissiper, et la Petite lampe garde toujours une braise pour le gardien.
+- **La ruée** (`RUEE`) arrive quand la rue vient de se vider, après la deuxième et la quatrième lampe. La toute première nuit n’a que la seconde. On peut la fuir : au bout de quarante-cinq secondes, elle s’éparpille, sans rien rendre.
+- **Plus la flamme est forte, plus son ombre est grande** (`GARDIEN`). La vie du gardien suit le nombre d’armes évoluées : 30 à 45 secondes de combat pour une partie bien menée, et presque rien de changé pour qui n’a rien fait évoluer. Entre deux phases il se referme deux secondes : aucune arme ne saute plus une phase entière.
+- **Les échos de la dernière nuit ne se referment pas** et gardent leur vie. Avec la règle des vrais gardiens, le pilote ne voyait plus jamais le jour.
+- **Ce qui comptait les morts a suivi** : lucioles, Tablier de cuir, cloches de Tombeglas, feux follets, et le défi « Un grand ménage » (8 000 ombres au lieu de 3 000 ; qui l’avait réussi le garde).
 
 ### Les quartiers
 

@@ -122,7 +122,7 @@ export class Interface {
   private ici: Lieu | null = null;
   /** Où le doigt a laissé l'écran quand il a tourné la page (px). */
   private laisse = 0;
-  private dernier = { v: -1, c: -1, n: -1, l: -1, t: -1, g: -1, basse: false };
+  private dernier = { v: -1, c: -1, n: -1, l: -1, t: -1, g: -1, basse: false, ferme: false };
   private finIndice = 0;
   private finLieu = 0;
   private file: { texte: string; conseil: boolean }[] = [];
@@ -795,9 +795,10 @@ export class Interface {
   entrerEnJeu(): void {
     this.fermer();
     this.hud.hidden = false;
-    this.dernier = { v: -1, c: -1, n: -1, l: -1, t: -1, g: -1, basse: false };
+    this.dernier = { v: -1, c: -1, n: -1, l: -1, t: -1, g: -1, basse: false, ferme: false };
     this.vie.classList.remove('basse');
     this.gardien.hidden = true;
+    this.gardien.classList.remove('ferme');
   }
 
   /** La nuit est finie : on laisse voir la scène avant le bilan. */
@@ -842,6 +843,7 @@ export class Interface {
     }
     const grand = p.gardien ?? p.mere;
     const g = grand ? Math.max(0, Math.ceil((100 * grand.e.vie) / grand.e.vieMax)) : -1;
+    if (d.ferme !== (grand?.geste === 'releve')) this.gardien.classList.toggle('ferme', (d.ferme = grand?.geste === 'releve'));
     if (g !== d.g) {
       if (grand && d.g < 0) {
         const { nom } = GRANDS[grand.e.type]!;

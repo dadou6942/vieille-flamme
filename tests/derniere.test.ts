@@ -33,9 +33,14 @@ const allumer = (p: Partie, i: number): Evenement[] => {
 /** Il se tait d'un coup : on ne teste pas ici le combat. */
 const vaincre = (p: Partie): Evenement[] => {
   const g = p.gardien!;
-  passer(p, 6, () => !g.intouchable);
-  p.blesser(g.e, 1e9, true);
-  return passer(p, 0.1);
+  const vus: Evenement[] = [];
+  // une phase après l'autre : il se referme entre deux
+  for (let i = 0; i < 3 && !g.e.mort; i++) {
+    p.vie = p.stats.vieMax;
+    vus.push(...passer(p, 6, () => !g.intouchable));
+    p.blesser(g.e, 1e9, true);
+  }
+  return [...vus, ...passer(p, 0.1)];
 };
 
 describe('la Grand-Place', () => {

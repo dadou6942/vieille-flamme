@@ -307,7 +307,7 @@ test('la cinquième lampe fait venir le Veilleur, et sa fin fait venir l’aube'
     p.cireRecue = 0;
     if (p.gardien && !p.gardien.intouchable) p.blesser(p.gardien.e, 1e9, true);
     return p.phase;
-  }), { timeout: 8000 }).toBe('victoire');
+  }), { timeout: 30_000 }).toBe('victoire'); // il se referme deux fois avant de céder
   await expect(page.getByRole('heading', { name: 'L’aube' })).toBeVisible({ timeout: 9000 });
   await expect(page.getByText(/lucioles rapportées/)).toBeVisible();
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('dernier-lampiste')!));
@@ -456,10 +456,10 @@ test('la mesure joue de vrais combats, puis rend son texte ; on l’arrête quan
   await page.getByRole('button', { name: 'Arrêter' }).tap();
   await expect(page.getByRole('button', { name: 'Entrer dans la Nuit' })).toBeVisible();
   await mesurer();
-  await expect(page.locator('.mesurage')).toContainText('110 ombres', { timeout: 20_000 });
+  await expect(page.locator('.mesurage')).toContainText('180 ombres', { timeout: 20_000 });
   const texte = page.locator('.resultat pre');
   await expect(texte).toContainText('MESURE de Noctambre', { timeout: 45_000 });
-  await expect(texte).toContainText(/combat à Noyelune, 110 ombres et un gardien \(\d+×\d+\) : \d+ images\/s/);
+  await expect(texte).toContainText(/combat à Noyelune, 180 ombres et un gardien \(\d+×\d+\) : \d+ images\/s/);
   await expect(texte).toContainText('en jeu depuis le lancement');
 });
 
@@ -592,7 +592,7 @@ test('après l’aube, on peut rester dehors, et le temps tenu se retient', asyn
     p.vie = p.stats.vieMax;
     if (p.gardien && !p.gardien.intouchable) p.blesser(p.gardien.e, 1e9, true);
     return p.phase;
-  }), { timeout: 8000 }).toBe('victoire');
+  }), { timeout: 30_000 }).toBe('victoire'); // il se referme deux fois avant de céder
   await page.getByRole('button', { name: /^Mode sans fin/ }).tap({ timeout: 9000 });
   await expect(page.getByText('Mode sans fin')).toBeVisible();
   await expect.poll(async () => (await lire(page)).phase).toBe('jeu');

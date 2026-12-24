@@ -147,6 +147,42 @@ export const MERE = {
   filles: { nombre: 2, duree: 1.2, maximum: 4 },
 } as const;
 
+/**
+ * La foule. La plupart des Rôdeurs ne viennent pas seuls : ils arrivent par grappes de petites, à peine formées.
+ * Une petite n'a qu'une part de la vie, des gouttes et de la morsure d'un Rôdeur, et son coup ne laisse qu'un court répit :
+ * la rue est pleine, sans que la nuit soit plus dure.
+ */
+export const NUEE = {
+  /** Chance qu'un Rôdeur soit une grappe : nulle au tout début, quand une arme ne touche qu'une ombre à la fois. */
+  debut: 30, plein: 190, chance: 0.62,
+  nombre: [4, 6],
+  /** Part de vie, chance de laisser une goutte, part de morsure, et répit que laisse un coup (s). */
+  vie: 0.28, goutte: 0.12, morsure: 0.4, repit: 0.4,
+  taille: [0.56, 0.72], vitesse: [1.02, 1.24],
+  /** Écart entre elles, à la sortie des pavés. */
+  ecart: 34,
+  /** Ce que vaut leur mort pour ce qui compte les morts : cloches tombées, feux follets. */
+  poids: 0.35,
+} as const;
+
+/**
+ * La ruée : quand la rue vient de se vider, une foule arrive d'un seul côté. Elle s'annonce, on peut l'attendre ou la fuir.
+ * Rompue, elle rend d'un coup toutes les gouttes laissées par terre.
+ */
+export const RUEE = {
+  /** Après ces lampes-là. La toute première nuit n'en a qu'une. */
+  lampes: [2, 4],
+  /** Temps après la lampe, préavis, et temps qu'elle met à sortir (s). */
+  attente: 7, preavis: 3, duree: 5,
+  nombre: { 2: 40, 4: 62 } as Record<number, number>,
+  /** Part de vrais Rôdeurs parmi les petites. */
+  grandes: 0.16,
+  /** Demi-ouverture du front (rad), et distance. */
+  front: 0.62, distance: [330, 520],
+  /** Part à dissiper pour la rompre, et temps au bout duquel elle s'éparpille (s). */
+  rompre: 0.85, oubli: 45,
+} as const;
+
 /** Endurcissement des ombres : vie × (1 + parMinute × minutes + parReverbere × allumés). */
 export const ENDURCISSEMENT = { parMinute: 0.3, parReverbere: 0.15 } as const;
 
@@ -171,6 +207,16 @@ export const VEILLEUR = {
   suie: { nombre: [3, 4, 6], rayon: 50, preavis: 1.15, intervalle: 0.42, degats: 13 },
   creux: { rayon: 190, preavis: 2.1, attraction: 42, degats: 24 },
   appel: { nombre: [0, 7, 10], duree: 1.1 },
+} as const;
+
+/** Ce que tous les gardiens ont en commun. */
+export const GARDIEN = {
+  /** Plus la flamme est forte, plus son ombre est grande : vie en plus selon le nombre d'armes évoluées. */
+  ombre: [0, 0.1, 0.65, 1.2, 1.8],
+  /** Part des grappes de petites pendant le combat : assez pour remplir la rue, pas pour lui servir de mur. */
+  nuees: 0.4,
+  /** Entre deux phases, il se referme : rien ne l'atteint, et des petites sortent autour de lui. */
+  releve: { duree: 2, nombre: 8, rayon: 105 },
 } as const;
 
 export const PLAFOND_ENNEMIS = 300;

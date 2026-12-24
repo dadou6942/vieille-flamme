@@ -61,7 +61,7 @@ export const CONSTELLATIONS: readonly Constellation[] = [
     nom: 'La Cloche', legende: 'Certains soirs, on jurerait qu’elle penche. C’est le vent, là-haut.',
     places: [[50, 4], [35, 27], [65, 27], [20, 54], [80, 54], [50, 67]], traits: [[0, 1], [0, 2], [1, 3], [2, 4], [3, 4], [3, 5], [4, 5]],
     etoiles: [
-      dansLaNuit('Un grand ménage', 'Dissipe 3 000 ombres dans la même nuit', (n) => n.ombres >= 3000),
+      dansLaNuit('Un grand ménage', 'Dissipe 8 000 ombres dans la même nuit', (n) => n.ombres >= 8000),
       auLong('Chut', 'Fais taire 10 Crieurs', 10, (s) => s.carnet.sonneur ?? 0),
       auLong('Le fil rompu', 'Dissipe 10 Sœurs', 10, (s) => s.carnet.jumelle ?? 0),
       auLong('Consolée', 'Vaincs la Grande Pleureuse', 1, (s) => s.carnet.mere ?? 0),

@@ -1,3 +1,4 @@
+import { GARDIEN } from '../donnees/ennemis';
 import { BOURDON, CHEF, PASSEUR, TAILLEUSE } from '../donnees/gardiens';
 import type { Partie } from './partie';
 import type { Danger, Ennemi, Grand } from './types';
@@ -11,12 +12,23 @@ interface Ronde {
 }
 type Marque = Omit<Danger, 't' | 'frappe' | 'x' | 'y'> & { x?: number; y?: number };
 
+/** Entre deux phases : il se tait un instant, et des petites sortent autour de lui. */
+export function seRefermer(p: Partie, e: Ennemi, phase: number): void {
+  const R = GARDIEN.releve;
+  for (let i = 0; i < R.nombre; i++) {
+    const a = (i / R.nombre) * T;
+    p.naitrePetite(e.x + Math.cos(a) * R.rayon, e.y + Math.sin(a) * R.rayon);
+  }
+  p.evenements.push({ type: 'phase', phase, x: e.x, y: e.y });
+}
+
 /** Ce que les gardiens ont en commun : une ronde vers toi, un repos, un geste. Chacun apporte ses gestes. */
 abstract class Meneur<G extends string> implements Grand {
-  geste: G | 'entree' | 'marche' = 'entree';
+  geste: G | 'entree' | 'marche' | 'releve' = 'entree';
   t = 0;
   duree: number;
   cache = false;
+  echo = false;
   protected repos = 0.7;
   private dernier = 'entree';
   private phaseVue = 1;
@@ -31,14 +43,23 @@ abstract class Meneur<G extends string> implements Grand {
   }
 
   get intouchable(): boolean {
-    return this.geste === 'entree' || this.cache;
+    return this.geste === 'entree' || this.geste === 'releve' || this.cache || (!this.echo && this.phase > this.phaseVue);
+  }
+
+  get plancher(): number {
+    return this.echo ? -Infinity : (this.ronde.phases[this.phaseVue - 1] ?? 0) * this.e.vieMax;
   }
 
   avancer(dt: number, dx: number, dy: number, d: number): boolean {
     this.t += dt;
-    if (this.phase > this.phaseVue && !this.intouchable) {
+    if (!this.echo && this.geste === 'marche' && this.phase > this.phaseVue) {
+      // il finit son geste, puis se referme
       this.phaseVue = this.phase;
-      this.p.evenements.push({ type: 'phase', phase: this.phase, x: this.e.x, y: this.e.y });
+      this.geste = 'releve';
+      this.t = 0;
+      this.duree = GARDIEN.releve.duree;
+      seRefermer(this.p, this.e, this.phase);
+      return true;
     }
     if (this.geste === 'marche') {
       this.repos -= dt;

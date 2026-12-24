@@ -1,9 +1,10 @@
-import { ENNEMIS, VEILLEUR } from '../donnees/ennemis';
+import { ENNEMIS, GARDIEN, VEILLEUR } from '../donnees/ennemis';
 import { ecartAngle } from './arsenal';
+import { seRefermer } from './meneurs';
 import type { Partie } from './partie';
 import type { Danger, Ennemi, Grand } from './types';
 
-export type Geste = 'entree' | 'marche' | 'fauche' | 'suie' | 'creux' | 'appel';
+export type Geste = 'entree' | 'marche' | 'releve' | 'fauche' | 'suie' | 'creux' | 'appel';
 
 /** Le Veilleur Creux : une ronde lente, et quatre gestes qui s'annoncent tous au sol. */
 export class Veilleur implements Grand {
@@ -28,17 +29,26 @@ export class Veilleur implements Grand {
   }
 
   get intouchable(): boolean {
-    return this.geste === 'entree';
+    return this.geste === 'entree' || this.geste === 'releve' || this.phase > this.phaseVue;
+  }
+
+  get plancher(): number {
+    return (VEILLEUR.phases[this.phaseVue - 1] ?? 0) * this.e.vieMax;
   }
 
   /** Renvoie vrai s'il reste planté pendant ce pas. */
   avancer(dt: number, dx: number, dy: number, d: number): boolean {
     this.t += dt;
-    if (this.phase > this.phaseVue && !this.intouchable) {
-      this.phaseVue = this.phase;
-      this.p.evenements.push({ type: 'phase', phase: this.phase, x: this.e.x, y: this.e.y });
-    }
     this.pleuvoir(dt);
+    if (this.geste === 'marche' && this.phase > this.phaseVue) {
+      // il finit son geste, puis se referme
+      this.phaseVue = this.phase;
+      this.geste = 'releve';
+      this.t = 0;
+      this.duree = GARDIEN.releve.duree;
+      seRefermer(this.p, this.e, this.phase);
+      return true;
+    }
     if (this.geste === 'marche') {
       this.repos -= dt;
       if (this.repos <= 0) this.choisir(dx, dy, d);
