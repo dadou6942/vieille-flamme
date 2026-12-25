@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { IdArme } from '../src/donnees/armes';
 import { ENNEMIS, MOUCHEUR, VEUVE } from '../src/donnees/ennemis';
 import { effetsPortes, IDS_OBJETS, OBJETS, POUVOIRS, type Grade, type IdObjet, type Piece } from '../src/donnees/objets';
 import { IDS_PRESAGES, PRESAGES } from '../src/donnees/presages';
@@ -180,6 +181,54 @@ describe('les pouvoirs', () => {
     };
     expect(ENNEMIS.rampant.fiole).toBeGreaterThan(0);
     expect(compter(porter(['mouchettes', 3]))).toBeGreaterThan(compter([]) * 1.6);
+  });
+
+  it('la Couronne de papier donne de l’avance à l’arme de départ', () => {
+    for (const [grade, niveau] of [[0, 1], [1, 2], [2, 3], [3, 4]] as const) {
+      const p = new Partie(1, { arme: 'cerceau', pieces: porter(['couronne', grade]) });
+      expect(p.niveaux.cerceau).toBe(niveau);
+      expect(p.niveau).toBe(1); // l'avance ne coûte aucune carte
+    }
+  });
+
+  it('l’Habit de dompteur renforce ce qui se bat pour toi, et rien d’autre', () => {
+    const force = (arme: IdArme, pieces: Piece[]): number => {
+      const p = nuitVide({ arme, pieces });
+      const e = p.faireNaitre('rampant', p.joueur.x + 60, p.joueur.y);
+      Object.assign(e, { etat: 'marche', fige: 99, vie: 1e7, vieMax: 1e7 });
+      let coup = 0;
+      for (let i = 0; i < 60 * 4 && !coup; i++) {
+        p.avancer(PAS, { x: 0, y: 0 });
+        coup = e.vieMax - e.vie;
+      }
+      return coup;
+    };
+    const habit = porter(['dompteur', 2]);
+    for (const arme of ['chien', 'soldats', 'marionnettes', 'phalenes'] as const) expect(force(arme, habit) / force(arme, []), arme).toBeCloseTo(1.35, 5);
+    expect(force('lanterne', habit)).toBeCloseTo(force('lanterne', []), 5);
+  });
+
+  it('le Tisonnier attise tout ce qui brûle', () => {
+    const brulure = (pieces: Piece[]): number => {
+      const p = nuitVide({ pieces });
+      const e = p.faireNaitre('ancien', p.joueur.x + 80, p.joueur.y);
+      p.arsenal.enflammer(e, 10, 2);
+      return e.brulure;
+    };
+    expect(brulure(porter(['tisonnier', 3])) / brulure([])).toBeCloseTo(1.7);
+    expect(brulure(porter(['tisonnier', 0]))).toBeCloseTo(brulure([]));
+  });
+
+  it('le Diapason renforce les combinaisons', () => {
+    const unisson = (pieces: Piece[]): number => {
+      const p = nuitVide({ pieces });
+      const sans = p.stats.degats;
+      p.accords.push('unisson');
+      (p as unknown as { recalculer(): void }).recalculer();
+      return p.stats.degats - sans;
+    };
+    expect(unisson([])).toBeCloseTo(0.3);
+    expect(unisson(porter(['diapason', 3]))).toBeCloseTo(0.6);
   });
 });
 

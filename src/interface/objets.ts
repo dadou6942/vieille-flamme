@@ -1,5 +1,5 @@
 import { HABITANTS } from '../donnees/cite';
-import { direPouvoir, direStat, EMPLACEMENTS_OBJETS, GRADE_MAX, GRADES, IDS_OBJETS, OBJETS, OBJETS_CONFIES, OU_SE_PORTE, PAR_FONTE, type Emplacement, type Grade, type IdObjet, type Piece } from '../donnees/objets';
+import { direPouvoir, direStat, EMPLACEMENTS_OBJETS, GAGES, GRADE_MAX, GRADES, IDS_OBJETS, OBJETS, OBJETS_CONFIES, OU_SE_PORTE, PAR_FONTE, type Emplacement, type Grade, type IdObjet, type Piece } from '../donnees/objets';
 import { TEXTES } from '../donnees/textes';
 import { estPorte, estRevenu, peutFondre, prixComplement } from '../moteur/cite';
 import type { Sauvegarde } from '../sauvegarde';
@@ -56,7 +56,7 @@ export function ouvrirPlace(s: Sauvegarde, k: Emplacement, actions: ActionsObjet
       </li>`;
   };
   const inconnu = (id: IdObjet): string => `
-    <li class="inconnu"><span class="objet vide">${ICONES_OBJETS[id]}</span><span><strong>${OBJETS[id].nom}</strong><small>${OBJETS_CONFIES.includes(id) ? M.confie : M.aTrouver}</small></span></li>`;
+    <li class="inconnu"><span class="objet vide">${ICONES_OBJETS[id]}</span><span><strong>${OBJETS[id].nom}</strong><small>${GAGES[id]?.ou ?? (OBJETS_CONFIES.includes(id) ? M.confie : M.aTrouver)}</small></span></li>`;
 
   const corps = (): string => {
     const pieces = piecesDe(s, k);

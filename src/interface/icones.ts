@@ -28,9 +28,14 @@ export const image = (nom: Illustration): string => {
 const lot = <const P extends string, const K extends string>(prefixe: P, ids: readonly K[] & (`${P}${K}` extends Illustration ? unknown : never)): Record<K, string> =>
   Object.fromEntries((ids as readonly K[]).map((id) => [id, image(`${prefixe}${id}` as Illustration)])) as Record<K, string>;
 
-export const ICONES: Record<IdAmelioration, string> = lot('', ['lanterne', 'encensoir', 'cloche', 'perche', 'cierges', 'phalenes', 'chien', 'soufflet', 'semelles', 'gant', 'huile', 'verre', 'meche', 'manteau']);
+export const ICONES: Record<IdAmelioration, string> = lot('', [
+  'lanterne', 'encensoir', 'cloche', 'perche', 'cierges', 'phalenes', 'chien', 'soufflet', 'artifice', 'cerceau', 'cerfvolant', 'boite', 'soldats', 'marionnettes',
+  'semelles', 'gant', 'huile', 'verre', 'meche', 'manteau', 'briquet', 'neige', 'allumettes', 'bouillotte', 'chardon', 'veilleuse', 'bandouliere', 'poches',
+]);
 /** Une arme évoluée a sa propre image : on ne la confond plus avec ce qu'elle était. */
-export const ICONES_EVOLUES: Record<IdArme, string> = lot('e_', ['lanterne', 'encensoir', 'cloche', 'perche', 'cierges', 'phalenes', 'chien', 'soufflet']);
+export const ICONES_EVOLUES: Record<IdArme, string> = lot('e_', [
+  'lanterne', 'encensoir', 'cloche', 'perche', 'cierges', 'phalenes', 'chien', 'soufflet', 'artifice', 'cerceau', 'cerfvolant', 'boite', 'soldats', 'marionnettes',
+]);
 /** Les cartes fêlées. */
 export const ICONES_FELEES: Record<IdFelee, string> = lot('f_', ['coeur', 'folle', 'loupe', 'percee', 'pendu', 'dette']);
 /** Ce que vend le marchand. */
@@ -46,7 +51,9 @@ export const ICONES_TALENTS: Record<IdTalent, string> = {
   ...lot('t_', ['coeur', 'poigne', 'patience', 'relance']), optique: ICONES.verre, jambes: ICONES.semelles, flair: ICONES.gant, souffle: ICONES.meche,
 };
 /** Ce que le Lampiste porte d'une nuit à l'autre. */
-export const ICONES_OBJETS: Record<IdObjet, string> = lot('', ['chapeau', 'miroir', 'capuche', 'gabardine', 'redingote', 'tablier', 'burette', 'mouchettes', 'cle', 'montre', 'medaillon', 'alliance']);
+export const ICONES_OBJETS: Record<IdObjet, string> = lot('', [
+  'chapeau', 'miroir', 'capuche', 'couronne', 'gabardine', 'redingote', 'tablier', 'dompteur', 'burette', 'mouchettes', 'cle', 'tisonnier', 'montre', 'medaillon', 'alliance', 'diapason',
+]);
 /** Ce qu'on compte. */
 export const LUCIOLE = image('u_luciole');
 export const REVERBERE = image('u_lampe');

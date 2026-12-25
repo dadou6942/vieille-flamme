@@ -31,7 +31,7 @@ function seule(arme: IdArme, niveau: number): Partie {
   return p;
 }
 
-describe('les six armes', () => {
+describe('les armes', () => {
   it.each(IDS_ARMES)('%s frappe toute seule, et de mieux en mieux', (arme) => {
     // douze ombres increvables autour du Lampiste : on mesure la vie prise en six secondes
     const mesurer = (niveau: number): number => {

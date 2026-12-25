@@ -5,6 +5,7 @@ export type Voix = 'feu' | 'airain' | 'main' | 'cire';
 
 export const VOIX: Record<IdArme, Voix> = {
   lanterne: 'feu', soufflet: 'feu', encensoir: 'airain', cloche: 'airain', perche: 'main', chien: 'main', cierges: 'cire', phalenes: 'cire',
+  artifice: 'feu', boite: 'airain', soldats: 'airain', cerceau: 'main', cerfvolant: 'main', marionnettes: 'cire',
 };
 
 export type IdAccord = 'midi' | 'moisson' | 'lactee' | 'tocsin' | 'vepres' | 'follets' | 'unisson';

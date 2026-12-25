@@ -6,6 +6,7 @@
   Pour la reprendre, on refait la même nuit avec la même graine, puis on repose par-dessus tout ce qui a changé.
 */
 import { QUARTIERS } from '../donnees/quartier';
+import { Abords } from './abords';
 import { Champ } from './champ';
 import { Grille } from './grille';
 import { Chef, GrandBourdon, Passeur, Tailleuse } from './meneurs';
@@ -52,8 +53,8 @@ function pieces(p: Partie): Map<Objet, string> {
 
 const nomDuMeneur = (v: Objet): Meneur | undefined => (Object.keys(MENEURS) as Meneur[]).find((k) => Object.getPrototypeOf(v) === MENEURS[k].prototype);
 
-/** Une carte des chemins ou une grille se recalculent toutes seules : rien à en garder. */
-const seRefait = (v: unknown): boolean => v instanceof Champ || v instanceof Grille;
+/** Une carte des chemins, une grille ou les murs rangés se recalculent tout seuls : rien à en garder. */
+const seRefait = (v: unknown): boolean => v instanceof Champ || v instanceof Grille || v instanceof Abords;
 
 export function graver(p: Partie): NuitGravee {
   const fixes = new Map(donnees(p).map((v, i) => [v, i]));

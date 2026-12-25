@@ -4,6 +4,8 @@ import { enBande, Musique, preparerMatieres, type Air, type Humeur, type Matiere
 
 /** Gamme mineure clairsemée (Hz), accordée à la boîte à musique. */
 const GAMME = [293.66, 349.23, 392, 440, 523.25, 587.33, 698.46];
+/** Ce que joue la Boîte à musique posée dans la rue, par rang dans la gamme. Il manque trois notes. */
+const RITOURNELLE = [4, 5, 3, null, 2, 4, 1, null, 0, 2, 3, null];
 
 /** Toute l'ambiance est synthétisée : aucun fichier audio. */
 export class Son {
@@ -454,6 +456,92 @@ export class Son {
         if (t - this.dernierImpact < 0.07) return;
         this.dernierImpact = t;
         this.note(GAMME[Math.floor(Math.random() * GAMME.length)]! * 4, 'sine', 0.025, 0.4, 0, 0.6, 0.8);
+        break;
+      case 'fusee':
+        this.note(560, 'sine', 0.03, 0.6, 0, 0.35, 2.8);
+        this.souffle('highpass', 2400, 5400, 0.05, 0.4, true);
+        break;
+      case 'eclat':
+        if (e.gerbe) {
+          if (t - this.dernierImpact < 0.06) return;
+          this.dernierImpact = t;
+          this.souffle('highpass', 2600, 5200, 0.05, 0.2);
+          break;
+        }
+        this.souffle('lowpass', 1700, 110, e.grand ? 0.32 : 0.22, 0.36);
+        this.note(72, 'sine', 0.2, 0.3, 0, 0.1, 0.55);
+        this.souffle('highpass', 3000, 5600, 0.05, 0.34, false, 0.09); // ce qui retombe crépite
+        break;
+      case 'rebond':
+        if (t - this.dernierImpact < 0.08) return;
+        this.dernierImpact = t;
+        this.note(415.3, 'triangle', 0.045, 0.13, 0, 0.2, 0.8);
+        break;
+      case 'boite':
+        // trois tours de clé
+        for (let i = 0; i < 3; i++) this.note(1760, 'square', 0.01, 0.03, i * 0.07, 0.15, 0.8);
+        break;
+      case 'note': {
+        const k = RITOURNELLE[e.rang % RITOURNELLE.length]!;
+        if (k === null) break;
+        this.note(GAMME[k]! * 2, 'sine', 0.06, 1, 0, 0.6);
+        this.note(GAMME[k]! * 6, 'sine', 0.012, 0.3, 0, 0.4);
+        break;
+      }
+      case 'claque':
+        this.souffle('lowpass', 1500, 80, e.echo ? 0.22 : 0.34, 0.26);
+        this.note(e.echo ? 98 : 123.47, 'triangle', 0.13, 0.4, 0, 0.5, 0.6);
+        break;
+      case 'soldat':
+        this.note(196, 'triangle', 0.06, 0.07, 0, 0.15, 0.7);
+        this.note(1396.91, 'square', 0.009, 0.05, 0.03, 0.2);
+        break;
+      case 'plomb':
+        if (t - this.dernierImpact < 0.05) return;
+        this.dernierImpact = t;
+        this.souffle('bandpass', 2600, 700, e.volee ? 0.16 : 0.08, 0.08);
+        if (e.volee) this.souffle('lowpass', 1000, 130, 0.14, 0.16);
+        break;
+      case 'ralliee':
+        this.note(523.25, 'triangle', 0.05, 0.4, 0, 0.5);
+        this.note(783.99, 'triangle', 0.045, 0.5, 0.08, 0.5);
+        break;
+      case 'tape':
+        // du bois sur de l'ombre
+        if (t - this.dernierImpact < 0.07) return;
+        this.dernierImpact = t;
+        this.note(415.3, 'triangle', 0.045, 0.07, 0, 0.1, 0.6);
+        break;
+      case 'etincelle':
+        if (t - this.dernierImpact < 0.05) return;
+        this.dernierImpact = t;
+        this.souffle('highpass', 3600, 6200, 0.07, 0.06);
+        break;
+      case 'prendFeu':
+        if (t - this.dernierSouffle < 0.14) return;
+        this.dernierSouffle = t;
+        this.souffle('bandpass', 700, 1900, 0.06, 0.2);
+        break;
+      case 'gele':
+        if (t - this.dernierSouffle < 0.2) return;
+        this.dernierSouffle = t;
+        this.note(1864.66, 'sine', 0.014, 0.3, 0, 0.6, 1.12);
+        break;
+      case 'brise':
+        // un verre fin, jamais deux fois à la même hauteur
+        if (t - this.dernierImpact < 0.06) return;
+        this.dernierImpact = t;
+        this.note(2093 * (0.88 + 0.3 * Math.random()), 'triangle', 0.028, 0.11, 0, 0.35);
+        this.souffle('highpass', 5200, 3400, 0.07, 0.07);
+        break;
+      case 'pique':
+        this.note(659.26, 'triangle', 0.06, 0.14, 0, 0.2, 1.5);
+        this.souffle('bandpass', 1900, 900, 0.1, 0.1);
+        break;
+      case 'veilleuse':
+        if (t - this.dernierImpact < 0.05) return;
+        this.dernierImpact = t;
+        this.note(987.77, 'sine', 0.03, 0.22, 0, 0.4, 0.7);
         break;
       case 'tocsin':
         this.cloche(130.81, 0.14);

@@ -20,6 +20,10 @@ export const estAmelioration = (id: IdCarte): id is IdAmelioration => id in ARME
 export const niveauxVides = (): Niveaux => Object.fromEntries(IDS_AMELIORATIONS.map((id) => [id, 0])) as Niveaux;
 
 const portes = (ids: readonly IdAmelioration[], n: Niveaux): number => ids.reduce((s, id) => s + (n[id] > 0 ? 1 : 0), 0);
+/** Armes qu'on peut porter : trois, quatre avec la Bandoulière. */
+export const placesDArmes = (n: Niveaux): number => EMPLACEMENTS.armes + (n.bandouliere > 0 ? 1 : 0);
+/** Places d'arme encore vides. */
+export const armesVides = (n: Niveaux): number => Math.max(0, placesDArmes(n) - portes(IDS_ARMES, n));
 
 export const peutEvoluer = (id: IdCarte, n: Niveaux): boolean =>
   estArme(id) && n[id] === NIVEAU_MAX_ARME && n[ARMES[id].evolution.avec] > 0;
@@ -27,11 +31,46 @@ export const peutEvoluer = (id: IdCarte, n: Niveaux): boolean =>
 /** Cette carte peut-elle être proposée ? */
 export function estProposable(id: IdAmelioration, n: Niveaux): boolean {
   if (estArme(id)) {
-    if (n[id] === 0) return portes(IDS_ARMES, n) < EMPLACEMENTS.armes;
+    if (n[id] === 0) return armesVides(n) > 0 && n.poches === 0;
     return n[id] < NIVEAU_MAX_ARME || peutEvoluer(id, n);
   }
+  // l'une ajoute une place, l'autre vit des places vides : jamais les deux
+  if (n[id] === 0 && ((id === 'poches' && (n.bandouliere > 0 || armesVides(n) === 0)) || (id === 'bandouliere' && n.poches > 0))) return false;
   if (n[id] === 0) return portes(IDS_PASSIFS, n) < EMPLACEMENTS.passifs;
   return n[id] < PASSIFS[id].niveauMax;
+}
+
+const des = (id: IdAmelioration): number => (estArme(id) ? ARMES[id].des : PASSIFS[id].des) ?? 0;
+/** Ce qu'on trouve en chemin après tant de nuits. La Nuit n'ouvre pas tous ses tiroirs le premier soir. */
+export const connues = (nuits: number): IdAmelioration[] => IDS_AMELIORATIONS.filter((id) => des(id) <= nuits);
+/** Ce qui vient de s'ouvrir, juste après tant de nuits. */
+export const nouvelles = (nuits: number): IdAmelioration[] => IDS_AMELIORATIONS.filter((id) => des(id) === nuits && nuits > 0);
+
+/** Une nuit ne laisse pas tout trouver, pour que deux nuits ne se ressemblent pas : tant d'armes, et tant d'objets. */
+export const ETALAGE = { armes: 8, objets: 9 } as const;
+
+/**
+ * Ce que cette nuit laissera trouver : l'arme de départ, ce qui vient de s'ouvrir, puis au hasard.
+ * Chaque arme y a l'objet qui la fait évoluer : rien n'est proposé qui ne puisse aller au bout.
+ */
+export function etaler(depart: IdArme, nuits: number, tirer: <T>(source: readonly T[], n: number) => T[]): IdAmelioration[] {
+  const dehors = connues(nuits);
+  const neuves = nouvelles(nuits);
+  const completer = <T extends IdAmelioration>(surs: readonly T[], tout: readonly T[], n: number): T[] => {
+    const pris = [...new Set(surs)];
+    return [...pris, ...tirer(tout.filter((id) => !pris.includes(id)), Math.max(0, n - pris.length))];
+  };
+  const armes = completer([depart, ...neuves.filter(estArme)], dehors.filter(estArme), ETALAGE.armes);
+  const complices = armes.map((id) => ARMES[id].evolution.avec);
+  const objets = completer([...complices, ...neuves.filter((id): id is IdPassif => !estArme(id))], dehors.filter((id): id is IdPassif => !estArme(id)), ETALAGE.objets);
+  return [...armes, ...objets];
+}
+
+/** Ce qui sort plus souvent : ce qu'on porte, et l'objet qui fera évoluer une arme qu'on porte. */
+export const PENCHANT = { premiere: 1.7, porte: 2.2, complice: 3 } as const;
+export function penchant(id: IdAmelioration, n: Niveaux, nuits: number): number {
+  if (n[id] > 0) return nuits > 0 ? PENCHANT.porte : PENCHANT.premiere;
+  return nuits > 0 && IDS_ARMES.some((k) => n[k] > 0 && n[k] < NIVEAU_EVOLUE && ARMES[k].evolution.avec === id) ? PENCHANT.complice : 1;
 }
 
 export interface TexteCarte {
@@ -41,8 +80,10 @@ export interface TexteCarte {
   /** Niveau atteint si on la prend. */
   niveau: number;
   nouvelle: boolean;
-  /** Si elle prépare une évolution avec ce qu'on porte déjà. */
+  /** Ce qui la fera évoluer, ou ce qu'elle fera évoluer. */
   promesse?: string;
+  /** Pour une arme : l'objet qui la fait évoluer, et si on l'a déjà. */
+  complice?: { id: IdPassif; porte: boolean };
   murmure?: string;
   /** Ce qu'elle coûte : cartes fêlées et marchand. */
   prix?: string;
@@ -67,17 +108,19 @@ export function lireCarte(id: IdCarte, n: Niveaux): TexteCarte {
   if (estArme(id)) {
     const a = ARMES[id];
     if (niveau === NIVEAU_EVOLUE) return { nom: a.evolution.nom, effet: a.evolution.effet, genre: 'evolution', niveau, nouvelle, murmure: a.evolution.texte };
-    const complice = PASSIFS[a.evolution.avec];
+    const { avec } = a.evolution;
+    const porte = n[avec] > 0;
     return {
       nom: a.nom, effet: nouvelle ? a.effet : a.progres[niveau - 2]!, genre: 'arme', niveau, nouvelle,
       murmure: nouvelle ? a.texte : undefined,
-      promesse: niveau === NIVEAU_MAX_ARME ? (n[a.evolution.avec] > 0 ? 'Prête à évoluer' : `Évoluera avec : ${complice.nom}`) : undefined,
+      promesse: porte && niveau === NIVEAU_MAX_ARME ? 'Prête à évoluer' : `Évolue avec : ${PASSIFS[avec].nom}`,
+      complice: { id: avec, porte },
     };
   }
   const p = PASSIFS[id];
   const armes = IDS_ARMES.filter((k) => ARMES[k].evolution.avec === id && n[k] > 0 && n[k] < NIVEAU_EVOLUE);
   return {
-    nom: p.nom, effet: p.effet, genre: p.famille, niveau, nouvelle,
+    nom: p.nom, effet: nouvelle ? p.effet : (p.suite ?? p.effet), genre: p.famille, niveau, nouvelle,
     murmure: nouvelle ? p.texte : undefined,
     promesse: nouvelle && armes.length ? `Permet d’évoluer : ${armes.map((k) => ARMES[k].nom).join(', ')}` : undefined,
   };

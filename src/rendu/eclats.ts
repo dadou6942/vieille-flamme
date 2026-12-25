@@ -1,6 +1,6 @@
-import { AMBRE, AMBRE_CLAIR, calque, ENCRE, FROID, lueur, type Pinceau } from './outils';
+import { AMBRE, AMBRE_CLAIR, calque, ENCRE, FROID, GLOIRE, lueur, type Pinceau } from './outils';
 
-type Genre = 'anneau' | 'etoile' | 'colonne' | 'rayons';
+type Genre = 'anneau' | 'etoile' | 'colonne' | 'rayons' | 'gerbe' | 'trait';
 type Ton = 'ambre' | 'clair' | 'froid';
 
 interface Eclat {
@@ -12,6 +12,9 @@ interface Eclat {
   t: number;
   duree: number;
   angle: number;
+  /** Où va un trait. */
+  x2: number;
+  y2: number;
 }
 
 interface Tache {
@@ -53,8 +56,13 @@ export class Eclats {
   calme = false;
 
   naitre(genre: Genre, x: number, y: number, r: number, duree: number, ton: Ton = 'clair'): void {
-    if (this.liste.length >= MAX_ECLATS || (this.calme && genre !== 'anneau')) return;
-    this.liste.push({ genre, ton, x, y, r, t: 0, duree, angle: Math.random() * T });
+    if (this.liste.length >= MAX_ECLATS || (this.calme && genre !== 'anneau' && genre !== 'gerbe')) return;
+    this.liste.push({ genre, ton, x, y, r, t: 0, duree, angle: Math.random() * T, x2: x, y2: y });
+  }
+
+  /** Une étincelle qui saute de l'un à l'autre. Elle dit qui a été touché : les effets calmes la gardent. */
+  relier(x: number, y: number, x2: number, y2: number, duree: number): void {
+    if (this.liste.length < MAX_ECLATS) this.liste.push({ genre: 'trait', ton: 'clair', x, y, r: 0, t: 0, duree, angle: Math.random() * T, x2, y2 });
   }
 
   tacher(x: number, y: number, r: number): void {
@@ -119,6 +127,44 @@ export class Eclats {
           c.lineTo(e.x + Math.cos(a) * r1, e.y + Math.sin(a) * r1);
         }
         c.stroke();
+      } else if (e.genre === 'gerbe') {
+        // un feu d'artifice : des traits qui s'ouvrent, retombent un peu, et finissent en perles
+        const chute = e.r * 0.26 * t * t;
+        const bout = (i: number, k: number): [number, number] => {
+          const a = e.angle + (i / 16) * T;
+          const d = e.r * ouvert * k * (0.8 + 0.2 * ((i * 5) % 3) / 2);
+          return [e.x + Math.cos(a) * d, e.y + Math.sin(a) * d + chute * k * k];
+        };
+        c.globalAlpha = Math.min(1, reste * 1.5);
+        c.lineCap = 'round';
+        c.lineWidth = 0.8 + 2.6 * reste * Math.min(1, e.r / 70);
+        c.beginPath();
+        for (let i = 0; i < 16; i++) {
+          c.moveTo(...bout(i, 0.24 + 0.4 * t));
+          c.quadraticCurveTo(...bout(i, 0.72), ...bout(i, 1));
+        }
+        c.stroke();
+        for (let i = 0; i < 16; i++) {
+          const [x, y] = bout(i, 1);
+          const r = 2.5 + (2 + e.r * 0.07) * reste;
+          c.drawImage(GLOIRE, x - r, y - r, r * 2, r * 2);
+        }
+      } else if (e.genre === 'trait') {
+        const dx = e.x2 - e.x;
+        const dy = e.y2 - e.y;
+        const d = Math.hypot(dx, dy) || 1;
+        for (const [l, f] of [[7, 0.28], [2.2, 1]] as const) {
+          c.globalAlpha = f * reste;
+          c.lineWidth = l * (0.4 + 0.6 * reste);
+          c.beginPath();
+          c.moveTo(e.x, e.y);
+          for (let i = 1; i < 5; i++) {
+            const ecart = Math.sin(e.angle * 7 + i * 2.6) * Math.min(13, d * 0.12);
+            c.lineTo(e.x + (dx * i) / 5 - (dy / d) * ecart, e.y + (dy * i) / 5 + (dx / d) * ecart);
+          }
+          c.lineTo(e.x2, e.y2);
+          c.stroke();
+        }
       } else {
         // une colonne de lumière, qui s'amincit
         const l = e.r * (0.3 + 0.7 * reste);

@@ -73,10 +73,13 @@ export interface Ennemi {
   /** Rien ne l'empêche d'aller droit vers le joueur : ni mur, ni canal. */
   aGue: boolean;
   aSouffle: boolean;
-  /** Temps avant qu'un encensoir puisse la cogner de nouveau (s). */
+  /** Temps avant qu'un encensoir puisse la cogner de nouveau (s), puis un cerf-volant. */
   rechute: number;
+  fauchee: number;
   /** Temps restant sans pouvoir bouger (s). */
   fige: number;
+  /** Temps passé sous la neige (s). Négatif : gelée, encore tant de temps. */
+  froid: number;
   /** Brûlure en cours : dégâts par seconde, et temps restant. */
   brulure: number;
   brulureReste: number;
@@ -97,8 +100,8 @@ export interface Ennemi {
   lien: Ennemi | null;
   /** Qui la mène, si c'est un grand. */
   maitre: Grand | null;
-  /** La doublure qu'elle poursuit, au lieu du porteur de lampe. */
-  leurre: Doublure | null;
+  /** La doublure, ou la boîte à musique, qui l'attire plus que le porteur de lampe. */
+  leurre: Doublure | Boite | null;
   /** Sortie de la Nuit pour la Grande Lampe, pas pour lui. */
   assiege: boolean;
   /** Elle va à la flamme qu'on garde, et rien ne l'en sépare. Recalculés quelques fois par seconde. */
@@ -117,6 +120,8 @@ export interface Projectile {
   degats: number;
   /** Ombres déjà traversées, pour une braise qui perce. Absent : elle s'arrête à la première. */
   perces?: Set<number>;
+  /** Qui l'a tirée, si ce n'est pas la Petite lampe. */
+  de?: 'soldat' | 'lampe';
 }
 
 export interface Cire {
@@ -140,7 +145,7 @@ export interface Onde {
   touches: Set<number>;
   /** Temps où les ombres touchées restent figées (s). */
   fige?: number;
-  type: 'fiole' | 'cloche' | 'cierge' | 'reverbere' | 'souffle' | 'montre' | 'moisson' | 'follet' | 'choc';
+  type: 'fiole' | 'cloche' | 'cierge' | 'reverbere' | 'souffle' | 'montre' | 'moisson' | 'follet' | 'choc' | 'boite' | 'note' | 'adieu';
 }
 
 /** Un encensoir en orbite, situé par rapport au Lampiste. */
@@ -201,6 +206,81 @@ export interface Chien {
   phase: number;
 }
 
+/** Une fusée du Feu d'artifice : elle part de (x0, y0) et éclate en (x, y). Avant zéro, elle attend son tour. */
+export interface Fusee {
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  t: number;
+  vol: number;
+  rayon: number;
+  degats: number;
+  /** Gerbes qu'elle lâche en éclatant. */
+  gerbes: number;
+  /** C'en est une. */
+  gerbe: boolean;
+}
+
+export interface Cerceau {
+  x: number;
+  y: number;
+  ox: number;
+  oy: number;
+  vx: number;
+  vy: number;
+  /** Murs touchés depuis qu'il est revenu du bord, temps depuis le dernier rebond (s), et ombres déjà renversées. */
+  murs: number;
+  depuis: number;
+  touches: Set<number>;
+  /** Tour qu'il a fait sur lui-même (rad). */
+  roule: number;
+}
+
+/** Un cerf-volant au bout de sa ficelle : son angle autour du Lampiste, et la vitesse à laquelle il tourne. */
+export interface CerfVolant {
+  x: number;
+  y: number;
+  ox: number;
+  oy: number;
+  a: number;
+  w: number;
+  corde: number;
+  phase: number;
+  /** Les anneaux du Dragon, de la tête à la queue. */
+  corps: { x: number; y: number; ox: number; oy: number }[];
+}
+
+/** Un soldat de plomb à son poste. */
+export interface Soldat {
+  x: number;
+  y: number;
+  t: number;
+  /** Temps avant qu'il tire (s), où il regarde, et depuis combien de temps il a tiré (s). */
+  tir: number;
+  a: number;
+  coup: number;
+}
+
+export interface Marionnette {
+  x: number;
+  y: number;
+  ox: number;
+  oy: number;
+  vx: number;
+  vy: number;
+  cible: Ennemi | null;
+  repos: number;
+  /** Depuis combien de temps elle joue, et pour combien de temps (s). Infini : elle reste. */
+  t: number;
+  duree: number;
+  /** Laquelle : fou, loup, roi. */
+  genre: number;
+  phase: number;
+  /** Depuis son dernier coup (s). */
+  coup: number;
+}
+
 /** Une étoile qui tombe : elle frappe à la fin de sa chute. */
 export interface Etoile {
   x: number;
@@ -219,6 +299,20 @@ export interface Doublure {
   t: number;
   duree: number;
   sens: number;
+}
+
+/** Une Boîte à musique : elle attire comme une doublure, puis son couvercle tombe, une fois ou deux. */
+export interface Boite extends Doublure {
+  appel: number;
+  rayon: number;
+  degats: number;
+  /** Ce que pique chaque note, et combien elle en a joué. */
+  note: number;
+  notes: number;
+  fige: number;
+  coups: number;
+  /** Combien sont déjà tombés. */
+  faits: number;
 }
 
 /** Une larme de Veuve : lente, et séchée par la lumière d'un réverbère. */
@@ -322,6 +416,24 @@ export type Evenement =
   | { type: 'souffleFeu'; x: number; y: number }
   | { type: 'morsure'; x: number; y: number }
   | { type: 'etoile'; x: number; y: number }
+  /** Les jouets : une fusée part, éclate ; un cerceau touche un mur ; une boîte joue, puis claque ; un soldat se poste, tire ; une ombre change de camp. */
+  | { type: 'fusee'; x: number; y: number }
+  | { type: 'eclat'; x: number; y: number; r: number; gerbe: boolean; grand: boolean }
+  | { type: 'rebond'; x: number; y: number }
+  | { type: 'boite'; x: number; y: number; bal: boolean }
+  | { type: 'note'; x: number; y: number; rang: number }
+  | { type: 'claque'; x: number; y: number; r: number; echo: boolean }
+  | { type: 'soldat'; x: number; y: number }
+  | { type: 'plomb'; x: number; y: number; volee: boolean }
+  | { type: 'ralliee'; x: number; y: number }
+  | { type: 'tape'; x: number; y: number }
+  /** Les objets : une étincelle du Briquet, une ombre qui prend feu, une qui s'est piquée, une lampe qui tire. */
+  | { type: 'etincelle'; x: number; y: number; x2: number; y2: number }
+  | { type: 'prendFeu'; x: number; y: number }
+  | { type: 'gele'; x: number; y: number }
+  | { type: 'brise'; x: number; y: number }
+  | { type: 'pique'; x: number; y: number }
+  | { type: 'veilleuse'; x: number; y: number }
   | { type: 'tocsin'; x: number; y: number; r: number }
   | { type: 'procession'; x: number; y: number }
   | { type: 'cierge'; rang: number; x: number; y: number }

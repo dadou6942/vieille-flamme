@@ -30,6 +30,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 18. Jouer les habitants | Alice, Hugo, Rose, Lila et Jules portent la lampe à leur tour, chacun avec sa façon de jouer et trois cartes à lui | En ligne (2.3) |
 | 19. Des nuits au but différent | Trois autres nuits à côté de la ronde : ramener quelqu’un chez elle, tenir une seule lampe, rattraper des voleuses de flammes | En ligne (2.4) |
 | 20. Les silhouettes | Alice, Hugo, Rose, Lila, Jules et Lou redessinés, un par un, au choix de leur premier joueur | En ligne (2.4.1) |
+| 21. Les jouets | Six armes, huit objets de nuit et quatre objets d’armoire, chacun avec sa façon de jouer ; des nuits qui ne laissent pas tout trouver | En ligne (2.5) |
 
 ## Jouer
 
@@ -38,12 +39,34 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 - **Rallumer les cinq lampes** en restant dans leur cercle, même sans bouger. On peut en sortir et y revenir, rien n’est perdu.
 - **Vaincre le gardien**, qui vient à la cinquième : à Cendrefond, c’est Cœur-Creux. Ses coups s’annoncent au sol, et la lumière d’une lampe allumée le brûle. Entre deux phases il se referme un instant, et rien ne l’atteint.
 - **Ramasser les gouttes** : barre pleine, une amélioration à choisir parmi trois. On porte trois armes et trois objets.
-- **Faire évoluer une arme** : au niveau 5, avec l’objet qui lui répond. La carte dit lequel.
+- **Faire évoluer une arme** : au niveau 5, avec l’objet qui lui répond. Chaque carte d’arme le montre, et la pause aussi.
 - **Ouvrir les coffres** : trois par nuit, signalés par une lueur dorée. Chacun renferme une, deux ou trois flammes : autant de cartes à prendre.
 - **Combiner deux armes** : deux armes évoluées, portées ensemble, en réveillent une troisième.
 - **Accepter un pacte**, ou non : un gros avantage, un vrai prix, écrits tous les deux sur la carte.
 - **Tenir bon devant la ruée** : après la deuxième et la quatrième lampe, une foule arrive d’un seul côté. Un médaillon plein d’yeux dit lequel. Rompue, elle rend d’un coup toutes les gouttes laissées par terre.
 - **Marcher sur une fiole d’huile** : tout s’embrase autour. Il y en a une près de chaque lampe, et les gros ennemis en lâchent.
+
+Les huit premières armes et les six premiers objets se trouvent dès les deux premières nuits. Le reste arrive ensuite, un peu à chaque nuit :
+
+| Arme | Dès la | Ce qu’elle demande | Évolue avec | Devient |
+|---|---|---|---|---|
+| **Feu d’artifice** | 3<sup>e</sup> nuit | Rassembler la foule : la fusée tombe où elle est la plus serrée | Allumettes | Bouquet final |
+| **Cerceau** | 3<sup>e</sup> | Longer les murs : chaque rebond le rend plus fort | Briquet | Cerceau de feu |
+| **Cerf-volant** | 4<sup>e</sup> | Tourner : il fauche au bout de sa ficelle | Bonnes semelles | Dragon de papier |
+| **Boîte à musique** | 4<sup>e</sup> | S’éclipser : les ombres vont à elle, puis elle claque | Boule à neige | Le dernier bal |
+| **Soldats de plomb** | 5<sup>e</sup> | Tenir une place : ils restent où tu es passé | Bandoulière | Petite armée |
+| **Marionnettes** | 5<sup>e</sup> | Vaincre : des ombres tombées se relèvent de ton côté | Veilleuse | Théâtre d’ombres |
+
+| Objet | Dès la | Ce qu’il change |
+|---|---|---|
+| **Briquet** | 2<sup>e</sup> nuit | Chaque goutte ramassée lance une étincelle |
+| **Boule à neige** | 2<sup>e</sup> | Dans ton cercle, les ombres ralentissent, gèlent, et se brisent au premier coup |
+| **Allumettes** | 3<sup>e</sup> | Tes coups mettent parfois le feu, et il saute d’ombre en ombre |
+| **Bouillotte** | 3<sup>e</sup> | La vie revient peu à peu |
+| **Chardon** | 4<sup>e</sup> | Ce qui te touche se blesse, d’autant plus que tu as de vie |
+| **Veilleuse** | 4<sup>e</sup> | La lampe que tu tiens, et celles que tu as rallumées, tirent |
+| **Bandoulière** | 5<sup>e</sup> | Une quatrième arme |
+| **Poches vides** | 5<sup>e</sup> | Plus de nouvelle arme, mais chaque place vide renforce les tiennes |
 
 Dès qu’un habitant a vu sa première demande remplie, il peut prendre la lampe. On choisit qui sort sur l’accueil, en touchant le portrait :
 
@@ -91,7 +114,7 @@ Le train et les cloches frappent aussi les ombres : le danger de la rue est une 
 Entre les nuits, tout se gagne en jouant, même une nuit perdue :
 
 - **Les talents** : les lucioles s’échangent contre des talents qui restent.
-- **L’armoire** : les lampes rallumées, les coffres et l’aube laissent des objets. On en porte quatre : chapeau, manteau, outil, talisman. Chacun a un effet, et un pouvoir qui se réveille dès qu’il est Rare. **Trois objets pareils en font un meilleur** : Commun, Rare, Épique, Légendaire. S’il n’en manque qu’un, le forgeron le remplace contre des lucioles.
+- **L’armoire** : les lampes rallumées, les coffres et l’aube laissent des objets. On en porte quatre : chapeau, manteau, outil, talisman. Chacun a un effet, et un pouvoir qui se réveille dès qu’il est Rare. **Trois objets pareils en font un meilleur** : Commun, Rare, Épique, Légendaire. S’il n’en manque qu’un, le forgeron le remplace contre des lucioles. Quatre objets se méritent : une couronne de papier au bout d’une escorte, un tisonnier au bout d’un siège, un habit de dompteur au bout d’une chasse, un diapason pour une aube avec une combinaison.
 - **Le bourg** : les lampes, toutes nuits comptées, font revenir les habitants et rallument les grandes silhouettes de la ville. Alice la marchande de bougies, Hugo le forgeron, Rose la voyante, Lila l’actrice et Jules l’astronome ont chacun quatre demandes, et donnent des armes de départ, des objets introuvables autrement ou des lucioles.
 - **Les épreuves** : Rose annonce des nuits plus rudes sur un point, et mieux payées. On les choisit, ou non.
 - **La difficulté** : chaque aube en ouvre une de plus, plus dure et plus généreuse.
@@ -129,8 +152,8 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 | Dossier | Rôle |
 |---|---|
 | `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans et l’Âtre, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `personnages.ts` pour ceux qui portent la lampe, `buts.ts` pour ce que la nuit demande, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts`, `vitrail.ts`, `etoiles.ts`, `carnet.ts`, `blanche.ts`, `derniere.ts` |
-| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs combinaisons, `personnage.ts` pour la règle de chacun, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Crieur et les Sœurs, `rencontres.ts` pour la procession et le marchand, `but.ts`, `escorte.ts`, `siege.ts` et `chasse.ts` pour les nuits qui ne sont pas des rondes, `derniere.ts` pour la dernière, `cite.ts` pour ce qui se passe entre les nuits |
-| `src/rendu/` | Décor et silhouettes dessinés en code, carte de lumière, particules. `gl/` : le moteur d’image de la carte graphique (WebGL 2), avec le canevas en secours. `canaux.ts`, `gare.ts`, `cloches.ts`, `jardins.ts` et `place.ts` pour ce qu’un lieu a de propre, `lampiste.ts` pour le Noctambre et les habitants, `buts.ts` pour Lou, la Grande Lampe et les pies, `reperes.ts` pour ce qui dit où aller, `derniere.ts` pour le poteau de la dernière nuit, `cite.ts` pour le panorama de la ville |
+| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs combinaisons, `jouets.ts` pour les six dernières, `manieres.ts` pour les objets qui changent la façon de tenir, `personnage.ts` pour la règle de chacun, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Crieur et les Sœurs, `rencontres.ts` pour la procession et le marchand, `but.ts`, `escorte.ts`, `siege.ts` et `chasse.ts` pour les nuits qui ne sont pas des rondes, `derniere.ts` pour la dernière, `cite.ts` pour ce qui se passe entre les nuits |
+| `src/rendu/` | Décor et silhouettes dessinés en code, carte de lumière, particules. `gl/` : le moteur d’image de la carte graphique (WebGL 2), avec le canevas en secours. `canaux.ts`, `gare.ts`, `cloches.ts`, `jardins.ts` et `place.ts` pour ce qu’un lieu a de propre, `lampiste.ts` pour le Noctambre et les habitants, `jouets.ts` pour les dernières armes, le feu et la neige, `buts.ts` pour Lou, la Grande Lampe et les pies, `reperes.ts` pour ce qui dit où aller, `derniere.ts` pour le poteau de la dernière nuit, `cite.ts` pour le panorama de la ville |
 | `src/son/` | Musique, ambiance et effets synthétisés (WebAudio) |
 | `src/interface/` | Jauges, écrans, choix d’amélioration, talents, armoire, bourg, album, réglages. `gestes.ts` pour le doigt qui glisse |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
@@ -165,14 +188,14 @@ Les règles actuelles :
 - **Tous les coups du gardien sont marqués au sol avant de tomber**, et un test l’exige. L’attirer près d’une lampe allumée lui fait perdre moitié plus de vie : les lampes servent encore à la fin.
 - **La Pleureuse est lente, ses larmes aussi.** La lumière d’une lampe qu’on tient les sèche, pour ne jamais retrouver le défaut du deuxième essai.
 - **La Grande Flambée est devenue la cloche**, une arme à part entière. Le bronze résonne dans les grands corps creux : le Géant et Cœur-Creux en souffrent davantage.
-- **Quatre armes peuvent ouvrir la nuit** (Petite lampe, Manège, Cloche, Allume-étoiles). Les bougies et les papillons ne se trouvaient qu’en chemin ; depuis l’étape 3, Alice et Rose peuvent les confier.
+- **Quatre armes peuvent ouvrir la nuit** (Petite lampe, Manège, Cloche, Allume-étoiles). Les bougies et les papillons ne se trouvaient qu’en chemin ; depuis l’étape 3, Alice et Rose peuvent les confier. Les six jouets de la 2.5 s’ouvrent au départ avec les lampes rallumées, de 32 à 110.
 - **Une évolution prête est toujours proposée** au niveau suivant : aucune chance à tenter.
 - **Trois guides au plus au bord de l’écran**, la lampe la plus proche en premier : cinq se mélangeaient.
 
 ### L’étape 3
 
 - **La ville est l’écran d’accueil.** C’est elle qu’on rallume, on doit donc la voir changer à chaque retour, sans ouvrir de menu. Chaque lampe allume des fenêtres, chaque habitant rentré la sienne, et sept monuments s’éclairent un par un.
-- **Quatre places et douze objets, pas davantage.** Trois objets par place suffisent pour hésiter, et l’on retrouve vite des pareils. L’armoire tient sur un écran.
+- **Quatre places, et peu d’objets.** Trois par place au début, quatre depuis la 2.5 : assez pour hésiter, et l’on retrouve vite des pareils. L’armoire tient sur un écran.
 - **La rareté se lit deux fois**, par la couleur et par quatre points : la couleur seule exclut une partie des joueurs.
 - **Un objet Commun dit déjà ce qu’il deviendra.** Son pouvoir est écrit, en gris, avant de se réveiller.
 - **Le hasard choisit les trouvailles, mais il est bordé.** On retrouve plus souvent ce qu’on porte et ce qu’on a déjà en double, et la première trouvaille d’une aube est toujours au moins Rare.
@@ -271,7 +294,7 @@ Mesurée sur un iPhone, la 2.0.1 ne tenait que 37 images par seconde en pleine q
 Une fois la rue éclairée, les menus faisaient pauvre : des icônes au trait blanc, justes mais plates. Tout ce qu’on possède est maintenant peint en volume, avec la même lumière que la rue : l’ambre d’en haut à gauche, le bleu de la nuit d’en bas à droite.
 
 - **Rien n’est importé ni généré ailleurs.** `outils/illustrations/dessins.mjs` décrit chaque objet comme une pile de pièces : un tracé, une matière (laiton, cire, cuir, verre, drap, flamme), et une façon de prendre du volume (tourné, rembourré, plat, en fil). `atelier.js` en tire une hauteur, puis la lumière, les reflets et l’ombre des pièces entre elles. Chaque flamme dessinée éclaire ce qui l’entoure, et des hachures de graveur restent dans les creux.
-- **Peint une fois, avant.** `node outils/illustrations/peindre.mjs` refait la planche des menus (`src/interface/illustrations.webp`, 850 Ko) et celle de la rue (`src/rendu/pieces.webp`, 220 Ko) en une demi-minute. Avec un nom de fichier et une liste (`… planche.png cloche,cle`), il ne fait qu’un aperçu. Le téléphone n’affiche que des images : rien à calculer.
+- **Peint une fois, avant.** `node outils/illustrations/peindre.mjs` refait la planche des menus (`src/interface/illustrations.webp`, 1,1 Mo) et celle de la rue (`src/rendu/pieces.webp`, 340 Ko) en moins d’une minute. Les jouets ont leur fichier, `jouets.mjs`. Avec un nom de fichier et une liste (`… planche.png cloche,cle`), il ne fait qu’un aperçu. Le téléphone n’affiche que des images : rien à calculer.
 - **Ce qu’on n’a pas encore reste une silhouette**, à sa forme exacte. Le trait simple demeure là où il se lit mieux : flèches, réglages, places vides, lampes en haut de l’écran de jeu.
 
 ### Le mouvement
@@ -308,7 +331,7 @@ Une fois la rue éclairée, les menus faisaient pauvre : des icônes au trait bl
 - **Quinze emplacements pour cinq lampes**, tirés avec un écart minimum entre eux : jamais deux lampes voisines, jamais une lampe au départ.
 - **Tout ce qui frappe s’annonce.** Le fil des Sœurs montre la bande qu’il va couper, le Crieur lève sa cloche, la Grande Pleureuse marque le sol. Le fil ne balaie jamais qui tient une lampe : ce serait retrouver le défaut du deuxième essai.
 - **Le marchand se paie en vie**, seule monnaie qui compte pendant une nuit. Il ne peut pas tuer : une offre trop chère est grisée, et le dit.
-- **Chaque paire d’armes évoluées a sa combinaison.** Les huit armes ont une voix parmi quatre (feu, airain, main, cire) ; c’est la rencontre des voix qui décide. Aucune paire n’est un mauvais choix.
+- **Chaque paire d’armes évoluées a sa combinaison.** Les quatorze armes ont une voix parmi quatre (feu, airain, main, cire) ; c’est la rencontre des voix qui décide. Aucune paire n’est un mauvais choix.
 - **Un seul pacte à la fois**, trois par nuit au plus, et jamais à la place d’une évolution prête.
 - **Le Chien reste près de toi** : il fond hors du cercle. C’est une arme pour qui avance.
 - **Le Souffle de feu part là où l’on marche**, donc souvent là où l’ombre n’est pas encore. Il laisse un feu bref sur les pavés, pour que ce qui poursuit le traverse ; sans cela, il ne servait qu’à ceux qui foncent.
@@ -358,6 +381,33 @@ Huit nuits simulées par case, les aubes et leur durée. C’est peu : deux ou t
 | Il n’esquive rien, après trois nuits (difficulté 1) | 5 aubes, 6 min 24 | 6 aubes, 4 min | 7 aubes, 4 min 22 | 6 aubes, 3 min 37 |
 | Il explore, talents au rang 3 (difficulté 3) | 8 aubes, 6 min 32 | 8 aubes, 4 min 36 | 8 aubes, 5 min | 8 aubes, 4 min 32 |
 | Il explore, talents au rang 5 (difficulté 5) | 3 aubes, 6 min 58 | 7 aubes, 5 min 25 | 6 aubes, 4 min 48 | 7 aubes, 4 min 31 |
+
+### D’autres façons de gagner
+
+Dernier reproche du bilan : huit armes, six objets, et peu de raisons d’en changer. La 2.5 ajoute de quoi jouer autrement.
+
+- **Une arme, c’est une façon de marcher** (`moteur/jouets.ts`). Le jeu n’a qu’un geste, un pouce qui glisse : chaque nouvelle arme lui donne donc un autre sens. Rassembler la foule, longer les murs, tourner, s’éclipser, tenir une place, vaincre pour être plus nombreux.
+- **Un objet, c’est une raison de jouer autrement** (`moteur/manieres.ts`). Les six premiers ajoutaient des pour cent. Avec les nouveaux, ramasser, rester, encaisser ou tenir ses lampes devient une attaque. La Bandoulière porte une quatrième arme, les Poches vides parient sur le contraire : on ne porte jamais les deux.
+- **Ce sont des jouets**, ceux qui sont restés dans la rue ce mardi-là. Soldats et marionnettes gardent le visage dans l’ombre, comme les habitants.
+- **La recette se voit.** Chaque carte d’arme montre l’objet qui la fait évoluer, éteint ou allumé selon qu’on l’a, et la pause en tient la liste. Avant, on ne l’apprenait qu’au niveau 5.
+- **Une nuit ne laisse pas tout trouver** (`etaler`, dans `ameliorations.ts`). Vingt-huit cartes possibles, et l’on ne tombait plus jamais sur la bonne. Chaque nuit n’en étale que dix-sept, huit armes et neuf objets, et chaque arme y a toujours de quoi évoluer. Ce qu’on porte revient plus souvent, et l’objet qui manque trois fois plus.
+- **La première nuit n’a pas bougé d’une ombre.** Rejouée par le pilote dans l’ancienne version et dans la nouvelle, elle est identique pas à pas. Les tiroirs s’ouvrent ensuite, un peu à chaque nuit, et ce qui vient de s’ouvrir est proposé tout de suite.
+- **Quatre objets d’armoire se méritent** (`GAGES`), chacun au bout d’une aube particulière. Tant qu’on ne les a pas, l’armoire dit où ils sont.
+- **Ce qui a été corrigé en y jouant.** La Boule à neige ne faisait que ralentir, et ne sauvait personne : deux aubes sur dix-neuf. Elle gèle maintenant ce qui s’attarde dans le cercle, sauf quand on s’installe loin des lampes. Le Cerf-volant et la Boîte à musique fauchaient la foule mais échouaient devant chaque grand corps : ils y pèsent plus lourd. Les Soldats restaient en arrière dès qu’on marchait : ils se relèvent plus vite. Le Chien, seul, gagnait presque toujours : ses crocs s’usent de moitié sur les gardiens.
+- **Une mesure trop courte trompe.** Au début de ce travail, dix nuits simulées donnaient six aubes en faisant évoluer ses armes, et aucune sans. Refaite sur trente-six nuits en difficulté 3, avec un joueur simulé qui prend d’abord les bons pactes, l’ancienne version en donne 19 et 16 : l’évolution aidait, elle n’était pas la seule recette. En 2.5 : 23 aubes en la cherchant, 9 en prenant ses cartes au hasard (7 avant), et 7 en la refusant sans rien viser d’autre. La nuit n’est donc pas plus dure pour qui joue sans calcul, mais avoir une idée en tête y compte davantage.
+
+Voici ce que donnent ces idées. Douze nuits simulées par case, en difficulté 3, talents au rang 2, avec ce qu’il faut à portée de main. C’est peu : trois aubes d’écart ne veulent rien dire.
+
+| Ce que le joueur simulé cherche | Aubes en faisant évoluer ses armes | Aubes en s’en passant |
+| --- | --- | --- |
+| Soldats, Marionnettes, Chien et Papillons, sur la Bandoulière | 9 | 6 |
+| La Veilleuse, et des armes qui tiennent une place | 8 | 8 |
+| Le Briquet, et beaucoup de gouttes | 8 | 6 |
+| Une seule arme, et les Poches vides | 7 | 5 |
+| Le Cerf-volant, et marcher vite | 7 | 4 |
+| La Boîte à musique, et la Boule à neige | 6 | 3 |
+| Quatre armes, n’importe lesquelles | 5 | 2 |
+| Le Chardon, et encaisser | 4 | 5 |
 
 ### Les quartiers
 

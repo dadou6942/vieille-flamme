@@ -69,6 +69,9 @@ export const TEXTES = {
   encore: (n: number): string => `Encore ${n} lampe${n > 1 ? 's' : ''} à rallumer`,
   verrou: (nom: string, n: number): string => `${nom} : encore ${n} lampe${n > 1 ? 's' : ''} à rallumer, toutes nuits comptées`,
   debloquee: (nom: string): string => `Tu peux maintenant partir avec : ${nom}`,
+  gage: (noms: string[]) => `${noms.length > 1 ? 'Nouveaux' : 'Nouveau'} dans ton armoire : ${noms.join(' et ')}`,
+  enChemin: 'À trouver dès la prochaine nuit',
+  evolueAvec: 'évolue avec :',
   profondeur: (n: number): string => `Difficulté ${n}`,
   ou: {
     titre: 'Où aller',

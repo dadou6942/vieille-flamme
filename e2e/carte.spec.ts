@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Partie } from '../src/moteur/partie';
 
 test.use({
   // sans carte graphique, le navigateur l'imite : fidèle, mais très lent sur une machine partagée. Une petite page suffit à le prouver.
@@ -85,6 +86,56 @@ test('une fois la nuit prête, ni ombre nouvelle ni gardien ne font attendre la 
   expect(r.toiles).toBe(0);
   // il reste le droit à quelques lueurs, grandes comme un timbre
   expect(r.points).toBeLessThan(120_000);
+});
+
+test('les six jouets, le feu et la glace ne font pas attendre la carte non plus', async ({ page }) => {
+  test.setTimeout(90_000);
+  const plaintes: string[] = [];
+  page.on('pageerror', (e) => plaintes.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error' || /GL_INVALID|INVALID_/.test(m.text())) plaintes.push(m.text()); });
+  await page.goto('./?essai&graine=7&qualite=2&rendu=gl');
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).click();
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(() => {
+    const { rendu, partie: p } = (window as unknown as { lampiste: {
+      rendu: Peintre['rendu'] & { prepare: boolean; atelier: { avancer(): void }; recevoir(e: unknown, p: unknown): void }; partie: Partie;
+    } }).lampiste;
+    window.requestAnimationFrame = () => 0;
+    for (let i = 0; !rendu.prepare && i < 2000; i++) rendu.atelier.avancer();
+    const G = WebGL2RenderingContext.prototype;
+    const envoyer = G.texSubImage2D;
+    let points = 0;
+    let toiles = 0;
+    G.texSubImage2D = function (this: WebGL2RenderingContext, ...a: unknown[]) {
+      const image = a.at(-1);
+      if (image instanceof HTMLCanvasElement) points += image.width * image.height;
+      return (envoyer as (...x: unknown[]) => void).apply(this, a);
+    } as typeof envoyer;
+    const creer = document.createElement.bind(document);
+    document.createElement = ((n: string) => { if (n === 'canvas') toiles++; return creer(n); }) as typeof document.createElement;
+    const vus = new Set<string>();
+    for (const niveau of [5, 6]) {
+      Object.assign(p.niveaux, { artifice: niveau, cerceau: niveau, cerfvolant: niveau, boite: niveau, soldats: niveau, marionnettes: niveau, briquet: 3, neige: 3, chardon: 3, veilleuse: 3 });
+      for (let i = 0; i < 26; i++) p.faireNaitre(i % 9 ? 'rampant' : 'ancien', p.joueur.x + Math.cos(i) * (70 + i * 5), p.joueur.y + Math.sin(i) * (70 + i * 5));
+      for (const e of p.ennemis) if (e.type === 'ancien') e.vie = 1e6; // ceux-là restent debout assez longtemps pour geler
+      for (let i = 0; i < 300; i++) {
+        p.vie = p.stats.vieMax;
+        p.cires = []; // pas de niveau en plus : personne n'est là pour choisir
+        p.avancer(1 / 60, { x: 0, y: 0 });
+        for (const e of p.relever()) rendu.recevoir(e, p);
+        for (const nom of ['fusees', 'cerceaux', 'cerfs', 'boites', 'soldats', 'marionnettes'] as const) if (p.arsenal[nom].length) vus.add(nom);
+        if (p.ennemis.some((e) => e.froid < 0)) vus.add('glace');
+        if (p.ennemis.some((e) => e.brulureReste > 0)) vus.add('feu');
+        if (i % 25 === 24) rendu.dessiner(p, 1, 0.1, null);
+      }
+    }
+    return { vus: [...vus].sort(), points, toiles, phase: p.phase };
+  });
+  expect(r.phase).toBe('jeu');
+  expect(r.vus).toEqual(['boites', 'cerceaux', 'cerfs', 'feu', 'fusees', 'glace', 'marionnettes', 'soldats']);
+  expect(r.toiles).toBe(0);
+  expect(r.points).toBeLessThan(120_000);
+  expect(plaintes).toEqual([]);
 });
 
 test('ce qui reste à préparer avance aussi pendant une pause', async ({ page }) => {

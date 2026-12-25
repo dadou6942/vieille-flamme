@@ -1,6 +1,6 @@
 import './interface/style.css';
 import { accordDe } from './donnees/accords';
-import { IDS_AMELIORATIONS, lireCarte, peutEvoluer, type IdCarte } from './donnees/ameliorations';
+import { IDS_AMELIORATIONS, lireCarte, nouvelles, peutEvoluer, type IdCarte } from './donnees/ameliorations';
 import { IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from './donnees/armes';
 import { BUTS } from './donnees/buts';
 import { COFFRET } from './donnees/lampiste';
@@ -17,7 +17,7 @@ import { Chasse } from './moteur/chasse';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { JAUGES, Rendu } from './rendu/rendu';
-import { armeOuverte, butDe, butOuvert, butsOuverts, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, monumentAllume, ajouter, persoOuvert, porter, porteurDe, lieuOuvert, quartiersOuverts, remettre, saluer, tournerBut, trouvailles } from './moteur/cite';
+import { armeOuverte, butDe, butOuvert, butsOuverts, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, gagesDe, monumentAllume, ajouter, persoOuvert, porter, porteurDe, lieuOuvert, quartiersOuverts, remettre, saluer, tournerBut, trouvailles } from './moteur/cite';
 import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
@@ -105,7 +105,7 @@ let elan = 1;
 const RETENUE = 0.7;
 let retenue = 0;
 let finDans = 0;
-let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], avances: [], retours: [], quartiers: [], buts: [], etoiles: [], pages: [] };
+let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], gages: [], chemin: [], avances: [], retours: [], quartiers: [], buts: [], etoiles: [], pages: [] };
 let restee: Restee | null = null;
 /** Clarté du ciel au-dessus de la cité, de 0 à 1. Une fois la lampe posée, il en reste toujours un peu. */
 let jour = 0;
@@ -430,6 +430,7 @@ function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 :
   const rouverts = quartiersOuverts(save);
   const presents = IDS_HABITANTS.filter((id) => estRevenu(save, id));
   const avances = compterNuit(save, nuit); // d'abord ceux qui étaient déjà là
+  const gages = gagesDe(nuit, save).map((o) => o.id);
   const objets = trouvailles(new Alea(nouvelleGraine()), nuit, save, partie.presage.objets);
   save.lampes += partie.nbAllumes;
   const { id: ou } = partie.quartier;
@@ -449,7 +450,8 @@ function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 :
     etincelles: partie.etincelles,
     armes: IDS_ARMES.filter((id) => armeOuverte(id, save) && !ouvertes.includes(id)),
     profondeur: victoire && !partie.derniere && partie.profondeur === save.profondeurMax,
-    objets, avances,
+    objets, gages, avances,
+    chemin: nouvelles(save.nuits),
     quartiers: quartiersOuverts(save).filter((id) => !rouverts.includes(id)),
     buts: butsOuverts(save).slice(possibles),
     retours: IDS_HABITANTS.filter((id) => estRevenu(save, id) && !presents.includes(id)),

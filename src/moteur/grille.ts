@@ -1,6 +1,8 @@
 /** Grille de hachage spatial : voisinages rapides même avec 300 ombres. */
 export class Grille {
   private readonly cases: number[][];
+  /** Celles où il y a quelqu'un : les autres n'ont pas besoin d'être vidées. */
+  private readonly prises: number[][] = [];
   private readonly colonnes: number;
   private readonly lignes: number;
 
@@ -11,7 +13,8 @@ export class Grille {
   }
 
   vider(): void {
-    for (const c of this.cases) c.length = 0;
+    for (const c of this.prises) c.length = 0;
+    this.prises.length = 0;
   }
 
   private colonne(x: number): number {
@@ -23,7 +26,9 @@ export class Grille {
   }
 
   ajouter(indice: number, x: number, y: number): void {
-    this.cases[this.ligne(y) * this.colonnes + this.colonne(x)]!.push(indice);
+    const c = this.cases[this.ligne(y) * this.colonnes + this.colonne(x)]!;
+    if (c.length === 0) this.prises.push(c);
+    c.push(indice);
   }
 
   /** Appelle f(indice) pour chaque élément dont la case touche le carré de demi-côté r. f renvoie vrai pour arrêter. */

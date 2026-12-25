@@ -1,5 +1,5 @@
 import { ACCORDS, type IdAccord } from '../donnees/accords';
-import { estAmelioration, estArme, estFelee, estOffre, estSavoir, lireCarte, nomPorte, type IdAmelioration, type IdCarte } from '../donnees/ameliorations';
+import { estAmelioration, estArme, estFelee, estOffre, estSavoir, lireCarte, nomPorte, placesDArmes, type IdAmelioration, type IdCarte } from '../donnees/ameliorations';
 import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type IdArme } from '../donnees/armes';
 import { BUTS, IDS_BUTS, type IdBut } from '../donnees/buts';
 import { CARNET } from '../donnees/carnet';
@@ -10,7 +10,7 @@ import { JOUEUR } from '../donnees/lampiste';
 import { IDS_PASSIFS, PASSIFS } from '../donnees/passifs';
 import { IDS_TALENTS, prixTalent, TALENTS, type IdTalent } from '../donnees/talents';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type IdHabitant } from '../donnees/cite';
-import { IDS_EMPLACEMENTS, type Emplacement, type Piece } from '../donnees/objets';
+import { IDS_EMPLACEMENTS, OBJETS, type Emplacement, type IdObjet, type Piece } from '../donnees/objets';
 import { IDS_PERSOS, PERSONNAGES, SAVOIRS, type IdPerso } from '../donnees/personnages';
 import { PRESAGES } from '../donnees/presages';
 import { IDS_QUARTIERS, QUARTIERS, type IdLieu, type IdQuartier } from '../donnees/quartier';
@@ -61,6 +61,10 @@ export interface Gains {
   quartiers: IdQuartier[];
   buts: IdBut[];
   objets: Piece[];
+  /** Parmi eux, ceux que cette aube donne pour la première fois. */
+  gages: IdObjet[];
+  /** Les armes et les objets qu'on pourra désormais trouver en chemin. */
+  chemin: IdAmelioration[];
   /** Habitants dont la demande a avancé, et ce qui vient de changer dans la ville. */
   avances: IdHabitant[];
   retours: IdHabitant[];
@@ -615,8 +619,9 @@ export class Interface {
     this.montrer(e, 'atelier');
   }
 
-  /** Ce que porte le Lampiste : trois armes, trois objets. */
+  /** Ce que porte le Lampiste : trois armes, ou quatre, et trois objets. */
   private porte(p: Partie): string {
+    const armes = placesDArmes(p.niveaux);
     const rangee = (ids: readonly IdAmelioration[], places: number, nom: string): string => {
       const pris = ids.filter((id) => p.niveaux[id] > 0);
       const cases = pris.map((id) => {
@@ -626,7 +631,17 @@ export class Interface {
       while (cases.length < places) cases.push(`<li class="vide" aria-label="${TEXTES.porteRien}"></li>`);
       return `<div><small>${nom}</small><ul>${cases.join('')}</ul></div>`;
     };
-    return `<div class="porte">${rangee(IDS_ARMES, EMPLACEMENTS.armes, TEXTES.porte.armes)}${rangee(IDS_PASSIFS, EMPLACEMENTS.passifs, TEXTES.porte.objets)}</div>`;
+    return `<div class="porte ${armes > EMPLACEMENTS.armes ? 'large' : ''}">${rangee(IDS_ARMES, armes, TEXTES.porte.armes)}${rangee(IDS_PASSIFS, EMPLACEMENTS.passifs, TEXTES.porte.objets)}</div>`;
+  }
+
+  /** Avec quoi chaque arme portée évoluera. */
+  private recettes(p: Partie): string {
+    const lignes = IDS_ARMES.filter((id) => p.niveaux[id] > 0 && p.niveaux[id] < NIVEAU_EVOLUE).map((id) => {
+      const { avec } = ARMES[id].evolution;
+      const la = p.niveaux[avec] > 0;
+      return `<li class="${la ? 'la' : ''}"><span class="tuile">${ICONES[id]}</span><p><b>${ARMES[id].nom}</b>${TEXTES.evolueAvec} ${PASSIFS[avec].nom}</p><span class="tuile ${PASSIFS[avec].famille}">${ICONES[avec]}${la ? `<i>${COCHE}</i>` : ''}</span></li>`;
+    });
+    return lignes.length ? `<ul class="recettes">${lignes.join('')}</ul>` : '';
   }
 
   /** Les savoir-faire, les accords réveillés et les cartes fêlées acceptées : ce qui ne tient pas dans une case. */
@@ -660,6 +675,7 @@ export class Interface {
           ${retour ? `<p class="note">${TEXTES.nuitGardee.phrase(p.quartier.nom, p.nbAllumes, p.reverberes.length)}</p>` : ''}
           ${p.but && p.blanche === null ? `<p class="rappel"><span class="tuile">${ICONES_BUTS[p.but.id]}</span><span><b>${BUTS[p.but.id].nom}</b>${BUTS[p.but.id].texte}</span></p>` : ''}
           ${this.porte(p)}
+          ${this.recettes(p)}
           ${this.eveils(p)}
           ${this.demandesEnCours()}
           <div class="actions">
@@ -688,7 +704,7 @@ export class Interface {
           <strong>${a.nom}</strong>
           <span class="effet">${a.effet}</span>
           ${a.prix ? `<span class="prix-vie">${COEUR}${trop ? TEXTES.marchand.trop : a.prix}</span>` : ''}
-          ${a.promesse ? `<span class="promesse">${ECLAT}${a.promesse}</span>` : ''}
+          ${a.promesse ? `<span class="promesse ${a.complice && !a.complice.porte && a.niveau < NIVEAU_MAX_ARME ? 'loin' : ''}">${a.complice ? ICONES[a.complice.id] : ECLAT}${a.promesse}${a.complice?.porte ? COCHE : ''}</span>` : ''}
         </span>
       </button>`;
   }
@@ -776,6 +792,7 @@ export class Interface {
     const nouvelles = [
       ...gains.retours.map((id) => C.rentre(HABITANTS[id].nom, HABITANTS[id].metier)),
       ...gains.armes.map((id) => TEXTES.debloquee(ARMES[id].nom)),
+      ...(gains.gages.length ? [TEXTES.gage(gains.gages.map((id) => OBJETS[id].nom))] : []),
       ...gains.quartiers.map((id) => TEXTES.ou.ouvert(QUARTIERS[id].nom)),
       ...gains.buts.map((id) => TEXTES.quoi.ouvert(BUTS[id].nom)),
       ...(gains.profondeur ? [TEXTES.profondeurOuverte] : []),
@@ -806,6 +823,7 @@ export class Interface {
           ${gains.objets.length ? `<div class="seuil-laisse"><small>${TEXTES.seuilLaisse}</small><div>${gains.objets.map((o) => vignette(o)).join('')}</div></div>` : ''}
           ${suivis.length ? `<ul class="attentes">${suivis.join('')}</ul>` : ''}
           ${nouvelles.map((n) => `<p class="nouvelle">${n}</p>`).join('')}
+          ${gains.chemin.length ? `<div class="en-chemin"><small>${TEXTES.enChemin}</small><ul>${gains.chemin.map((id) => `<li class="${estArme(id) ? 'arme' : PASSIFS[id].famille}"><span class="tuile">${ICONES[id]}</span>${nomPorte(id, 1)}</li>`).join('')}</ul></div>` : ''}
           ${but ? `<p class="but">${but}</p>` : ''}
         </div>
         <div class="actions">

@@ -1,3 +1,4 @@
+import type { BilanNuit } from './cite';
 import type { Effets } from './passifs';
 
 /** Ce que le Lampiste porte d'une nuit à l'autre. Un objet par emplacement. */
@@ -16,13 +17,15 @@ export const PAR_FONTE = 3;
 export const PRIX_COMPLEMENT: readonly number[] = [40, 140, 450];
 
 export type IdObjet =
-  | 'chapeau' | 'miroir' | 'capuche'
-  | 'gabardine' | 'redingote' | 'tablier'
-  | 'burette' | 'mouchettes' | 'cle'
-  | 'montre' | 'medaillon' | 'alliance';
+  | 'chapeau' | 'miroir' | 'capuche' | 'couronne'
+  | 'gabardine' | 'redingote' | 'tablier' | 'dompteur'
+  | 'burette' | 'mouchettes' | 'cle' | 'tisonnier'
+  | 'montre' | 'medaillon' | 'alliance' | 'diapason';
 
 /** Ce qu'un objet sait faire de plus, dès le grade Rare. */
-export type IdPouvoir = 'pare' | 'ville' | 'discret' | 'ressac' | 'chasse' | 'moisson' | 'huile' | 'aubaine' | 'verrou' | 'arret' | 'coffret' | 'serment';
+export type IdPouvoir =
+  | 'pare' | 'ville' | 'discret' | 'ressac' | 'chasse' | 'moisson' | 'huile' | 'aubaine' | 'verrou' | 'arret' | 'coffret' | 'serment'
+  | 'avance' | 'compagnons' | 'brulures' | 'accords';
 
 type Quatre = [number, number, number, number];
 
@@ -57,6 +60,12 @@ export const OBJETS: Record<IdObjet, FicheObjet> = {
     stat: 'vitesse', valeurs: [0.02, 0.04, 0.06, 0.1],
     pouvoir: 'discret', forces: [0, 0.3, 0.5, 0.7],
   },
+  couronne: {
+    nom: 'Couronne de papier', emplacement: 'coiffe',
+    texte: 'Lou l’a découpée pour toi. Elle dit que ça dure jusqu’à l’aube.',
+    stat: 'cire', valeurs: [0.04, 0.08, 0.13, 0.2],
+    pouvoir: 'avance', forces: [0, 1, 2, 3],
+  },
   gabardine: {
     nom: 'Manteau ciré', emplacement: 'habit',
     texte: 'La pluie glissait dessus. Le reste aussi, les bons soirs.',
@@ -74,6 +83,12 @@ export const OBJETS: Record<IdObjet, FicheObjet> = {
     texte: 'Il sent le miel. Personne n’a revu d’abeille.',
     stat: 'cire', valeurs: [0.05, 0.1, 0.17, 0.27],
     pouvoir: 'moisson', forces: [0, 2, 3, 5],
+  },
+  dompteur: {
+    nom: 'Habit de dompteur', emplacement: 'habit',
+    texte: 'Il ne dressait pas les lions. Il leur demandait.',
+    stat: 'cadence', valeurs: [0.02, 0.05, 0.08, 0.13],
+    pouvoir: 'compagnons', forces: [0, 0.2, 0.35, 0.55],
   },
   burette: {
     nom: 'Bidon d’huile', emplacement: 'outil',
@@ -93,6 +108,12 @@ export const OBJETS: Record<IdObjet, FicheObjet> = {
     stat: 'tenue', valeurs: [0.05, 0.1, 0.17, 0.27],
     pouvoir: 'verrou', forces: [0, 0.6, 1, 1.5],
   },
+  tisonnier: {
+    nom: 'Tisonnier', emplacement: 'outil',
+    texte: 'On remue, et ça repart. Avec les gens aussi.',
+    stat: 'portee', valeurs: [0.02, 0.04, 0.07, 0.11],
+    pouvoir: 'brulures', forces: [0, 0.25, 0.45, 0.7],
+  },
   montre: {
     nom: 'Montre cassée', emplacement: 'souvenir',
     texte: 'Un mardi, à cinq heures dix.',
@@ -111,11 +132,24 @@ export const OBJETS: Record<IdObjet, FicheObjet> = {
     stat: 'vieMax', valeurs: [6, 12, 20, 32],
     pouvoir: 'serment', forces: [0, 0.2, 0.35, 0.55],
   },
+  diapason: {
+    nom: 'Diapason', emplacement: 'souvenir',
+    texte: 'Il donne toujours la même note. Il attend qu’on réponde.',
+    stat: 'degats', valeurs: [0.02, 0.05, 0.08, 0.13],
+    pouvoir: 'accords', forces: [0, 0.35, 0.6, 1],
+  },
 };
 
 export const IDS_OBJETS = Object.keys(OBJETS) as IdObjet[];
-/** Ceux qu'il faut mériter auprès d'un habitant. Les autres se trouvent dès la première nuit. */
-export const OBJETS_CONFIES: readonly IdObjet[] = ['capuche', 'tablier', 'cle', 'alliance'];
+/** Ceux que donne une aube bien particulière, la première fois. Ensuite, ils se trouvent comme les autres. */
+export const GAGES: Partial<Record<IdObjet, { ou: string; merite: (n: BilanNuit) => boolean }>> = {
+  couronne: { ou: 'Lou te la donnera, au bout d’une escorte', merite: (n) => n.but === 'escorte' },
+  tisonnier: { ou: 'Il attend au bout d’un siège', merite: (n) => n.but === 'siege' },
+  dompteur: { ou: 'Les pies l’ont pris : au bout d’une chasse', merite: (n) => n.but === 'chasse' },
+  diapason: { ou: 'À l’aube, après une combinaison', merite: (n) => n.accords > 0 },
+};
+/** Ceux qu'il faut mériter, d'un habitant ou d'une aube. Les autres se trouvent dès la première nuit. */
+export const OBJETS_CONFIES: readonly IdObjet[] = ['capuche', 'tablier', 'cle', 'alliance', ...(Object.keys(GAGES) as IdObjet[])];
 
 /** Temps entre deux arrêts de la Montre (s), et ombres dissipées pour que le Tablier rende de la vie. */
 export const POUVOIRS = { arret: 25, moisson: 120, ressac: { rayon: 135, recul: 340, degats: 18 } } as const;
@@ -147,6 +181,10 @@ const DIRE_POUVOIR: Record<IdPouvoir, (v: number) => string> = {
   arret: (v) => `Toutes les ${POUVOIRS.arret} s, les ombres de ton cercle se figent ${s(v)}`,
   coffret: (v) => (v > 1 ? `${v} coffres de plus se cachent dans chaque nuit` : 'Un coffre de plus se cache dans chaque nuit'),
   serment: (v) => `Sous un tiers de ta vie, tes armes frappent ${pc(v)} plus fort`,
+  avance: (v) => `Ton arme de départ commence au niveau ${v + 1}`,
+  compagnons: (v) => `Papillons, chiens, soldats et marionnettes frappent ${pc(v)} plus fort`,
+  brulures: (v) => `Tout ce que tu mets en feu brûle ${pc(v)} plus fort`,
+  accords: (v) => `Tes combinaisons frappent ${pc(v)} plus fort`,
 };
 
 export const direStat = (id: IdObjet, g: Grade): string => DIRE_STAT[OBJETS[id].stat](OBJETS[id].valeurs[g]);

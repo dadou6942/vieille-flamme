@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import type { Niveaux } from '../src/donnees/ameliorations';
 import { QUARTIERS } from '../src/donnees/quartier';
 import type { IdLieu } from '../src/donnees/quartier';
 import { graver, reprendre, type NuitGravee } from '../src/moteur/memoire';
 import { PAS, Partie } from '../src/moteur/partie';
 
+const ARMES_DU_DEBUT = { lanterne: 6, cloche: 3, perche: 4, cierges: 6, chien: 6, encensoir: 2, phalenes: 4, soufflet: 3 };
+const JOUETS = { phalenes: 0, artifice: 6, cerceau: 6, cerfvolant: 6, boite: 6, soldats: 6, marionnettes: 6, neige: 3, allumettes: 3, briquet: 3, chardon: 2, veilleuse: 2, bouillotte: 2, bandouliere: 1 };
+
 /** Une nuit où tout arrive à la fois : beaucoup d'ombres, toutes les armes, le gardien et la Mère. */
-function nuitPleine(quartier: IdLieu): Partie {
+function nuitPleine(quartier: IdLieu, niveaux: Partial<Niveaux> = ARMES_DU_DEBUT): Partie {
   const p = new Partie(11, { quartier, nuits: 6, arme: 'phalenes', profondeur: 3 });
-  Object.assign(p.niveaux, { lanterne: 6, cloche: 3, perche: 4, cierges: 6, chien: 6, encensoir: 2, phalenes: 4, soufflet: 3 });
+  Object.assign(p.niveaux, niveaux);
   for (let i = 0; i < 60 * 24; i++) pas(p, i);
   p.appelerGardien();
   p.appelerMere();
@@ -40,6 +44,24 @@ describe('une nuit mise de côté', () => {
       pas(p, i);
       pas(r, i);
     }
+    expect(ranger(r)).toBe(ranger(p));
+  });
+
+  it('garde aussi les jouets en route : fusées, boîte ouverte, soldats, troupe, ombres gelées', () => {
+    const p = nuitPleine('jardins', JOUETS);
+    const { arsenal: a } = p;
+    expect([a.cerceaux.length, a.cerfs.length, a.soldats.length, a.marionnettes.length].every((n) => n > 0)).toBe(true);
+    expect(a.marionnettes.some((m) => m.duree === Infinity)).toBe(true);
+    expect(p.ennemis.some((e) => e.froid !== 0)).toBe(true);
+    const texte = ranger(p);
+    const r = rouvrir(texte);
+    expect(ranger(r)).toBe(texte);
+    expect(r.etalage).toEqual(p.etalage);
+    for (let i = 0; i < 60 * 10; i++) {
+      pas(p, i);
+      pas(r, i);
+    }
+    expect(r.arsenal.marionnettes).toHaveLength(p.arsenal.marionnettes.length);
     expect(ranger(r)).toBe(ranger(p));
   });
 

@@ -4,7 +4,7 @@ import { CARNET } from '../donnees/carnet';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type BilanNuit, type Don, type FicheDemande, type IdHabitant, type IdMonument } from '../donnees/cite';
 import type { TypeEnnemi } from '../donnees/ennemis';
 import { CONSTELLATIONS, NOMBRE_ETOILES, PRIX_ETOILE, etoile } from '../donnees/etoiles';
-import { GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, PAR_FONTE, PRIX_COMPLEMENT, TROUVAILLES, type Grade, type IdObjet, type Piece } from '../donnees/objets';
+import { GAGES, GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, PAR_FONTE, PRIX_COMPLEMENT, TROUVAILLES, type Grade, type IdObjet, type Piece } from '../donnees/objets';
 import { IDS_PERSOS, type IdPerso } from '../donnees/personnages';
 import { IDS_PRESAGES, PRESAGES, type IdPresage } from '../donnees/presages';
 import { IDS_QUARTIERS, QUARTIERS, type IdLieu, type IdQuartier } from '../donnees/quartier';
@@ -185,14 +185,22 @@ export const mieuxRange = (s: Sauvegarde): boolean =>
 
 // ───────────────────────── trouvailles ─────────────────────────
 
-/** Les objets qu'on peut trouver : les huit du début, puis ceux qu'un habitant a confiés. */
+const aDeja = (s: Sauvegarde, id: IdObjet): boolean => s.malle[id].some((n) => n > 0);
+
+/** Les objets qu'on peut trouver : les huit du début, puis ceux qu'un habitant ou une aube a confiés. */
 export function objetsTrouvables(s: Sauvegarde): IdObjet[] {
   const confies = donsRecus(s).flatMap((d) => (d.type === 'objet' ? [d.objet] : []));
-  return IDS_OBJETS.filter((id) => !OBJETS_CONFIES.includes(id) || confies.includes(id));
+  return IDS_OBJETS.filter((id) => !OBJETS_CONFIES.includes(id) || confies.includes(id) || aDeja(s, id));
 }
 
-/** Ce que la nuit laisse sur le seuil. */
-export function trouvailles(alea: Alea, n: BilanNuit, s: Sauvegarde, enPlus = 0): Piece[] {
+/** Ce qu'une aube donne pour la première fois. Assez beau pour montrer aussitôt ce qu'il sait faire. */
+export const gagesDe = (n: BilanNuit, s: Sauvegarde): Piece[] =>
+  n.aube ? IDS_OBJETS.filter((id) => GAGES[id]?.merite(n) && !aDeja(s, id)).map((id) => ({ id, grade: 1 })) : [];
+
+/** Ce que la nuit laisse sur le seuil : ce que cette aube donne pour la première fois, puis ce qu'on ramasse. */
+export const trouvailles = (alea: Alea, n: BilanNuit, s: Sauvegarde, enPlus = 0): Piece[] => [...gagesDe(n, s), ...ramassees(alea, n, s, enPlus)];
+
+function ramassees(alea: Alea, n: BilanNuit, s: Sauvegarde, enPlus: number): Piece[] {
   const T = TROUVAILLES;
   const nombre = T.lampes.filter((l) => n.lampes >= l).length + n.coffrets + (n.aube ? T.aube : 0) + enPlus;
   const possibles = objetsTrouvables(s);

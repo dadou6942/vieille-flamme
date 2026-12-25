@@ -3,7 +3,7 @@ import { PERSONNAGES, REGLES, TIRAGE_SAVOIRS, type IdPerso, type IdSavoir } from
 import type { Effets } from '../donnees/passifs';
 import { dansRect, vueLibre } from './geometrie';
 import type { Partie } from './partie';
-import type { Doublure, Ennemi } from './types';
+import type { Boite, Doublure, Ennemi } from './types';
 
 /*
   Ce qui distingue un porteur de lampe d'un autre. Des nombres et des listes, posés dans la partie : la mémoire les garde
@@ -100,7 +100,7 @@ function jouerDoublures(p: Partie, dt: number): void {
   const j = p.joueur;
   if (o.attente <= 0) {
     o.attente = sait(p, 'rappel') ? L.rappel : L.delai;
-    const { x, y } = coteScene(p);
+    const { x, y } = versLaFoule(p, L.appel * 1.3, L.pas);
     entrer(p, x, y);
   }
   // les Fausses lampes ne la trompent pas : elles jouaient déjà la comédie
@@ -121,15 +121,17 @@ function jouerDoublures(p: Partie, dt: number): void {
   if (p.doublures.some((d) => d.t >= d.duree)) p.doublures = p.doublures.filter((d) => d.t < d.duree);
 }
 
-/** Où elle entre : à quelques pas, du côté d'où vient la foule. À ses pieds, elle attirerait les ombres sur Lila quand elle tient une lampe. */
-function coteScene(p: Partie): { x: number; y: number } {
+/**
+ * Où poser ce qui attire les ombres : à quelques pas, du côté d'où vient la foule. À ses pieds, il les attirerait sur celui qui tient une lampe.
+ * `portee` : jusqu'où l'on regarde la foule. `pas` : distances à essayer, du plus loin au plus près.
+ */
+export function versLaFoule(p: Partie, portee: number, pas: readonly number[]): { x: number; y: number } {
   const j = p.joueur;
-  const { appel, pas } = REGLES.lila;
   let vx = 0;
   let vy = 0;
   for (const e of p.ennemis) {
     const d = Math.hypot(e.x - j.x, e.y - j.y);
-    if (e.mort || e.etat === 'feinte' || d > appel * 1.3 || d < 1) continue;
+    if (e.mort || e.etat === 'feinte' || d > portee || d < 1) continue;
     vx += (e.x - j.x) / d;
     vy += (e.y - j.y) / d;
   }
@@ -149,17 +151,18 @@ function entrer(p: Partie, x: number, y: number): void {
   p.evenements.push({ type: 'doublure', x, y });
 }
 
-/** La doublure que cette ombre prend pour elle, s'il y en a une à portée de vue. */
-export function leurre(p: Partie, e: Ennemi): Doublure | null {
-  let mieux: Doublure | null = null;
-  let dMin: number = REGLES.lila.appel;
-  for (const d of p.doublures) {
+/** Ce que cette ombre préfère à celui qui porte la lampe : une doublure, ou une boîte à musique qui joue encore. */
+export function leurre(p: Partie, e: Ennemi): Doublure | Boite | null {
+  let mieux: Doublure | Boite | null = null;
+  let dMin = Infinity;
+  const voir = (d: Doublure | Boite, appel: number): void => {
     const dist = Math.hypot(d.x - e.x, d.y - e.y);
-    if (dist < dMin && vueLibre(e.x, e.y, d.x, d.y, p.obstacles)) {
-      mieux = d;
-      dMin = dist;
-    }
-  }
+    if (dist > appel || dist >= dMin || d.t >= d.duree || !vueLibre(e.x, e.y, d.x, d.y, p.obstacles)) return;
+    mieux = d;
+    dMin = dist;
+  };
+  for (const d of p.doublures) voir(d, REGLES.lila.appel);
+  for (const b of p.arsenal.boites) voir(b, b.appel);
   return mieux;
 }
 

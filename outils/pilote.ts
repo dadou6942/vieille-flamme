@@ -124,7 +124,11 @@ export function choisirCarte(p: Pick<Partie, 'choix' | 'niveaux'>, style: Style)
     if (estFelee(id)) return FELEES[id].effets.degats === 0.5 || FELEES[id].effets.cadence ? 11 : FELEES[id].niveaux ? 9 : 4;
     if (estSavoir(id)) return 13;
     if (estOffre(id)) return 0;
-    if (id in ARMES) return n[id] >= 5 ? 100 : n[id] > 0 ? 10 + n[id] : IDS_ARMES.filter((a) => n[a] > 0).length < 2 ? 9 : 5;
+    const portees = IDS_ARMES.filter((a) => n[a] > 0).length;
+    if (id in ARMES) return n[id] >= 5 ? 100 : n[id] > 0 ? 10 + n[id] : portees < 2 ? 9 : 5;
+    // une arme de plus, ou plus aucune : cela dépend de ce qu'on porte déjà
+    if (id === 'bandouliere') return portees > 2 ? 12 : 7;
+    if (id === 'poches' && n.poches === 0) return portees < 2 ? 9 : 3;
     return IDS_ARMES.some((a) => n[a] > 0 && ARMES[a].evolution.avec === id) && n[id] === 0 ? 12 : n[id] > 0 ? 8 : 6;
   };
   return [...p.choix].sort((a, b) => note(b) - note(a))[0]!;

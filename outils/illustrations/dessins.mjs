@@ -1,4 +1,5 @@
-import { AMBRE, clarte, etoile, fil, flamme, gonfle, lueur, LUNE, plat, rond, ROSE, source, tour } from './pieces.mjs';
+import { JOUETS, JOUETS_RUE } from './jouets.mjs';
+import { AMBRE, clarte, deplacer, etoile, fil, flamme, gonfle, lueur, LUNE, ovale, papillon, plat, rond, ROSE, source, tour } from './pieces.mjs';
 
 const n = (v) => Math.round(v * 100) / 100;
 
@@ -24,20 +25,6 @@ const lampion = (x, y, h = 13) => {
     tour(`M${n(x - l)} ${n(y + h * 0.24)}h${n(l * 2)}l${n(-l * 0.25)} ${n(h * 0.62)}h${n(-l * 1.5)}z`, 'verre'),
     tour(`M${n(x - l * 1.2)} ${n(y + h * 0.26)}l${n(l * 0.8)} ${n(-h * 0.26)}h${n(l * 0.8)}l${n(l * 0.8)} ${n(h * 0.26)}z`, 'laiton'),
     tour(`M${n(x - l)} ${n(y + h * 0.84)}h${n(l * 2)}v${n(h * 0.14)}h${n(-l * 2)}z`, 'laiton'),
-  ];
-};
-/** Un papillon de feu, ailes ouvertes, centré, large de `l`. */
-const papillon = (x, y, l, rot = 0) => {
-  const q = l / 40; const p = (a, b) => `${n(x + a * q)} ${n(y + b * q)}`;
-  const aile = (s) => [
-    gonfle(`M${p(0, 2)}C${p(3 * s, 8)} ${p(12 * s, 17)} ${p(16 * s, 14)}C${p(20 * s, 11)} ${p(13 * s, 1)} ${p(0, 0)}z`, 'cuivre', { c: [1, 0.44, 0.12], k: 0.4, rot: [rot, x, y] }),
-    gonfle(`M${p(0, 1)}C${p(4 * s, -12)} ${p(15 * s, -19)} ${p(21 * s, -14)}C${p(24 * s, -9)} ${p(18 * s, 4)} ${p(0, 2)}z`, 'ambre', { k: 0.4, rot: [rot, x, y], t: l > 24 ? [[`M${p(2 * s, 0)}L${p(17 * s, -13)}M${p(3 * s, 1)}L${p(19 * s, -6)}`, 0.7]] : undefined }),
-  ];
-  return [
-    clarte([`M${p(0, 0)}C${p(6, -14)} ${p(18, -18)} ${p(20, -12)}C${p(20, 0)} ${p(14, 14)} ${p(0, 2)}C${p(-14, 14)} ${p(-20, 0)} ${p(-20, -12)}C${p(-18, -18)} ${p(-6, -14)} ${p(0, 0)}z`], [1, 0.5, 0.12], { rot: [rot, x, y], o: 0.9 }),
-    ...aile(-1), ...aile(1),
-    fil([`M${p(-0.6, -7)}Q${p(-3, -13)} ${p(-7, -14)}`, `M${p(0.6, -7)}Q${p(3, -13)} ${p(7, -14)}`], Math.max(0.8, 1.3 * q), 'noir', { rot: [rot, x, y] }),
-    gonfle(`M${p(-2, -7)}C${p(-1, -10)} ${p(1, -10)} ${p(2, -7)}L${p(1.4, 13)}L${p(0, 16)}L${p(-1.4, 13)}z`, 'cuirSombre', { k: 1, rot: [rot, x, y] }),
   ];
 };
 /** Une fiole ventrue, pleine jusqu'en `eau`. */
@@ -500,7 +487,6 @@ const GLYCINE = [0.32, 0.2, 0.66];
 const RIDEAU = [0.5, 0.055, 0.2];
 const PETROLE = [0.06, 0.34, 0.5];
 const BRAISE = [0.95, 0.5, 0.16];
-const ovale = (x, y, rx, ry) => `M${n(x - rx)} ${n(y)}a${rx} ${ry} 0 1 0 ${n(rx * 2)} 0a${rx} ${ry} 0 1 0 ${n(-rx * 2)} 0z`;
 /** Un poing fermé, deux plis pour les doigts. */
 const poing = (x, y, c = GANT, m = 'cuirSombre') => gonfle(`M${n(x - 2.9)} ${n(y - 1.4)}c.2-1.7 1.7-2.5 3.3-2.4 1.9.1 3 1.2 2.9 2.9-.1 2.2-1.3 3.7-3.4 3.6-2-.1-3-1.6-2.8-4.1z`, m, { c, k: 0.9, t: [[`M${n(x + 0.5)} ${n(y - 1.2)}h2M${n(x + 0.4)} ${n(y + 0.5)}h2`, 0.45]] });
 /** Un cierge, plus fin qu'une bougie de menu : il se lit de loin. `f` : la hauteur de sa flamme ; 0, il est éteint. */
@@ -726,7 +712,7 @@ export const DE_LA_NUIT = {
     gonfle('M14 17c1.500 7 6 15 12 22 1-3 .5-6-.5-9-3-6-7-10-11.500-13zM21 13c0 8 3 16 7.500 23 1.500-3 1.500-6 .5-9-2-6-4.500-10.500-8-14z', 'lin', { c: [0.95, 0.96, 1], k: 0.4, sansOmbre: true }),
   ],
 };
-Object.assign(RUE, DE_LA_NUIT);
+Object.assign(RUE, DE_LA_NUIT, JOUETS_RUE);
 
 // ───────────────────────── les savoir-faire, trois par porteur de lampe ─────────────────────────
 const PELERINE = [0.24, 0.35, 0.85];
@@ -815,8 +801,6 @@ const SAVOIRS = {
 };
 
 // ───────────────────────── les portraits : les mêmes morceaux que dans la rue, vus de près ─────────────────────────
-/** Regarde des pièces de plus près : `k` fois plus grand, puis décalé de (x, y). */
-const deplacer = (pieces, k, x, y) => pieces.filter((p) => !p.source).map((p) => ({ ...p, vue: p.vue ? [p.vue[0] * k, p.vue[1] * k + x, p.vue[2] * k + y] : [k, x, y] }));
 /** Un buste : les morceaux du fond, sa lampe, puis ceux qui passent devant elle. `vue` : d'assez près pour le reconnaître, d'assez loin pour voir sa lampe. */
 const buste = (dessous, lampe, [lx, ly, l], devant, vue = [1.260, -6, 1.500]) => [
   source(54, 30, 14, 14),
@@ -845,4 +829,4 @@ const BUTS = {
 };
 
 /** L'ordre sur la planche. Ajouter à la fin d'une liste suffit. */
-export const DESSINS = { ...ARMES, ...EVOLUEES, ...PASSIFS, ...FELEES, ...OFFRES, ...ACCORDS, ...TALENTS, ...OBJETS, ...COMPTES, ...ONGLETS, ...SAVOIRS, ...PORTRAITS, ...BUTS };
+export const DESSINS = { ...ARMES, ...EVOLUEES, ...PASSIFS, ...FELEES, ...OFFRES, ...ACCORDS, ...TALENTS, ...OBJETS, ...COMPTES, ...ONGLETS, ...SAVOIRS, ...PORTRAITS, ...BUTS, ...JOUETS };

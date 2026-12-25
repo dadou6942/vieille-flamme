@@ -239,6 +239,7 @@ describe('la Nuit', () => {
       { t: 60, n: { lanterne: 4, cloche: 1, huile: 3, verre: 2, meche: 1 } },
       { t: 200, n: { lanterne: 4, cloche: 6, verre: 2, huile: 2 } }, // la cloche repousse tout : le cas le plus tenace
       { t: 350, n: { lanterne: 6, encensoir: 5, cierges: 2, huile: 2, verre: 1, semelles: 1 } },
+      { t: 200, n: { boite: 6, cloche: 6, neige: 4, chardon: 4 } }, // tout ce qui détourne, gèle ou repousse
     ];
     for (const { t, n } of portes) {
       for (const g of [500, 501]) {

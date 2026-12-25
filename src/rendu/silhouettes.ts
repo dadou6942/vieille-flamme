@@ -2,6 +2,7 @@ import type { TypeEnnemi } from '../donnees/ennemis';
 import { bourdon, chef, passeur, tailleuse } from './grands';
 import { toilesDe } from './atelier';
 import { cuire, RES, serie, trait, yeux, type Image } from './encre';
+import { cristaux, flammeches } from './jouets';
 import { calque, ENCRE, teinter, type Pinceau } from './outils';
 import { chien, civiere, jumelle, marchand, mere, pleureuse, porteur, sonneur } from './visiteurs';
 
@@ -628,6 +629,8 @@ export class Silhouettes {
   readonly grandeLampe = cuire(136, 184, 68, 174, grandeLampe, 30);
   readonly cierge = cierge();
   readonly encensoir = encensoir();
+  readonly flammeches = flammeches();
+  readonly cristaux = cristaux();
   readonly veuve = serie(6, (p) => cuire(48, 66, 24, 61, (c) => veuve(c, p, false)));
   readonly veuveLevee = serie(4, (p) => cuire(56, 66, 28, 61, (c) => veuve(c, p, true)));
   readonly ancien = serie(8, (p) => cuire(100, 72, 48, 64, (c) => ancien(c, p), 28));

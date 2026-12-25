@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type BilanNuit } from '../src/donnees/cite';
-import { direPouvoir, direStat, GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, PRIX_COMPLEMENT, type Grade } from '../src/donnees/objets';
+import { direPouvoir, direStat, GAGES, GRADE_MAX, IDS_EMPLACEMENTS, IDS_OBJETS, OBJETS, OBJETS_CONFIES, PRIX_COMPLEMENT, type Grade, type IdObjet } from '../src/donnees/objets';
 import { IDS_PRESAGES, PRESAGES } from '../src/donnees/presages';
 import { Alea } from '../src/moteur/alea';
 import {
-  ajouter, armeOuverte, citeAppelle, compterNuit, demandeDe, demandePrete, estPorte, estRevenu, fondre, fontesPossibles, malleAppelle, recueilAppelle,
+  ajouter, armeOuverte, citeAppelle, compterNuit, demandeDe, demandePrete, estPorte, estRevenu, fondre, fontesPossibles, gagesDe, malleAppelle, recueilAppelle,
   monumentsPrets, objetsTrouvables, peutFondre, porter, portes, presagesOuverts, prixComplement, prochainMonument, quiConfie, remettre, saluer, trouvailles,
 } from '../src/moteur/cite';
 import { decoder, sauvegardeVide, type Sauvegarde } from '../src/sauvegarde';
@@ -96,7 +96,7 @@ describe('la malle', () => {
       expect(new Set(o.forces).size).toBe(4);
       for (const g of [0, 1, 2, 3] as const) for (const t of [direStat(id, g), direPouvoir(id, g)]) expect(t).not.toMatch(/NaN|undefined|\d\.\d/);
     }
-    for (const e of IDS_EMPLACEMENTS) expect(IDS_OBJETS.filter((id) => OBJETS[id].emplacement === e)).toHaveLength(3);
+    for (const e of IDS_EMPLACEMENTS) expect(IDS_OBJETS.filter((id) => OBJETS[id].emplacement === e)).toHaveLength(4);
   });
 });
 
@@ -120,6 +120,24 @@ describe('ce que la nuit laisse sur le seuil', () => {
     for (const id of OBJETS_CONFIES) expect(vus.has(id)).toBe(false);
     s.habitants.fondeur.etape = 1; // la clé est confiée
     expect(objetsTrouvables(s)).toContain('cle');
+  });
+
+  it('une aube particulière donne son objet, une seule fois, et assez beau pour montrer son pouvoir', () => {
+    const s = avec({});
+    const gages = (n: Partial<BilanNuit>): string[] => gagesDe(nuit({ lampes: 5, ...n }), s).map((p) => p.id);
+    expect(gages({ aube: true })).toEqual([]);
+    expect(gages({ aube: false, but: 'escorte', accords: 1 })).toEqual([]);
+    expect(gages({ aube: true, but: 'escorte' })).toEqual(['couronne']);
+    expect(gages({ aube: true, but: 'siege' })).toEqual(['tisonnier']);
+    expect(gages({ aube: true, but: 'chasse', accords: 2 })).toEqual(['dompteur', 'diapason']);
+    // il est en tête de ce qu'on trouve au matin, et vaut déjà mieux que Commun
+    const [premier] = trouvailles(new Alea(1), nuit({ lampes: 5, aube: true, but: 'escorte' }), s);
+    expect(premier).toEqual({ id: 'couronne', grade: 1 });
+    expect(objetsTrouvables(s)).not.toContain('couronne');
+    s.malle.couronne = [0, 1, 0, 0];
+    expect(gages({ aube: true, but: 'escorte' })).toEqual([]);
+    expect(objetsTrouvables(s)).toContain('couronne'); // ensuite, il se trouve comme les autres
+    for (const id of Object.keys(GAGES) as IdObjet[]) expect(GAGES[id]!.ou.length).toBeGreaterThan(10);
   });
 
   it('les nuits profondes donnent de meilleurs grades', () => {
@@ -184,7 +202,8 @@ describe('les habitants', () => {
     expect(quiConfie('cierges')).toBe('ciriere');
     expect(quiConfie('phalenes')).toBe('veuve');
     const confies = IDS_HABITANTS.flatMap((id) => HABITANTS[id].demandes).flatMap((d) => (d.don.type === 'objet' ? [d.don.objet] : []));
-    for (const id of OBJETS_CONFIES) expect(confies).toContain(id);
+    // les autres se méritent au bout d'une aube bien particulière
+    for (const id of OBJETS_CONFIES) expect(confies.includes(id), id).toBe(!(id in GAGES));
   });
 
   it('la veuve du guet lit de plus en plus de présages', () => {

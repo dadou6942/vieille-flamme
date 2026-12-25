@@ -751,6 +751,10 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .porte .evoluee { box-shadow: 0 0 0 2px var(--ambre), 0 0 14px rgba(255, 140, 40, 0.5); }
 .porte li b { position: absolute; right: -4px; bottom: -5px; min-width: 20px; height: 20px; padding: 0 4px; display: grid; place-items: center; border-radius: 10px; font-size: calc(13px * var(--t)); line-height: 1; background: var(--lune); color: #131c40; }
 .porte li b svg { width: 12px; height: 12px; color: #a85a10; }
+/* avec la Bandoulière, sept cases sur la même ligne */
+.porte.large { gap: clamp(8px, 3.6vw, 14px); }
+.porte.large ul { gap: min(6px, 1.5vw); }
+.porte.large li { width: min(39px, 9.4vw); height: min(39px, 9.4vw); border-radius: 12px; }
 
 .attentes { display: grid; gap: 11px; }
 .attentes li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px 10px; }
@@ -773,6 +777,20 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .rappel .tuile { --c: var(--ambre); width: 50px; height: 50px; }
 .rappel b { display: block; font-size: calc(16.5px * var(--t)); line-height: 1.15; color: var(--ambre-clair); }
 .actions { display: grid; gap: 6px; justify-items: center; }
+
+/* l'arme, puis l'objet qu'il lui faut : éteint tant qu'on ne l'a pas */
+.recettes { display: grid; gap: 8px; padding: 11px 12px; border-radius: 20px; background: rgba(9, 14, 36, 0.45); }
+.recettes li { display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; gap: 11px; }
+.recettes .tuile { --c: var(--ambre); position: relative; width: 38px; height: 38px; border-radius: 12px; }
+.recettes .vie { --c: var(--sang); }
+.recettes .lumiere { --c: #ffe6a8; }
+.recettes .puissance { --c: #8ea4e8; }
+.recettes p { font-size: calc(14px * var(--t)); line-height: 1.2; color: var(--brume); }
+.recettes b { display: block; font-size: calc(15px * var(--t)); color: var(--lune); }
+.recettes li:not(.la) .tuile:last-child { opacity: 0.55; }
+.recettes .la p { color: var(--ambre-clair); }
+.recettes .tuile i { position: absolute; right: -5px; bottom: -5px; width: 19px; height: 19px; display: grid; place-items: center; border-radius: 50%; color: var(--braise); background: var(--ambre); }
+.recettes .tuile i svg { width: 13px; height: 13px; }
 
 /* ───────── fin de la nuit ───────── */
 
@@ -805,6 +823,16 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .seuil-laisse .objet:nth-child(5) { animation-delay: 0.36s; }
 .seuil-laisse .objet:nth-child(n + 6) { animation-delay: 0.45s; }
 .nouvelle { font-weight: 700; font-size: calc(15.5px * var(--t)); line-height: 1.25; color: var(--ambre-clair); text-wrap: balance; }
+.en-chemin small { display: block; margin-bottom: 9px; font-size: calc(13.5px * var(--t)); line-height: 1; color: var(--brume); }
+.en-chemin ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.en-chemin li { font-weight: 700; font-size: calc(13px * var(--t)); line-height: 1.1; text-wrap: balance; animation: monter 0.42s both var(--ressort); }
+.en-chemin li:nth-child(2) { animation-delay: 0.09s; }
+.en-chemin li:nth-child(3) { animation-delay: 0.18s; }
+.en-chemin li:nth-child(4) { animation-delay: 0.27s; }
+.en-chemin .tuile { --c: #8ea4e8; width: 48px; height: 48px; margin: 0 auto 6px; border-radius: 14px; }
+.en-chemin .arme .tuile { --c: var(--ambre); }
+.en-chemin .vie .tuile { --c: var(--sang); }
+.en-chemin .lumiere .tuile { --c: #ffe6a8; }
 .but { font-size: calc(15px * var(--t)); line-height: 1.25; color: var(--brume); text-wrap: balance; }
 .fin .actions { gap: 9px; margin-top: 14px; }
 .fin .second small { display: block; margin-top: 2px; font-weight: 500; font-size: calc(13.5px * var(--t)); line-height: 1.15; color: var(--ambre-clair); }
@@ -879,13 +907,16 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .carte .ligne { display: flex; align-items: center; gap: 6px; min-height: 20px; }
 .carte .ligne small { font-weight: 700; font-size: calc(13px * var(--t)); line-height: 1; color: color-mix(in srgb, var(--c) 72%, white); }
 .carte .ligne .nouveau { padding: 3px 8px 4px; border-radius: 10px; color: var(--braise); background: var(--ambre); }
-.carte .rangs { margin-left: auto; }
+.carte .rangs { margin-left: auto; min-width: 0; }
 .carte .rangs i { width: 11px; }
 .carte .gagne { background: #fff3d6; box-shadow: 0 0 8px rgba(255, 190, 90, 0.95); }
 .carte strong { margin-top: 2px; font: 400 calc(25px * var(--t))/1.05 var(--titre); }
 .carte .effet { margin-top: 2px; font-size: calc(15.5px * var(--t)); line-height: 1.26; color: #cbd7f7; text-wrap: pretty; }
 .carte .promesse { margin-top: 4px; font-weight: 700; font-size: calc(14px * var(--t)); line-height: 1.2; color: var(--ambre-clair); }
 .carte .promesse svg { width: 12px; height: 12px; margin-right: 5px; vertical-align: -1px; color: var(--ambre); }
+.carte .promesse .illu { width: 24px; height: 24px; margin: -4px 5px -4px -2px; vertical-align: middle; }
+.carte .promesse .illu ~ svg { width: 15px; height: 15px; margin: 0 0 0 5px; vertical-align: -2px; }
+.carte .loin { font-weight: 500; color: var(--brume); }
 .carte.evolution { background: linear-gradient(100deg, #7a4a24, #3a2c52 78%); box-shadow: inset 0 0 0 2px var(--ambre), 0 0 28px rgba(255, 140, 40, 0.35); }
 .carte.evolution strong { color: #ffe6b8; }
 /* fêlée : une cassure traverse la carte */

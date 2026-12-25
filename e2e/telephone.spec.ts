@@ -369,7 +369,7 @@ test('dans la malle, trois objets pareils en font un meilleur, qu’on porte la 
   // une place ouvre tout ce qui peut y aller, et rien d'autre
   await page.getByRole('button', { name: 'Chapeau : Chapeau du Revenant, Commun. Changer' }).tap();
   const coiffes = page.getByRole('dialog', { name: 'Chapeaux' });
-  await expect(coiffes.locator('li')).toHaveCount(4); // deux chapeaux, puis deux coiffes pas encore trouvées
+  await expect(coiffes.locator('li')).toHaveCount(5); // deux chapeaux, puis trois coiffes pas encore trouvées
   await expect(coiffes).not.toContainText('Manteau');
   await expect(coiffes).toContainText('Pas encore trouvé');
   await coiffes.getByRole('button', { name: 'Porter : Chapeau du Revenant, Rare' }).tap();
@@ -619,6 +619,40 @@ test('deux armes évoluées en réveillent une troisième', async ({ page }) => 
   await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
   await page.getByRole('button', { name: 'Pause' }).tap();
   await expect(page.locator('.eveils')).toContainText('Midi');
+});
+
+test('un jouet se prend au départ, on sait avec quoi il évolue, et la fin annonce les suivants', async ({ page }) => {
+  await revenirAvec(page, { version: VERSION, nuits: 2, lampes: 80, but: 'ronde' });
+  await page.getByRole('button', { name: /^Arme de départ/ }).tap();
+  await expect(page.getByRole('button', { name: /^Marionnettes/ })).toContainText('Encore 30 lampes à rallumer');
+  await page.getByRole('button', { name: /^Cerf-volant/ }).tap();
+  await page.getByRole('button', { name: 'Entrer dans la Nuit' }).tap();
+  await expect.poll(async () => (await lire(page)).etat).toBe('jeu');
+  await page.evaluate(() => {
+    const { partie: p } = (window as unknown as Prise).lampiste;
+    Object.assign(p, { peupler: () => undefined });
+    p.ennemis = [];
+    p.rencontres.congedier();
+  });
+  // la pause dit la recette, et la coche quand l'objet est là
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  const recette = page.locator('.recettes li');
+  await expect(recette).toHaveCount(1);
+  await expect(recette).toContainText('Cerf-volant');
+  await expect(recette).toContainText('évolue avec : Bonnes semelles');
+  await expect(recette).not.toHaveClass(/la/);
+  await expect(page.locator('.porte ul').first().locator('li')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Reprendre' }).tap();
+  await page.evaluate(() => { Object.assign((window as unknown as Prise).lampiste.partie.niveaux, { semelles: 1, bandouliere: 1 }); });
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await expect(recette).toHaveClass(/la/);
+  await expect(page.locator('.porte ul').first().locator('li')).toHaveCount(4); // la Bandoulière porte une quatrième arme
+  await page.getByRole('button', { name: 'Reprendre' }).tap();
+  // la troisième nuit vécue en ouvre quatre de plus
+  await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.toucher(999, 0, 0); });
+  const chemin = page.locator('.en-chemin');
+  await expect(chemin).toContainText('À trouver dès la prochaine nuit');
+  await expect(chemin.locator('li')).toHaveText(['Cerf-volant', 'Boîte à musique', 'Chardon', 'Veilleuse']);
 });
 
 test('le ciel, le carnet et le vitrail s’ouvrent dans le recueil, et un verre se pose', async ({ page }) => {

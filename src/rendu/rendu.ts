@@ -20,6 +20,7 @@ import { dessinerPoteau } from './derniere';
 import { Atelier, toilesDe } from './atelier';
 import { Guides, type But } from './guides';
 import { appuyer, attentes, seVoit } from './reperes';
+import { brillerJouets, brulerOmbres, dessinerTir, dresserJouets, eclairerJouets, gelerOmbres, masquent, neiger } from './jouets';
 import { dessinerLampiste, flammesDe, lanterne, noeud, type Pose } from './lampiste';
 import { poserMorceau } from './planche';
 import { Restes } from './restes';
@@ -572,6 +573,76 @@ export class Rendu {
         E.naitre('etoile', e.x, e.y - 8, 40, 0.2);
         E.naitre('anneau', e.x, e.y, 46, 0.3);
         break;
+      case 'fusee':
+        P.gerbe('braise', e.x, e.y - 16, 6, 110, 0.35, 3.6);
+        break;
+      case 'eclat':
+        E.naitre('gerbe', e.x, e.y, e.r * 1.05, e.gerbe ? 0.5 : 0.72, e.gerbe ? 'clair' : 'ambre');
+        if (e.gerbe) break;
+        E.naitre('etoile', e.x, e.y, e.r * 0.62, 0.18);
+        E.naitre('anneau', e.x, e.y, e.r, 0.3, 'ambre');
+        E.tacher(e.x, e.y, e.r * 0.34);
+        P.gerbe('braise', e.x, e.y, 12, e.r * 2.4, 0.7, 4.6);
+        this.courber(e.x, e.y, e.r * 1.35, 0.4, e.grand ? 8 : 5);
+        this.secouer(e.grand ? 3 : 1.6);
+        if (e.grand) this.illuminer(0.2);
+        break;
+      case 'rebond':
+        P.gerbe('poussiere', e.x, e.y, 3, 60, 0.45, 8);
+        P.gerbe('braise', e.x, e.y - 14, 5, 130, 0.3, 3.4);
+        E.naitre('anneau', e.x, e.y - 14, 26, 0.22);
+        break;
+      case 'boite':
+        P.gerbe('braise', e.x, e.y - 24, e.bal ? 26 : 12, 100, 0.7, 4);
+        E.naitre('anneau', e.x, e.y, e.bal ? 110 : 64, 0.45);
+        break;
+      case 'claque':
+        E.naitre('rayons', e.x, e.y - 12, e.r * 0.92, 0.42);
+        E.naitre('etoile', e.x, e.y - 18, 58, 0.2);
+        P.gerbe('braise', e.x, e.y - 14, 26, e.r * 2.2, 0.65, 5);
+        this.courber(e.x, e.y - 8, e.r * 1.4, 0.5, e.r > 120 ? 10 : 7);
+        this.secouer(e.r > 120 ? 5 : 3);
+        this.illuminer(0.2);
+        break;
+      case 'soldat':
+        P.gerbe('poussiere', e.x, e.y, 5, 55, 0.45, 9);
+        E.naitre('anneau', e.x, e.y, 30, 0.26);
+        break;
+      case 'plomb':
+        if (e.volee) this.secouer(1.4);
+        break;
+      case 'ralliee':
+        P.gerbe('braise', e.x, e.y - 16, 12, 100, 0.6, 4);
+        E.naitre('colonne', e.x, e.y, 15, 0.5);
+        E.naitre('anneau', e.x, e.y, 40, 0.36);
+        break;
+      case 'tape':
+        // toute une troupe frappe à la fois : une étoile suffit à chacune
+        E.naitre('etoile', e.x, e.y - 12, 13, 0.12);
+        break;
+      case 'etincelle':
+        E.relier(e.x, e.y, e.x2, e.y2, 0.17);
+        E.naitre('etoile', e.x2, e.y2, 17, 0.14);
+        P.gerbe('braise', e.x2, e.y2, 3, 120, 0.3, 3.2);
+        break;
+      case 'prendFeu':
+        P.gerbe('braise', e.x, e.y - 12, 5, 80, 0.45, 3.8);
+        break;
+      case 'gele':
+        P.gerbe('froid', e.x, e.y - 8, 3, 46, 0.5, 3);
+        break;
+      case 'brise':
+        E.naitre('etoile', e.x, e.y - 12, 27, 0.17, 'froid');
+        P.gerbe('froid', e.x, e.y - 12, 8, 190, 0.42, 4.6);
+        break;
+      case 'pique':
+        E.naitre('rayons', e.x, e.y - 14, 54, 0.24);
+        E.naitre('anneau', e.x, e.y - 10, 42, 0.24);
+        P.gerbe('braise', e.x, e.y - 14, 9, 200, 0.35, 4);
+        break;
+      case 'veilleuse':
+        E.naitre('etoile', e.x, e.y - 71, 24, 0.16);
+        break;
       case 'tocsin':
         E.naitre('anneau', e.x, e.y, e.r, 0.7);
         this.courber(e.x, e.y, e.r * 1.1, 0.7, 8);
@@ -762,10 +833,10 @@ export class Rendu {
 
   /** Une ombre passe devant lui : on le montre quand même. On ne doit jamais le chercher des yeux. */
   private montrerHeros(c: Pinceau, p: Partie, jx: number, jy: number, dt: number): void {
-    const cache = p.phase !== 'defaite' && p.ennemis.some((e) => {
+    const cache = p.phase !== 'defaite' && (masquent(p, jx, jy) || p.ennemis.some((e) => {
       const g = GABARIT[e.type];
       return e.y > jy && e.etat !== 'emerge' && !e.maitre?.altitude && Math.abs(e.x - jx) < g.l * 0.55 * e.taille + 8 && e.y - jy < g.h * 0.85 * e.taille;
-    });
+    }));
     this.cache += ((cache ? 1 : 0) - this.cache) * Math.min(1, dt * 11);
     const v = this.vivants.get('heros');
     if (this.cache < 0.05 || (!v && this.cache < 0.5)) return;
@@ -1230,6 +1301,7 @@ export class Rendu {
     for (const q of p.arsenal.cierges) {
       if (this.visible(q.x - 10, q.y - 24, 20, 26)) pieces.push({ y: q.y, f: () => c.drawImage(this.sil.cierge, q.x - 10, q.y - 24, 20, 26) });
     }
+    dresserJouets(R, (y, f) => pieces.push({ y, f }));
     this.lieu?.debout(R, (y, f) => pieces.push({ y, f: () => f(c) }));
     pieces.push({
       y: jy,
@@ -1300,7 +1372,8 @@ export class Rendu {
 
   private dessinerOmbre(c: Pinceau, e: Ennemi, x: number, y: number, jx: number, jy: number): void {
     const sens = e.etat === 'feinte' ? 1 : e.dirX < -0.05 ? -1 : 1;
-    if (e.fige > 0 && !this.apaisee) x += Math.sin(this.horloge * 60 + e.phase) * 0.8;
+    // figée, elle tremble ; gelée, seulement quand la glace va lâcher
+    if (e.fige > 0 && e.froid > -0.35 && !this.apaisee) x += Math.sin(this.horloge * 60 + e.phase) * 0.8;
     let dy = 0;
     let penche = 0;
     if (e.type === 'moucheur') {
@@ -1439,7 +1512,8 @@ export class Rendu {
     for (const f of p.arsenal.phalenes) L.point(melanger(f.ox, f.x, alpha), melanger(f.oy, f.y, alpha) + 10, 30, 0.7);
     for (const q of p.coffrets) if (!q.pris) L.point(q.x, q.y - 8, 60, 0.8);
     for (const t of p.arsenal.projectiles) L.point(melanger(t.ox, t.x, alpha), melanger(t.oy, t.y, alpha), 34, 0.8);
-    for (const o of p.ondes) if (o.type !== 'cloche' && o.type !== 'montre') L.point(o.x, o.y, o.r * 1.6, 1 - (o.r / o.rMax) * 0.5);
+    eclairerJouets(L, p, alpha);
+    for (const o of p.ondes) if (o.type !== 'cloche' && o.type !== 'montre' && o.type !== 'note') L.point(o.x, o.y, o.r * 1.6, 1 - (o.r / o.rMax) * 0.5);
   }
 
   private dessinerFenetres(c: Pinceau, p: Partie): void {
@@ -1618,10 +1692,18 @@ export class Rendu {
     dessinerSouffle(R);
     dessinerFlammesDeQueue(R);
     dessinerEtoiles(R);
+    brulerOmbres(R, this.sil.flammeches);
+    gelerOmbres(R, this.sil.cristaux);
+    brillerJouets(R, this.sil.flammeches);
+    neiger(R);
     // braises lancées
     for (const t of p.arsenal.projectiles) {
       const x = melanger(t.ox, t.x, alpha);
       const y = melanger(t.oy, t.y, alpha) - 12;
+      if (t.de) {
+        dessinerTir(c, p, t, x, y + 12);
+        continue;
+      }
       c.globalAlpha = 0.9;
       c.strokeStyle = AMBRE;
       c.lineWidth = 2.6;
@@ -1650,6 +1732,15 @@ export class Rendu {
       }
       if (o.type === 'montre') {
         this.dessinerCadran(c, o.x, o.y, o.r, 0.9);
+        continue;
+      }
+      if (o.type === 'note') {
+        // une note : un rond dans l'air, à peine
+        c.globalAlpha = (1 - t) * 0.5;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(o.x, o.y - 14, o.r, 0, T);
+        c.stroke();
         continue;
       }
       c.globalAlpha = (1 - t) * 0.95;

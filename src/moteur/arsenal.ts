@@ -3,8 +3,9 @@ import { CHIEN, CIERGES, CLOCHE, ENCENSOIR, LANTERNE, PERCHE, PHALENES, SOUFFLET
 import { ENNEMIS } from '../donnees/ennemis';
 import { dansRect, sortirDuRect } from './geometrie';
 import { REGLES } from '../donnees/personnages';
+import { jouerLaTroupe, monterLaGarde, ouvrirBoites, planer, rouler, tirerFusees, volerFusees } from './jouets';
 import type { Partie } from './partie';
-import type { Chien, Cierge, Encensoir, Ennemi, Etoile, Fauche, Phalene, Projectile } from './types';
+import type { Boite, Cerceau, CerfVolant, Chien, Cierge, Encensoir, Ennemi, Etoile, Fauche, Fusee, Marionnette, Phalene, Projectile, Soldat } from './types';
 
 const TOUR = Math.PI * 2;
 /** Temps que met une étoile à tomber (s). */
@@ -26,9 +27,22 @@ export class Arsenal {
   brasiers: Cierge[] = [];
   /** La bouffée en cours du Soufflet, ou null. */
   souffle: { angle: number; demi: number; portee: number; t: number; duree: number } | null = null;
+  /** Les jouets (voir jouets.ts). */
+  fusees: Fusee[] = [];
+  cerceaux: Cerceau[] = [];
+  cerfs: CerfVolant[] = [];
+  boites: Boite[] = [];
+  soldats: Soldat[] = [];
+  marionnettes: Marionnette[] = [];
+  /** D'où souffle le vent des cerfs-volants (rad), et ombres vaincues depuis la dernière qui a changé de camp. */
+  vent = Math.PI / 2;
+  credit = 0;
 
   /** Temps avant le prochain coup de chaque arme. */
-  private attente: Record<IdArme, number> = { lanterne: 0.4, encensoir: 0, cloche: 0.8, perche: 0.5, cierges: 0.6, phalenes: 0, chien: 0, soufflet: 0.5 };
+  readonly attente: Record<IdArme, number> = {
+    lanterne: 0.4, encensoir: 0, cloche: 0.8, perche: 0.5, cierges: 0.6, phalenes: 0, chien: 0, soufflet: 0.5,
+    artifice: 0.7, cerceau: 0, cerfvolant: 0, boite: 1, soldats: 0.2, marionnettes: 0,
+  };
   private attenteAccord = Object.fromEntries(IDS_ACCORDS.map((id) => [id, 1.2])) as Record<IdAccord, number>;
   private ticSouffle = 0;
   private depot = 0;
@@ -37,6 +51,20 @@ export class Arsenal {
   private echos: { t: number; rang: number }[] = [];
 
   constructor(private readonly p: Partie) {}
+
+  /** Ce que l'Habit de dompteur ajoute à ce qui se bat pour toi : papillons, chiens, soldats, marionnettes. */
+  get dressage(): number {
+    return 1 + this.p.pouvoirs.compagnons;
+  }
+  /** Ce que le Tisonnier ajoute à tout ce qui brûle. */
+  private get braise(): number {
+    return 1 + this.p.pouvoirs.brulures;
+  }
+
+  /** Ce que le Diapason ajoute aux combinaisons. */
+  private get accord(): number {
+    return 1 + this.p.pouvoirs.accords;
+  }
 
   /** Fait frapper toutes les armes portées. */
   frapper(dt: number): void {
@@ -50,6 +78,12 @@ export class Arsenal {
     this.voler(dt, n.phalenes - 1);
     this.souffler(dt, n.soufflet - 1);
     this.chasser(dt, n.chien - 1);
+    tirerFusees(this, this.p, n.artifice - 1);
+    rouler(this, this.p, dt, n.cerceau - 1);
+    planer(this, this.p, dt, n.cerfvolant - 1);
+    ouvrirBoites(this, this.p, dt, n.boite - 1);
+    monterLaGarde(this, this.p, dt, n.soldats - 1);
+    jouerLaTroupe(this, this.p, dt, n.marionnettes - 1);
     for (const id of this.p.accords) this.accorder(id, dt);
   }
 
@@ -61,6 +95,7 @@ export class Arsenal {
     for (const f of this.fauches) f.t += dt;
     this.fauches = this.fauches.filter((f) => f.t < PERCHE.geste);
     this.tomber(dt);
+    volerFusees(this, this.p, dt);
   }
 
   vider(): void {
@@ -74,10 +109,16 @@ export class Arsenal {
     this.brasiers = [];
     this.souffle = null;
     this.echos = [];
+    this.fusees = [];
+    this.cerceaux = [];
+    this.cerfs = [];
+    this.boites = [];
+    this.soldats = [];
+    this.marionnettes = [];
   }
 
   /** Les ombres visibles à moins de `portee`, de la plus proche à la plus lointaine. */
-  private cibles(portee: number): { e: Ennemi; d: number }[] {
+  cibles(portee: number): { e: Ennemi; d: number }[] {
     const { joueur: j, ennemis } = this.p;
     const liste: { e: Ennemi; d: number }[] = [];
     this.p.grille.autour(j.x, j.y, portee + 30, (i) => {
@@ -123,6 +164,11 @@ export class Arsenal {
       });
     }
     this.p.evenements.push({ type: 'salve', x: j.x, y: j.y });
+  }
+
+  /** Une braise tirée par quelqu'un d'autre. */
+  tirer(x: number, y: number, angle: number, reste: number, degats: number, perce: boolean, de: 'soldat' | 'lampe'): void {
+    this.projectiles.push({ x, y, ox: x, oy: y, vx: Math.cos(angle) * LANTERNE.vitesse, vy: Math.sin(angle) * LANTERNE.vitesse, reste, degats, perces: perce ? new Set() : undefined, de });
   }
 
   private bougerProjectiles(dt: number): void {
@@ -217,7 +263,7 @@ export class Arsenal {
     this.p.evenements.push({ type: 'cloche', x: j.x, y: j.y, r, echo });
   }
 
-  private presence(rayon: number): boolean {
+  presence(rayon: number): boolean {
     const { joueur: j, grille, ennemis } = this.p;
     let proche = false;
     grille.autour(j.x, j.y, rayon, (i) => {
@@ -277,7 +323,7 @@ export class Arsenal {
 
   private planter(x: number, y: number, duree: number, rayon: number, brulure: number, eclat: number): void {
     const { stats } = this.p;
-    this.cierges.push({ x, y, t: 0, duree, rayon: rayon * stats.zone, brulure: brulure * stats.degats, eclat: eclat * stats.degats, tic: 0 });
+    this.cierges.push({ x, y, t: 0, duree, rayon: rayon * stats.zone, brulure: brulure * stats.degats * this.braise, eclat: eclat * stats.degats, tic: 0 });
     if (this.cierges.length > CIERGES.maximum + (this.p.accords.includes('vepres') ? ACCORD.vepres.nombre : 0)) this.cierges.shift();
   }
 
@@ -347,11 +393,8 @@ export class Arsenal {
       }
       const e = f.cible;
       if (!e || Math.hypot(e.x - f.x, e.y - 8 - f.y) > ENNEMIS[e.type].rayon * e.taille + 7) continue;
-      if (F.brulure) {
-        e.brulure = Math.max(e.brulure, F.brulure * stats.degats);
-        e.brulureReste = 2;
-      }
-      this.p.blesser(e, F.degats * stats.degats, true);
+      if (F.brulure) this.enflammer(e, F.brulure * this.dressage, 2);
+      this.p.blesser(e, F.degats * stats.degats * this.dressage, true);
       this.p.evenements.push({ type: 'impact', x: f.x, y: f.y });
       f.cible = null;
       f.repos = PHALENES.repos / stats.cadence;
@@ -403,15 +446,16 @@ export class Arsenal {
       this.depot += depot;
       const x = j.x + Math.cos(o.angle) * o.portee * foyer;
       const y = j.y + Math.sin(o.angle) * o.portee * foyer;
-      if (!this.p.obstacles.some((m) => dansRect(x, y, m, 4))) this.brasiers.push({ x, y, t: 0, duree: brule, rayon: rayon * (S.demi / 0.55) ** 0.5 * stats.zone, brulure: S.sol * stats.degats, eclat: 0, tic: 0 });
+      if (!this.p.obstacles.some((m) => dansRect(x, y, m, 4))) this.brasiers.push({ x, y, t: 0, duree: brule, rayon: rayon * (S.demi / 0.55) ** 0.5 * stats.zone, brulure: S.sol * stats.degats * this.braise, eclat: 0, tic: 0 });
     }
     if (o.t < o.duree) return;
     this.souffle = null;
     this.attente.soufflet = S.delai / stats.cadence;
   }
 
-  private enflammer(e: Ennemi, brulure: number, duree: number): void {
-    e.brulure = Math.max(e.brulureReste > 0 ? e.brulure : 0, brulure * this.p.stats.degats);
+  /** Une ombre prend feu. Deux feux ne s'ajoutent pas : le plus fort l'emporte. */
+  enflammer(e: Ennemi, brulure: number, duree: number): void {
+    e.brulure = Math.max(e.brulureReste > 0 ? e.brulure : 0, brulure * this.p.stats.degats * this.braise);
     e.brulureReste = Math.max(e.brulureReste, duree);
   }
 
@@ -482,9 +526,9 @@ export class Arsenal {
       grille.autour(c.x, c.y, gueule + 26, (i) => {
         const o = ennemis[i]!;
         if (o.mort || o.etat === 'feinte' || Math.hypot(o.x - c.x, o.y - c.y) > gueule + ENNEMIS[o.type].rayon * o.taille * 0.6) return;
-        if (C.brulure) this.enflammer(o, C.brulure, CHIEN.dureeBrulure);
+        if (C.brulure) this.enflammer(o, C.brulure * this.dressage, CHIEN.dureeBrulure);
         this.p.pousser(o, o.x - j.x, o.y - j.y, CHIEN.recul);
-        this.p.blesser(o, C.degats * stats.degats, true);
+        this.p.blesser(o, C.degats * stats.degats * this.dressage * (o.maitre ? CHIEN.grand : 1), true);
       });
       this.p.evenements.push({ type: 'morsure', x: e.x, y: e.y });
       c.cible = null;
@@ -514,7 +558,7 @@ export class Arsenal {
           const a = base + (i / M.braises) * TOUR;
           this.projectiles.push({
             x: j.x, y: j.y, ox: j.x, oy: j.y, vx: Math.cos(a) * LANTERNE.vitesse, vy: Math.sin(a) * LANTERNE.vitesse,
-            reste: stats.halo * 1.25 + 40, degats: M.degats * stats.degats, perces: undefined,
+            reste: stats.halo * 1.25 + 40, degats: M.degats * stats.degats * this.accord, perces: undefined,
           });
         }
         this.p.evenements.push({ type: 'salve', x: j.x, y: j.y });
@@ -522,14 +566,14 @@ export class Arsenal {
       }
       case 'moisson': {
         const M = ACCORD.moisson;
-        this.p.ondes.push({ x: j.x, y: j.y, r: 10, rMax: M.rayon * stats.zone, degats: M.degats * stats.degats, recul: M.recul, touches: new Set(), type: 'moisson' });
+        this.p.ondes.push({ x: j.x, y: j.y, r: 10, rMax: M.rayon * stats.zone, degats: M.degats * stats.degats * this.accord, recul: M.recul, touches: new Set(), type: 'moisson' });
         this.p.evenements.push({ type: 'fauche', x: j.x, y: j.y });
         break;
       }
       case 'tocsin': {
         const K = ACCORD.tocsin;
         const r = K.rayon * stats.zone;
-        this.p.ondes.push({ x: j.x, y: j.y, r: 10, rMax: r, degats: K.degats * stats.degats, recul: 60, touches: new Set(), fige: K.fige, type: 'cloche' });
+        this.p.ondes.push({ x: j.x, y: j.y, r: 10, rMax: r, degats: K.degats * stats.degats * this.accord, recul: 60, touches: new Set(), fige: K.fige, type: 'cloche' });
         this.p.evenements.push({ type: 'tocsin', x: j.x, y: j.y, r });
         break;
       }
@@ -539,14 +583,14 @@ export class Arsenal {
           const a = (i / V.nombre) * TOUR;
           const q = { x: j.x + Math.cos(a) * V.orbite * stats.zone, y: j.y + Math.sin(a) * V.orbite * stats.zone };
           if (this.p.murs.some((m) => dansRect(q.x, q.y, m, 6))) continue;
-          this.planter(q.x, q.y, V.duree, V.rayon, V.brulure, 0);
+          this.planter(q.x, q.y, V.duree, V.rayon, V.brulure * this.accord, 0);
         }
         break;
       }
       case 'lactee': {
         const proies = this.cibles(stats.halo * 1.15);
         const c = proies[alea.entier(proies.length)];
-        if (c) this.etoiles.push({ x: c.e.x, y: c.e.y, t: 0 });
+        if (c) this.etoiles.push({ x: c.e.x, y: c.e.y, t: 0, degats: ACCORD.lactee.degats * this.accord });
         break;
       }
     }
@@ -575,7 +619,7 @@ export class Arsenal {
         this.p.blesser(e, (o.degats ?? L.degats) * stats.degats, true);
       });
       const S = REGLES.jules.sol;
-      if (o.sol) this.brasiers.push({ x: o.x, y: o.y, t: 0, duree: S.duree, rayon: S.rayon * stats.zone, brulure: S.brulure * stats.degats, eclat: 0, tic: 0 });
+      if (o.sol) this.brasiers.push({ x: o.x, y: o.y, t: 0, duree: S.duree, rayon: S.rayon * stats.zone, brulure: S.brulure * stats.degats * this.braise, eclat: 0, tic: 0 });
       evenements.push({ type: 'etoile', x: o.x, y: o.y });
     }
     this.etoiles = this.etoiles.filter((o) => o.t < CHUTE + 0.25);
