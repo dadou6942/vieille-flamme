@@ -20,7 +20,7 @@ import { dessinerPoteau } from './derniere';
 import { Atelier, toilesDe } from './atelier';
 import { Guides, type But } from './guides';
 import { appuyer, attentes, seVoit } from './reperes';
-import { dessinerLampiste, feuxDe, lanterne, noeud, type Pose } from './lampiste';
+import { dessinerLampiste, flammesDe, lanterne, noeud, type Pose } from './lampiste';
 import { poserMorceau } from './planche';
 import { Restes } from './restes';
 import { dessinerDangers } from './dangers';
@@ -1484,7 +1484,7 @@ export class Rendu {
 
   /** Lueurs des réverbères : ambre s'ils vivent, froide s'ils attendent. Et celles qui mentent. */
   private dessinerLueurs(R: Regard): void {
-    const { c, p } = R;
+    const { c, p, jx, jy } = R;
     const poser = (x: number, y: number, r: number, force: number, froid: boolean): void => {
       if (force <= 0.01 || !this.visible(x - r, y - r, r * 2, r * 2)) return;
       c.globalAlpha = force;
@@ -1505,10 +1505,23 @@ export class Rendu {
       }
     });
     this.but.lueurs(R, poser);
-    for (const d of p.doublures) for (const [fx, fy] of feuxDe('actrice')) poser(d.x + fx * d.sens, d.y + fy, 15 + Math.sin(this.horloge * 13 + fx) * 1.4, 0.8 * Math.min(1, d.t * 4), false);
+    // les habitants portent des flammes nues : sans ces lueurs, l'ombre de la rue les peindrait en brun
+    const brule = (x: number, y: number, pose: Pose, force: number): void => flammesDe(pose, (fx, fy) => {
+      const b = Math.sin(this.horloge * 12 + fx * 3);
+      poser(x + fx, y + fy, 9.5 + b, 0.85 * force, false);
+      poser(x + fx, y + fy, 4.5 + b * 0.3, 0.8 * force, false);
+    });
+    // et leur lampe éclaire autour d'eux, comme celle qu'on porte
+    const porte = (x: number, y: number, pose: Pose, force: number): void => {
+      const l = lanterne(pose);
+      poser(x + l.x, y + l.y, 22 * (1 + 0.06 * Math.sin(this.horloge * 17)), 0.42 * force, false);
+      brule(x, y, pose, force);
+    };
+    brule(jx, jy, this.pose, 1 - this.extinction);
+    for (const d of p.doublures) porte(d.x, d.y, { ...this.doublure, sens: d.sens }, Math.min(1, d.t * 4));
     const D = p.derniere;
     if (D) {
-      for (const k of D.compagnons) for (const [fx, fy] of feuxDe(k.id)) poser(k.x + fx * k.sens, k.y + fy, 17 + Math.sin(this.horloge * 12 + k.x + fx) * 1.2, 0.85 * Math.min(1, k.t), false);
+      for (const k of D.compagnons) porte(k.x, k.y, marcheDe(k), Math.min(1, k.t));
       for (const k of D.lueurs) poser(k.x, k.y - 71, 40 + 4 * Math.sin(this.horloge * 9 + k.phase), Math.min(1, k.t * 2), false);
       if (D.posee) for (const r of [64, 18]) poser(DERNIERE.poteau.x, DERNIERE.poteau.y - 68, r, 1, false);
     }

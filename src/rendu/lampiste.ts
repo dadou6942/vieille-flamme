@@ -32,29 +32,34 @@ const CANNE = { x: -4.5, y: 1 };
 const CROSSE = { x: (56 - PIED.x) * K + CANNE.x, y: (13.5 - PIED.y) * K + CANNE.y };
 const LAMPE = 17;
 
+type Point = readonly [number, number];
 interface Porteur {
   /** Où est sa lampe sur la feuille : son milieu, et son côté. */
   lampe: readonly [number, number, number];
-  /** D'où elle se balance : par le haut si elle pend, par le bas s'il la tient droite. */
-  pend: boolean;
-  /** Ses flammes, sur la feuille. */
-  feux: readonly (readonly [number, number])[];
+  /** D'où elle se balance : par le haut si elle pend, par le bas s'il la tient droite. Une boule de verre, elle, flotte au-dessus de sa main. */
+  tenue: 'pend' | 'droite' | 'flotte';
+  /** Les flammes de sa lampe, sur la feuille. Celle du milieu éclaire la rue. */
+  feux: readonly Point[];
+  /** Ce qui brûle ailleurs sur lui : les cierges d'une hotte, un fourneau. */
+  braises?: readonly Point[];
   /** Une robe cache ses pieds, et se balance davantage. */
-  robe: boolean;
+  robe?: boolean;
+  /** Où se posent ses bottes, l'une derrière l'autre. */
+  bottes: Point;
 }
-/** Les habitants, quand ils portent la lampe : cinq morceaux chacun, posés comme ceux du Noctambre. */
+/** Les habitants, quand ils portent la lampe : peints en morceaux, posés comme ceux du Noctambre. */
 const GENS: Record<IdHabitant, Porteur> = {
-  ciriere: { lampe: [45, 30.5, 18], pend: false, feux: [[45, 25.5]], robe: true },
-  fondeur: { lampe: [46.5, 48.5, 21], pend: true, feux: [[46.5, 50.5]], robe: false },
-  veuve: { lampe: [44.5, 45, 17], pend: true, feux: [[44.5, 45.5]], robe: true },
-  actrice: { lampe: [45, 28, 19], pend: false, feux: [[40, 21], [45, 20], [50, 21]], robe: true },
-  astronome: { lampe: [44.5, 45, 18], pend: true, feux: [[44.5, 45.5]], robe: false },
+  ciriere: { lampe: [50.2, 29.7, 24.3], tenue: 'droite', feux: [[50.2, 26]], braises: [[8.2, 8.5], [12.2, 14]], bottes: [1, 9.5] },
+  fondeur: { lampe: [50.3, 50.4, 23.5], tenue: 'pend', feux: [[50.3, 52.3]], braises: [[29, 26.5]], bottes: [-1, 13.5] },
+  veuve: { lampe: [51.5, 26, 20], tenue: 'flotte', feux: [[51.5, 26]], robe: true, bottes: [1, 9.5] },
+  actrice: { lampe: [49.7, 29.5, 25], tenue: 'droite', feux: [[43, 19.5], [49.7, 17.5], [56.3, 19.5]], robe: true, bottes: [1, 9.5] },
+  astronome: { lampe: [47.5, 51, 19], tenue: 'pend', feux: [[47.5, 51.5]], bottes: [1, 9.5] },
 };
 const autre = (p: Pose): IdHabitant | null => (p.qui && p.qui !== 'noctambre' ? p.qui : null);
-/** Où brûlent ses flammes, par rapport à ses pieds, tourné vers la droite. */
-export const feuxDe = (id: IdHabitant): (readonly [number, number])[] => GENS[id].feux.map(([x, y]) => [(x - PIED.x) * K, (y - PIED.y) * K]);
 
 const saut = (p: Pose): number => Math.abs(Math.cos(p.marche)) * 2.1 * p.allure;
+/** La boule de Rose monte et descend, sans qu'elle y touche. */
+const flottement = (p: Pose, tenue: Porteur['tenue']): number => (tenue === 'flotte' ? Math.sin((p.souffle ?? 0) * 1.6) * 1.1 : 0);
 /** Arrêté, il ramène la canne vers lui et la baisse un peu. */
 const repli = (p: Pose): { x: number; y: number } => ({ x: -3.5 * p.concentration, y: 2 * p.concentration });
 
@@ -62,9 +67,9 @@ const repli = (p: Pose): { x: number; y: number } => ({ x: -3.5 * p.concentratio
 export function lanterne(p: Pose): { x: number; y: number } {
   const id = autre(p);
   if (id) {
-    const { feux, pend } = GENS[id];
+    const { feux, tenue } = GENS[id];
     const [fx, fy] = feux[Math.floor(feux.length / 2)]!;
-    return { x: (fx - PIED.x) * K * (p.volte ?? p.sens) + (pend ? Math.sin(p.balancier) * 3 * p.sens : 0), y: (fy - PIED.y) * K - saut(p) * 0.8 };
+    return { x: (fx - PIED.x) * K * (p.volte ?? p.sens) + (tenue === 'pend' ? Math.sin(p.balancier) * 3 * p.sens : 0), y: (fy - PIED.y) * K - saut(p) * 0.8 + flottement(p, tenue) };
   }
   const r = repli(p);
   return { x: (CROSSE.x + r.x) * (p.volte ?? p.sens) + Math.sin(p.balancier) * 3.4 * p.sens, y: CROSSE.y + r.y - saut(p) * 0.6 + LAMPE * 0.55 };
@@ -125,38 +130,62 @@ function placer(c: Pinceau, nom: Morceau, px: number, py: number, dx: number, dy
 
 /** Alice, Hugo, Rose, Lila ou Jules : le même pas que le Noctambre, chacun avec son poids. */
 function dessinerHabitant(c: Pinceau, p: Pose, id: IdHabitant): void {
-  const { lampe: [lx, ly, l], pend, robe } = GENS[id];
+  const { lampe: [lx, ly, l], tenue, robe, bottes } = GENS[id];
   const pas = Math.sin(p.marche) * p.allure;
   const haut = saut(p) * (robe ? 0.8 : 1);
   const respire = p.souffle === undefined ? 0 : Math.sin(p.souffle * 2.1) * (1 - p.allure);
   const penche = 0.06 * p.allure;
   const v = p.volte ?? p.sens;
+  // ce qui suit, un temps en retard sur le pas
+  const tard = Math.abs(Math.cos(p.marche - 0.7)) * p.allure;
+  const balance = Math.sin(p.balancier) * Math.sign(v || 1) * Math.sign(p.sens);
   const poser = placer.bind(null, c);
   c.save();
   c.scale(Math.abs(v) < 0.25 ? 0.25 * p.sens : v, 1);
 
   const leve = Math.cos(p.marche) * p.allure;
-  poser('botte', 20, 46, 9.5 + pas * -6.2, 0.6 - Math.max(0, -leve) * 4.2, -leve * -0.34);
-  poser('botte', 20, 46, 1 + pas * 6.2, 0.6 - Math.max(0, leve) * 4.2, -leve * 0.34);
+  poser('botte', 20, 46, bottes[1] + pas * -6.2, 0.6 - Math.max(0, -leve) * 4.2, -leve * -0.34);
+  poser('botte', 20, 46, bottes[0] + pas * 6.2, 0.6 - Math.max(0, leve) * 4.2, -leve * 0.34);
 
   c.save();
   c.rotate(penche);
+  const y = -haut - 0.4 * respire;
+  // sa hotte pèse : elle retombe après les épaules
+  if (id === 'ciriere') poser('ciriereDos', 18, 34, 0, -haut * 0.5 - tard * 1.1, -0.02 * p.allure - pas * 0.045);
   poser(`${id}Corps`, 27, 28, 0, -haut, -0.04 * p.allure + pas * (robe ? 0.06 : 0.035), 1 + Math.abs(pas) * (robe ? 0.05 : 0.04) + respire * 0.012, 1 - Math.abs(pas) * 0.02);
-  poser(`${id}Tete`, 27, 28, 0, -haut - 0.4 * respire, -0.03 * p.allure);
-  // la coiffe retombe après la tête
-  poser(`${id}Coiffe`, 27, 18, 0, -haut - 0.4 * respire - Math.abs(Math.cos(p.marche - 0.7)) * 1.2 * p.allure, -0.05 * p.allure + pas * 0.02);
+  // les rayons de Jules frémissent derrière son visage
+  if (id === 'astronome') poser('astronomeRayons', 27.7, 20.8, 0, y, -0.03 * p.allure + Math.sin((p.souffle ?? 0) * 1.4) * 0.05 + pas * 0.08);
+  poser(`${id}Tete`, 27, 28, 0, y, -0.03 * p.allure);
+  if (id === 'ciriere') poser('ciriereTresse', 25.8, 30, 0, y, -balance * 0.3 - 0.05 * p.allure);
+  // une coiffe retombe après la tête
+  else if (id !== 'astronome') poser(`${id}Coiffe`, 27, 18, 0, y - tard * 1.2, -0.05 * p.allure + pas * 0.02);
   c.restore();
 
   const cy = -haut * 0.8 + 0.7 * p.concentration;
   c.save();
-  c.translate((lx - PIED.x) * K, (ly - PIED.y) * K + cy);
-  const bout = (pend ? -0.5 : 0.5) * l * K;
-  c.translate(0, bout);
-  c.rotate(-Math.sin(p.balancier) * (pend ? 0.3 : 0.07) * Math.sign(v || 1) * Math.sign(p.sens));
-  poserMorceau(c, `${id}Lampe`, (-l / 2) * K, -bout - (l / 2) * K, l * K);
+  c.translate((lx - PIED.x) * K, (ly - PIED.y) * K + cy + flottement(p, tenue));
+  if (tenue !== 'flotte') {
+    const bout = (tenue === 'pend' ? -0.5 : 0.5) * l * K;
+    c.translate(0, bout);
+    c.rotate(-balance * (tenue === 'pend' ? 0.3 : 0.07));
+    c.translate(0, -bout);
+  }
+  poserMorceau(c, `${id}Lampe`, (-l / 2) * K, (-l / 2) * K, l * K);
   c.restore();
   poser(`${id}Bras`, 30, 31, 0, cy, pas * 0.05);
   c.restore();
+}
+
+/** Tout ce qui brûle sur un habitant, en ce moment, par rapport à ses pieds. Le Noctambre, lui, n'a que sa lanterne : rien ici. */
+export function flammesDe(p: Pose, chacune: (x: number, y: number) => void): void {
+  const id = autre(p);
+  if (!id) return;
+  const { feux, braises = [] } = GENS[id];
+  const l = lanterne(p);
+  chacune(l.x, l.y);
+  const poser = ([x, y]: Point): void => chacune((x - PIED.x) * K * (p.volte ?? p.sens), (y - PIED.y) * K - saut(p));
+  feux.forEach((q, i) => { if (i !== Math.floor(feux.length / 2)) poser(q); });
+  braises.forEach(poser);
 }
 
 /**

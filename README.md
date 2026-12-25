@@ -29,6 +29,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 17. La foule | Deux fois plus d’ombres dans la rue, une ruée annoncée, un gardien qui tient tête aux armes évoluées | En ligne (2.2) |
 | 18. Jouer les habitants | Alice, Hugo, Rose, Lila et Jules portent la lampe à leur tour, chacun avec sa façon de jouer et trois cartes à lui | En ligne (2.3) |
 | 19. Des nuits au but différent | Trois autres nuits à côté de la ronde : ramener quelqu’un chez elle, tenir une seule lampe, rattraper des voleuses de flammes | En ligne (2.4) |
+| 20. Les silhouettes | Alice, Hugo, Rose, Lila, Jules et Lou redessinés, un par un, au choix de leur premier joueur | En ligne (2.4.1) |
 
 ## Jouer
 
@@ -270,16 +271,17 @@ Mesurée sur un iPhone, la 2.0.1 ne tenait que 37 images par seconde en pleine q
 Une fois la rue éclairée, les menus faisaient pauvre : des icônes au trait blanc, justes mais plates. Tout ce qu’on possède est maintenant peint en volume, avec la même lumière que la rue : l’ambre d’en haut à gauche, le bleu de la nuit d’en bas à droite.
 
 - **Rien n’est importé ni généré ailleurs.** `outils/illustrations/dessins.mjs` décrit chaque objet comme une pile de pièces : un tracé, une matière (laiton, cire, cuir, verre, drap, flamme), et une façon de prendre du volume (tourné, rembourré, plat, en fil). `atelier.js` en tire une hauteur, puis la lumière, les reflets et l’ombre des pièces entre elles. Chaque flamme dessinée éclaire ce qui l’entoure, et des hachures de graveur restent dans les creux.
-- **Peint une fois, avant.** `node outils/illustrations/peindre.mjs` refait la planche (`src/interface/illustrations.webp`, 560 Ko) en une quinzaine de secondes. Avec un nom de fichier et une liste (`… planche.png cloche,cle`), il ne fait qu’un aperçu. Le téléphone n’affiche que des images : rien à calculer.
+- **Peint une fois, avant.** `node outils/illustrations/peindre.mjs` refait la planche des menus (`src/interface/illustrations.webp`, 850 Ko) et celle de la rue (`src/rendu/pieces.webp`, 220 Ko) en une demi-minute. Avec un nom de fichier et une liste (`… planche.png cloche,cle`), il ne fait qu’un aperçu. Le téléphone n’affiche que des images : rien à calculer.
 - **Ce qu’on n’a pas encore reste une silhouette**, à sa forme exacte. Le trait simple demeure là où il se lit mieux : flèches, réglages, places vides, lampes en haut de l’écran de jeu.
 
 ### Le mouvement
 
 - **On ne cherche plus le héros.** C’est le même personnage que dans l’armoire, en pièces articulées (bottes, manteau, tête, chapeau, bras, canne, lanterne), un peu plus grand qu’avant. Son écharpe est une petite chaîne de sept points qui garde son élan : elle file quand il court, retombe quand il s’arrête. Si une ombre passe devant lui, on le voit quand même.
+- **Chaque habitant a son poids** (`GENS`, dans `lampiste.ts`). La hotte d’Alice retombe après ses épaules et sa tresse balance, les rayons de Jules frémissent, la boule de Rose flotte au-dessus de sa main. La lumière de la rue teinte tout ce qu’elle touche, et une flamme peinte y virait au brun : cierges, fourneau et chandelier ont donc chacun leur lueur, qui suit le pas (`flammesDe`).
 - **Une ombre vaincue brûle.** Le feu part de ses pieds, la ronge au hasard et laisse un bord de braise (`FRAGMENT_PINCEAU`, genre 6, et `restes.ts`). Au canevas, sans carte graphique, elle s’efface en reculant.
 - **Un coup se sent** : l’ombre se tasse, penche et recule. Celles qui sortent de terre jaillissent un peu trop haut, puis retombent à leur taille.
 - **Chaque quartier a son temps** (`air.ts`) : la cendre à Cendrefond, la pluie et ses ronds à Noyelune, la suie à Sifflenoir, des aigrettes à Tombeglas, des feuilles à Hauteronce, la neige à l’Âtre. Des oiseaux picorent hors de la lumière et s’envolent quand on approche ; des papillons de nuit reviennent autour des lampes rallumées. Rien de tout cela ne compte pour la partie, et « Effets calmes » en garde le strict nécessaire.
-- **Au bord de l’écran, des médaillons** (`guides.ts`) disent ce qu’ils montrent : une lampe, un coffre, le marchand, une cloche, un gardien. Avant, c’étaient des boules de lumière qu’il fallait deviner. À Noyelune, celui d’une lampe s’effaçait dès que le pont pour y aller était à l’écran : avec une seule lampe à trouver, plus d’un endroit sur trois n’indiquait rien. Il reste maintenant tant que la lampe elle-même ne se voit pas, et montre le pont. Un test parcourt les six quartiers.Une Fausse lampe s’y fait toujours passer pour une vraie, et cligne des yeux.
+- **Au bord de l’écran, des médaillons** (`guides.ts`) disent ce qu’ils montrent : une lampe, un coffre, le marchand, une cloche, un gardien. Avant, c’étaient des boules de lumière qu’il fallait deviner. À Noyelune, celui d’une lampe s’effaçait dès que le pont pour y aller était à l’écran : avec une seule lampe à trouver, plus d’un endroit sur trois n’indiquait rien. Il reste maintenant tant que la lampe elle-même ne se voit pas, et montre le pont. Un test parcourt les six quartiers. Une Fausse lampe s’y fait toujours passer pour une vraie, et cligne des yeux.
 
 ### Ce qui fait un jeu fini
 
@@ -333,6 +335,7 @@ Le bilan du jeu avait un second reproche : un seul personnage, donc toujours les
 - **Aucun n’est un mauvais choix.** Chaque personnage a joué une vingtaine de nuits simulées, au début, en milieu de partie et en difficulté profonde : tous y voient l’aube au moins une nuit sur deux, Alice et Hugo un peu plus souvent que les autres quand la nuit est la plus dure. La première Lila perdait six nuits sur huit : ses doublures éloignaient les ombres de ses propres armes. Des feux de rampe les brûlent maintenant sur place, et la doublure entre à quelques pas, jamais sous la lampe qu’on tient.
 - **La première et la dernière nuit restent celles du Noctambre.** L’une apprend le jeu, l’autre raconte la fin avec les cinq autres dehors.
 - **Une sixième constellation**, « La Ronde » : une aube avec chacun, et une nuit avec ses trois cartes. C’est ce qui donne à faire une fois l’histoire finie.
+- **Jamais de visage nu.** Les premiers dessins juraient à côté du Noctambre : deux points pour les yeux, des joues roses, le même corps pour tous. Trois familles ont été dessinées, « dans l’ombre », « masqués » et « de profil », et le premier joueur a choisi personnage par personnage. Alice, Rose, Lila et Lou n’ont plus qu’un creux noir sous leur coiffe ; Hugo a un fourneau allumé pour tête, Jules le visage du soleil qu’il attend. Chacun a sa silhouette, sa couleur et sa lampe : on le reconnaît tout noir, à sa fenêtre du bourg ou sur la feuille de choix quand il n’est pas encore ouvert.
 
 ### Des nuits au but différent
 

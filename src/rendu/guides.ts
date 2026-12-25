@@ -94,20 +94,30 @@ const DESSINS: Record<But, (c: Pinceau, t: number) => void> = {
     }
     c.fill();
   },
-  // un bonnet de nuit, son pompon, et ce qu'on voit dessous
+  // une couverture sur la tête, et deux paupières closes tout au fond
   lou(c) {
     c.beginPath();
-    c.moveTo(-6, 1);
-    c.bezierCurveTo(-6, -7, 1, -9.4, 5.6, -6.4);
-    c.quadraticCurveTo(3, -5, 5.6, 1);
+    c.moveTo(0, -9);
+    c.bezierCurveTo(-5.4, -9, -8.4, -5.2, -8.2, 0);
+    c.bezierCurveTo(-8.1, 3, -7.6, 5.4, -8.6, 8.4);
+    c.lineTo(8.6, 8.4);
+    c.bezierCurveTo(7.6, 5.4, 8.1, 3, 8.2, 0);
+    c.bezierCurveTo(8.4, -5.2, 5.4, -9, 0, -9);
     c.closePath();
-    c.moveTo(9.4, -4.4);
-    c.arc(7.2, -4.4, 2.2, 0, T);
-    c.fill();
-    c.fillRect(-7, 1.4, 13.6, 2.6);
+    c.moveTo(0, -5.6);
+    c.bezierCurveTo(3.8, -5.6, 5.7, -2.8, 5.4, 0.4);
+    c.bezierCurveTo(5.1, 3.2, 2.8, 5.2, 0, 7);
+    c.bezierCurveTo(-2.8, 5.2, -5.1, 3.2, -5.4, 0.4);
+    c.bezierCurveTo(-5.7, -2.8, -3.8, -5.6, 0, -5.6);
+    c.closePath();
+    c.fill('evenodd');
+    c.lineWidth = 1;
     c.beginPath();
-    c.arc(-0.2, 4.4, 4.8, 0.1, Math.PI - 0.1);
-    c.fill();
+    for (const s of [-1, 1]) {
+      c.moveTo(s * 2.5 - 1.8, -0.8);
+      c.quadraticCurveTo(s * 2.5, 2.8, s * 2.5 + 1.8, -0.8);
+    }
+    c.stroke();
   },
   maison(c) {
     c.beginPath();

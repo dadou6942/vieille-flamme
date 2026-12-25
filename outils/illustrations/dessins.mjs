@@ -485,143 +485,158 @@ export const RUE = {
 };
 
 // ───────────────────────── les habitants, quand ils portent la lampe ─────────────────────────
-/** Comme le Noctambre : tourné vers la droite, les pieds en (27, 61). Leur lampe éclaire leur côté droit. */
-const VEILLE = source(52, 32, 13, 15);
-const OEIL = [0.09, 0.06, 0.1];
-const yeux = (x, y, e = 4.6) => gonfle([rond(x, y, 0.95), rond(x + e, y, 0.95)], 'noir', { c: OEIL, k: 0.4, sansOmbre: true });
-const joues = (x, y, e = 7) => gonfle([rond(x, y, 1.3), rond(x + e, y, 1.3)], 'peau', { c: [0.95, 0.5, 0.42], k: 0.2, sansOmbre: true });
-const LAVANDE = [0.4, 0.5, 0.95];
-const CHATAIN = [0.4, 0.2, 0.13];
-const ARDOISE = [0.33, 0.4, 0.66];
+// Comme le Noctambre : tournés vers la droite, les pieds en (27, 61), et jamais de visage nu. Quatre restent dans l'ombre, deux portent un masque.
+/** Leur lampe, devant eux : la lumière vient de là. */
+const VEILLE = source(54, 32, 13, 13);
+/** Ce qu'on voit au fond d'un capuchon : presque rien. */
+const TENEBRES = [0.045, 0.045, 0.1];
+const GANT = [0.36, 0.2, 0.15];
 const IRIS = [0.38, 0.3, 0.86];
 const PRUNE = [0.66, 0.26, 0.72];
-const ROUX = [0.62, 0.24, 0.12];
-const SARCELLE = [0.1, 0.4, 0.56];
+const SAPIN = [0.07, 0.36, 0.34];
+const NATTE = [0.5, 0.24, 0.12];
+const BLEUT = [0.2, 0.25, 0.48];
+const GLYCINE = [0.32, 0.2, 0.66];
+const RIDEAU = [0.5, 0.055, 0.2];
+const PETROLE = [0.06, 0.34, 0.5];
+const BRAISE = [0.95, 0.5, 0.16];
+const ovale = (x, y, rx, ry) => `M${n(x - rx)} ${n(y)}a${rx} ${ry} 0 1 0 ${n(rx * 2)} 0a${rx} ${ry} 0 1 0 ${n(-rx * 2)} 0z`;
+/** Un poing fermé, deux plis pour les doigts. */
+const poing = (x, y, c = GANT, m = 'cuirSombre') => gonfle(`M${n(x - 2.9)} ${n(y - 1.4)}c.2-1.7 1.7-2.5 3.3-2.4 1.9.1 3 1.2 2.9 2.9-.1 2.2-1.3 3.7-3.4 3.6-2-.1-3-1.6-2.8-4.1z`, m, { c, k: 0.9, t: [[`M${n(x + 0.5)} ${n(y - 1.2)}h2M${n(x + 0.4)} ${n(y + 0.5)}h2`, 0.45]] });
+/** Un cierge, plus fin qu'une bougie de menu : il se lit de loin. `f` : la hauteur de sa flamme ; 0, il est éteint. */
+const cierge = (x, y, b, l, f, eclat = 0.5, halo = 0.7) => [
+  tour(`M${n(x - l / 2)} ${n(y + 0.8)}q${n(l / 2)} -1.6 ${l} 0V${b}q${n(-l / 2)} 1.4 ${-l} 0z`, 'cire'),
+  gonfle(`M${n(x - l / 2)} ${n(y + 0.6)}q${n(l / 2)} -1.5 ${l} 0v${n(l * 0.7)}q${n(-l * 0.13)} 1.8 ${n(-l * 0.26)} 0q${n(-l * 0.1)} -2 ${n(-l * 0.22)} -.6q${n(-l * 0.1)} ${n(l * 0.8)} ${n(-l * 0.3)} ${n(l * 0.55)}q${n(-l * 0.22)} ${n(-l * 0.25)} ${n(-l * 0.22)} ${n(-l * 0.8)}z`, 'cire', { sansOmbre: true }),
+  f ? flamme(x + 0.1, y - 0.6, f, { eclat, halo }) : fil(`M${x} ${y + 0.4}v-1.6`, 0.7, 'noir', { sansOmbre: true }),
+];
+/** Une tresse : des mèches qui passent l'une sur l'autre. */
+const tresse = (x, y, nb, l, dx, c) => Array.from({ length: nb }, (_, i) => {
+  const s = i % 2 ? 1 : -1; const k = 1 - i * 0.05; const cx = n(x + dx * i + s * l * 0.17); const cy = n(y + i * l * 0.5);
+  return gonfle(ovale(cx, cy, n(l * 0.62 * k), n(l * 0.4 * k)), 'cuir', { c, k: 0.7, rot: [s * 38, cx, cy] });
+});
+/** Un point du masque de Jules : à `r` de son nez, dans la direction `a`, décalé de `d`. */
+const autour = (a) => (r, d) => { const t = (a * Math.PI) / 180; return `${n(27.7 + Math.sin(t) * r + Math.cos(t) * d)} ${n(20.8 - Math.cos(t) * r + Math.sin(t) * d)}`; };
+const rayon = (a, r1, r2, l) => { const p = autour(a); return `M${p(r1, -l)}L${p(r2, 0)}L${p(r1, l)}z`; };
+const flammeche = (a, r1, r2, l) => { const p = autour(a); const m = (r1 + r2) / 2; return `M${p(r1, -l)}C${p(m - 1, -l * 1.1)} ${p(m, l * 0.5)} ${p(r2, l * 0.5)}C${p(m + 1.5, l * 1.6)} ${p(m, l * 1.3)} ${p(r1, l)}z`; };
+const HUIT = [0, 45, 90, 135, 180, 225, 270, 315];
+
 export const HABITANTS = {
-  // Alice : un fichu, un tablier qui a vu beaucoup de cire, un bougeoir
+  // Alice : un capuchon trop grand, une tresse pour tout visage, et une hotte de cierges sur le dos
+  r_ciriereDos: [
+    VEILLE,
+    ...cierge(4.8, 19, 32, 4.2, 0), ...cierge(15.6, 17.5, 32, 4.4, 0), ...cierge(7.6, 13.5, 32, 4.4, 9.5), ...cierge(11.8, 18.5, 32, 4.2, 9),
+    gonfle('M1.8 29.5h18l-2.3 22.5c-4 1.5-9.5 1.5-13.4 0z', 'bois', { k: 0.5, c: [0.6, 0.38, 0.19], t: [['M2.3 34.5h17M2.8 39.5h16.2M3.3 44.5h15.4M6.3 30l1.3 22M11 30v22.8M15.8 30l-1.3 22', 0.8]] }), fil('M1.8 30c5.5 1.5 12.5 1.5 18 0', 2.4, 'bois', { c: [0.7, 0.47, 0.24] }),
+  ],
   r_ciriereCorps: [
     VEILLE,
-    gonfle('M21.500 28C18 36 13.500 47 11 58.500c4 1.500 9.500 2 15.500 2s11.500-.5 15.500-2C39.500 47 36 36 32.500 28z', 'bleu', { c: LAVANDE, t: [['M20 36c-2.500 7-4.500 14-5.500 22M35 38c2 6 3.500 13 4 20', 0.9]] }),
-    gonfle('M22.500 38h11c2 6 3.500 12 4 18.500-6 2-13 2-18.500 0 .3-6.500 1.500-12.500 3.500-18.500z', 'lin', { t: [['M25 41c-1 5-1.800 10-2 15M31 41c1 5 1.800 10 2 15', 0.7]] }),
-    gonfle('M23 28.500h9l.8 10h-10.300z', 'lin'), gonfle('M21.500 36.500h12.500l.6 2.800H21z', 'lie'),
+    gonfle('M20.5 27C15.5 35 12.5 46 11.5 57.8c3 1.2 5 .2 7-.8 2.5 2 5.3 2 7.8.3 2.5 1.7 5.3 1.7 7.8 0 2.5 1.3 5 1.2 8 .3C41.5 46 39 35 34.5 27z', 'bleu', { c: SAPIN, t: [['M21.3 37c-1.8 6.5-2.8 12.5-3.1 18.5M26.8 39c-.5 6-.6 11.5-.4 17M32 38c1.5 6 2.2 11.5 2.2 17', 0.9]] }),
+    fil('M20 32c3.5 3 5 6.5 5.3 11.5', 2, 'cuirSombre', { c: GANT }),
   ],
   r_ciriereTete: [
-    source(52, 26, 13, 14),
-    gonfle('M18.500 19c0-8 4-12 9-12s9.500 4 9.500 11.500c0 4.500-1 8-3 10H21.500c-2-2-3-5-3-9.500z', 'cuir', { c: CHATAIN }),
-    gonfle('M21.800 18.500c0-4.500 3-7 6.700-7s6.700 2.500 6.700 7c0 5.500-3 9.500-6.700 9.500s-6.700-4-6.700-9.500z', 'peau'), joues(25, 22.500), yeux(26.600, 19.500),
-    gonfle('M21 19c-.5-7 3-10.500 8-10.500 4.500 0 7.500 3 7 8.500-2-2.800-4.500-4.200-7-4.200-3.500 0-6 2-8 6.200z', 'cuir', { c: CHATAIN }),
-  ],
-  r_ciriereCoiffe: [
-    source(52, 24, 13, 14),
-    gonfle('M17 15c-3.500 1.500-6 4.500-7 8.500 3 0 5-.8 6.500-2.300.2 2.300-.5 4.500-2 6.300 4-1 6.500-4.500 6.500-9.500z', 'lin', { t: [['M17 17c-2 1-3.500 2.500-4.500 4.500', 0.6]] }),
-    gonfle('M18 17.500C17 8.500 21.500 3.500 28 3.500c6 0 9.500 4 9.500 10.500-3-2.500-6-3.300-9-3.300-4.500 0-7.500 2.300-10.500 6.800z', 'lin', { t: [['M20.500 13c2-4 5-6 9-6', 0.7]] }),
-  ],
-  r_ciriereBras: [
-    VEILLE, gonfle('M28.500 29c5.500 1 10 4 14 8.500l-3 5c-5.500-2-9.500-5-12.500-9z', 'bleu', { c: LAVANDE, t: [['M32 32.500c3 1.500 5 3 7 5.500', 0.7]] }), gonfle(rond(42.500, 40, 3.200), 'peau'),
-  ],
-  r_ciriereLampe: [...bougie(32, 24, 50, 11, 21), gonfle('M18 48h28c0 5-5 8.500-14 8.500S18 53 18 48z', 'laiton', { k: 0.5 }), fil('M45 50c6-1 7 5 2 6', 2, 'laiton')],
-
-  // Hugo : une masse, une barbe, des lunettes de forge
-  r_fondeurCorps: [
     VEILLE,
-    gonfle('M18 27C11.500 32 9 44 8.500 56c5 2 11 2.500 18.500 2.500s13-.5 18-2.500C44.500 44 42 32 35.500 27z', 'bleu', { c: ARDOISE, t: [['M13 38c-1.500 6-2 12-2 18M40.500 38c1.500 6 2 12 2 18', 0.9]] }),
-    gonfle('M20.500 31h13.500c.5 4 2 7 4 9.500l1 16.500c-7 2-17 2-24 0l1-16.500c2.500-2.500 4-5.500 4.500-9.500z', 'cuir', { t: [['M17 47h20.500M24 44.500v5h7v-5', 0.9]] }),
-    fil(['M21.500 31.500L20 26', 'M33 31.500L34.500 26'], 2.200, 'cuirSombre'), gonfle('M15.500 40h24l.3 3H15.200z', 'cuirSombre'), plat('M25 39.500h5v4h-5z', 'laiton', { b: 0.8 }),
+    gonfle('M18.5 2.8c-.6 3.7-3.7 6.7-4.5 12.2-.8 6 .5 12.5 4.5 16.5 6 2.5 14.5 2.5 20 0 2.7-3 3.8-7 3.5-11.5C41.5 12.5 34.5 5 18.5 2.8z', 'bleu', { c: SAPIN, t: [['M19 9c-1.7 4-2.3 9-1.5 14.5M24.5 8c-1.3 2-2.3 4-2.8 6.5', 0.9]] }),
+    gonfle('M33.5 8.5C27.8 11.5 24 16 24 21.5c0 5 3 8.3 7.7 8.3s7.8-3.5 7.8-8.6c0-5-2-9.7-6-12.7z', 'noir', { c: TENEBRES, k: 0.25 }),
+    fil('M33.5 8.5C27.8 11.5 24 16 24 21.5c0 5 3 8.3 7.7 8.3s7.8-3.5 7.8-8.6c0-5-2-9.7-6-12.7z', 1.6, 'bleu', { c: [0.16, 0.52, 0.46] }),
+  ],
+  r_ciriereTresse: [
+    VEILLE, gonfle('M22.6 40.5l3 .4c.5 2.3-.3 4.6-2.4 6.3-1.5-1.9-1.8-4.4-.6-6.7z', 'cuir', { c: NATTE, t: [['M24 42.5l-.4 2.5', 0.5]] }), ...tresse(25.8, 31, 5, 4.3, -0.35, NATTE), fil('M22.3 40.4l3.4.5', 1.7, 'lie'),
+  ],
+  r_ciriereBras: [VEILLE, gonfle('M30.5 32.5c6 0 11 2 15.5 5.5l-2.5 5c-6-1-11-3-14.5-6z', 'bleu', { c: SAPIN, t: [['M34.5 35c3.5.7 6 2 8 3.7', 0.7]] }), poing(46.5, 40.5)],
+  r_ciriereLampe: [...cierge(32, 26, 50, 13, 23, 1, 1), gonfle('M16 48h32c0 5-6.5 9-16 9S16 53 16 48z', 'laiton', { k: 0.5 }), fil('M47 50c6-1 7 5 2 6', 2.4, 'laiton')],
+
+  // Hugo : un fourneau allumé pour tête, son marteau sur l'épaule
+  r_fondeurCorps: [
+    source(52, 48, 12, 12), source(29, 22, 10, 7),
+    fil('M6 12L38 48', 3.4, 'bois', { k: 1, c: [0.5, 0.3, 0.16] }), gonfle('M2 14L11.5 4l7.5 7L9.5 21z', 'fonte', { k: 0.7, t: [['M5 11l7.3 7M8.5 7.2l7.3 7', 0.8]] }),
+    gonfle('M15.5 28C10.5 34 9.5 44 10.5 54c5 2 11 2.8 18.5 2.8s13.5-.8 17.5-2.8C47.5 44 46.5 34 42 28c-7-4-19.5-4-26.5 0z', 'bleu', { c: BLEUT, t: [['M14.5 39c-1.2 5-1.5 10-1.2 14M44 38c1 5 1.2 10 .8 14', 0.9]] }),
+    gonfle('M19 32c1.5 3 5 4.5 9.5 4.5S37 35 38.5 32l2.5 1.5c.5 7.5 1 14 1.5 21.5-7.5 2.3-19 2.3-26.5 0 .5-7.5.7-14 1-21.5z', 'cuir', { c: [0.42, 0.2, 0.13], t: [['M17 47.5h24.5M24 48.5v5.5h10v-5.5', 0.9]] }),
+    gonfle('M14.5 44.5h29.5l.3 3.6H14.2z', 'cuirSombre'), plat('M26 43.5h6.5v5.6H26z', 'laiton', { b: 0.8 }), gonfle('M9.5 34c0-5 3.5-8 8-7.5 2 1 3 3.5 2.5 7-3 2.5-7 3-10.5.5z', 'fonte', { k: 0.8 }),
   ],
   r_fondeurTete: [
-    source(52, 26, 13, 14),
-    gonfle('M18.500 19c0-7 4-11 9-11s9.500 4 9.500 11c0 6-4 10-9.500 10s-9-4-9-10z', 'peau'), joues(23.500, 21, 9),
-    yeux(25.500, 18.800, 5.500), fil(['M23.500 16l3.500.3', 'M30 16.300l3.500-.3'], 1.500, 'lin', { c: [0.8, 0.82, 0.92] }),
-    gonfle('M18.500 20.500c2.500 2.500 6 2.300 9.300 1 3.200 1.300 6.700 1.500 9.200-1 1 8-2.500 15.500-9.200 17-6.800-1.500-10.300-9-9.300-17z', 'lin', { c: [0.8, 0.83, 0.94], t: [['M22.500 25c.5 4 2 7.500 4 10M27.800 24.500v11.500M33 25c-.5 4-2 7.500-4 10', 0.7]] }),
+    source(52, 48, 12, 9), source(29, 24, 10, 8),
+    tour('M18 14.5c0-4 4.5-6 11-6s11 2 11 6v16c-2 3-6 4.5-11 4.5s-9-1.5-11-4.5z', 'fonte', { t: [['M18.5 16.2c6 2.2 15 2.2 21 0', 0.8]] }),
+    // la bouche du four
+    gonfle('M20.8 32c0-2 .1-5.5.4-7.5.8-4.8 4-7 7.8-7s7 2.2 7.8 7c.3 2 .4 5.5.4 7.5-4.5 1.8-11.9 1.8-16.4 0z', 'noir', { c: [0.24, 0.05, 0.02], k: 0.3 }), clarte('M22.5 31.3c-.3-6 1.5-12 6.5-12s6.8 6 6.5 12c-4 1.3-9 1.3-13 0z', [1, 0.3, 0.05], { o: 0.75 }),
+    flamme(29, 32, 13.5, { eclat: 1.2, halo: 0.4 }), flamme(24.8, 32, 7.5, { eclat: 0.9, halo: 0.2 }), flamme(33.3, 32, 7.5, { eclat: 0.9, halo: 0.2 }),
+    fil('M20.8 32c0-2 .1-5.5.4-7.5.8-4.8 4-7 7.8-7s7 2.2 7.8 7c.3 2 .4 5.5.4 7.5-4.5 1.8-11.9 1.8-16.4 0z', 1.9, 'fonte', { k: 0.9 }), gonfle([rond(20, 15.8, 1), rond(38, 15.8, 1)], 'laiton', { k: 1 }),
   ],
-  r_fondeurCoiffe: [
-    source(52, 24, 13, 14),
-    gonfle('M17.500 15.500C17 7.500 21.500 4 27.700 4s11 3.500 10.500 11.500c-6-2-14.500-2-20.700 0z', 'cuirSombre', { c: [0.42, 0.25, 0.2], t: [['M27.700 4.500v9', 0.6]] }),
-    fil('M17.500 13.500c6-2 14.500-2 20.700 0', 2, 'cuirSombre'),
-    tour(rond(24.500, 11, 3.600), 'laiton', { k: 0.4 }), tour(rond(32.500, 11, 3.600), 'laiton', { k: 0.4 }), gonfle(rond(24.500, 11, 2.200), 'ambre', { k: 0.7 }), gonfle(rond(32.500, 11, 2.200), 'ambre', { k: 0.7 }),
-  ],
-  r_fondeurBras: [
-    VEILLE, gonfle('M29.500 27.500c6 .5 9.500 4 11.500 8l-6.500 5.500c-5-2-7.500-5-9-9z', 'bleu', { c: ARDOISE }), gonfle('M34.500 40l6.500-5 4 4.500-4.500 5.500z', 'peau'), gonfle(rond(44, 42, 4), 'cuirSombre', { c: [0.46, 0.27, 0.18] }),
-  ],
+  r_fondeurCoiffe: [source(52, 44, 13, 8), tour('M21 8.5h16l1.8 5c-6 2-13.6 2-19.6 0z', 'fonte'), tour('M25.5 5h7l1.5 4h-10z', 'fonte'), fil('M26 4.3h6', 2.4, 'fonte')],
+  r_fondeurBras: [source(52, 48, 12, 13), gonfle('M39 29.5c5 1 8.5 5 9.5 10l-7.5 2.5c-3-2-5.5-5.5-6-9z', 'bleu', { c: BLEUT }), gonfle('M40.3 37.8l8.3-1.3.9 3.8-8.3 1.5z', 'cuirSombre', { c: [0.42, 0.23, 0.15], k: 0.8 }), poing(46.3, 42.2, [0.38, 0.21, 0.15])],
   r_fondeurLampe: [
     fil('M25 14c0-10 14-10 14 0', 2.800, 'fonte'), plat('M17 20h30v32H17z', 'noir'), flamme(32, 50, 27, { eclat: 1.700, halo: 1.600 }), plat('M17 20h30v32H17z', 'verre'),
     fil(['M17.500 19v34', 'M46.500 19v34', 'M32 19v34'], 2.600, 'fonte'), plat('M13 50h38v8H13z', 'fonte'), plat('M13 21l6-8h26l6 8z', 'fonte'),
   ],
 
-  // Rose : un voile rejeté en arrière, un châle, une petite lune au front
+  // Rose : la lune sur la tête, un œil au fond du voile, et sa boule qui flotte
   r_veuveCorps: [
-    VEILLE,
-    gonfle('M19 24c-5 8-9 17-14.500 27 4 1.500 8 1 11.500-1.500 3-6 5-13 6-21z', 'nuit', { c: [0.2, 0.2, 0.52], t: [['M16.500 30c-2.500 7-5 13-8.500 19', 0.8]] }),
-    gonfle('M21.500 28C18.500 37 14 48 11.500 58.500c4 1.500 9 2 15 2s11-.5 15-2C39 48 35.500 37 32.500 28z', 'violet', { c: IRIS, t: [['M22.500 36c-2 8-3.500 15-4.500 23M27 36c0 8 0 15 .3 23M31.500 36c2 8 3.500 15 5 22.500', 0.9]] }),
-    gonfle('M20.500 27c-2.500 3.500-4 7.500-4.800 12 3.500-1 6-1.200 8.800.2l3 4.300 3-4.300c2.500-1.200 4.500-1 7.300-.2-.8-4.500-2-8.500-4.300-12z', 'lie', { t: [['M20 30c2.500 3.500 5 6.500 7.500 10M34 30c-2 3.500-4 6.500-6.500 10', 0.7]] }), gonfle(rond(27.500, 34, 1.500), 'or', { k: 1 }),
+    source(48, 32, 12, 14),
+    gonfle('M19 20C12 32 7 46 4.5 58.5c4 2.5 9 2.3 13.5.5l7-33z', 'nuit', { c: [0.24, 0.13, 0.42], t: [['M16 32c-3 9-5.5 18-7 26', 0.9]] }),
+    gonfle('M21.5 28C17.5 37 14.5 48.5 13 60c4 1.3 9 1.8 14.5 1.8s11-.5 15-1.8C41 48.5 37.5 37 33.5 28z', 'violet', { c: GLYCINE, t: [['M22.5 42c-1.5 6-3 12-3.5 18M27.5 42v19M32.5 42c1.5 6 3.5 12 4.5 17.5', 0.9]] }),
   ],
   r_veuveTete: [
-    source(52, 26, 13, 14),
-    gonfle('M19 19c0-8 4-12 9-12s9 4 9 11.500c0 5-1.500 9-3.500 11h-11c-2-2-3.500-5.500-3.500-10.500z', 'noir', { c: [0.14, 0.1, 0.2] }),
-    gonfle('M22.500 18.500c0-4.500 2.600-7 6-7s6 2.500 6 7c0 6-2.700 10-6 10s-6-4-6-10z', 'peau', { c: [0.93, 0.74, 0.64] }), joues(25.300, 22.500, 6.300), yeux(26.600, 19.300, 4.400),
-    fil('M27.600 24.200q1.200.7 2.400 0', 0.9, 'lie'), gonfle('M21.500 19.500c0-6.500 2.500-9.500 7-9.500s7 3 7 8.500c-1.800-3.600-3.800-5.300-7-6-3 .8-5.200 3-7 7z', 'noir', { c: [0.14, 0.1, 0.2] }),
+    source(48, 32, 12, 14),
+    gonfle('M18 17C16 25.5 13.5 33 11 40.5c2.7-1 5-.3 7 1.3 2.2-1.7 4.8-1.7 7 0 2.2-1.7 5-1.7 7.2 0 2-1.6 4.8-2.2 7.8-1.3-2.5-7.5-4-14.5-5.5-23.5-5-2-11.5-2-16.5 0z', 'violet', { c: [0.47, 0.37, 0.9], k: 0.5, t: [['M19 26c-1 4.5-2.3 8.5-3.7 12.5M24.5 36.5c-.1 1.5-.3 2.7-.6 4M31.8 36.5c.2 1.5.4 2.7.7 4M36 26c.7 4.5 1.7 8.5 2.7 12', 0.7]] }),
+    gonfle('M28 15.5c-4.5 2.5-7 6.2-6.7 10.8.3 4.7 2.9 7.9 6.9 9.4 4-1.5 6.5-4.7 6.7-9.4.2-4.6-2.4-8.3-6.9-10.8z', 'noir', { c: TENEBRES, k: 0.25 }),
+    fil('M28 15.5c-4.5 2.5-7 6.2-6.7 10.8.3 4.7 2.9 7.9 6.9 9.4 4-1.5 6.5-4.7 6.7-9.4.2-4.6-2.4-8.3-6.9-10.8z', 1.2, 'argent', { k: 0.8 }),
+    lueur('M24.7 25.3c2-2.4 5-2.4 7.2 0-2.2 2.4-5.2 2.4-7.2 0z', 0.7, [0.72, 0.84, 1]), etoile(28.3, 25.3, 2.3, [0.85, 0.93, 1]),
+    fil('M11 40.3c2.7-1 5-.2 7 1.4 2.2-1.7 4.8-1.7 7 0 2.2-1.7 5-1.7 7.2 0 2-1.6 4.8-2.2 7.8-1.3', 1.2, 'argent', { k: 0.8 }),
+    etoile(16.7, 32.5, 1.3, LUNE), etoile(18.8, 23.5, 1, LUNE), etoile(37.3, 30.5, 1.1, LUNE), etoile(20.3, 38, 1.1, LUNE),
   ],
   r_veuveCoiffe: [
-    source(52, 24, 13, 14),
-    gonfle('M37 15.500c-.5-8-4-12.500-9.500-12.500-7 0-11 5.500-11 13.500 0 6-1.500 10.500-5 15 5.500.5 9.500-1.500 11-5.500.5-2.500.2-5 .4-8 .4-5 2.500-7.800 5.800-7.800s6 1.800 8.300 5.300z', 'nuit', { c: [0.2, 0.2, 0.52], t: [['M21 9c-2 3-2.500 7-2.800 11-.2 3.500-1 6.500-2.700 9M30 5.500c2.500 1 4 3 5 6', 0.7]] }),
-    clarte('M30.500 6.800a3 3 0 1 0 1.800 4.600 2.700 2.700 0 0 1-1.800-4.600z', LUNE),
+    source(48, 32, 12, 8),
+    gonfle('M16.5 2.5C13 12 18.5 20.5 28 20.5S43 12 39.5 2.5c.5 7.3-4 12-11.5 12S16 9.8 16.5 2.5z', 'argent', { k: 0.8 }), gonfle('M28 2.2Q29 6.3 33 7.3Q29 8.3 28 12.4Q27 8.3 23 7.3Q27 6.3 28 2.2z', 'argent', { k: 0.6, c: [0.95, 0.97, 1] }),
   ],
   r_veuveBras: [
-    VEILLE, gonfle('M28.500 29c5.500.5 10 2.500 14.500 6.500l-2.500 5.500c-5.500-1.500-10-4-13-7.500z', 'violet', { c: IRIS, t: [['M32 32c3.500 1 6 2.500 8 4.500', 0.7]] }), gonfle(rond(43, 38, 3), 'peau', { c: [0.93, 0.74, 0.64] }),
+    source(48, 32, 12, 14), gonfle('M30 34.5c5.5-.8 10.5-.3 15.5 2l-1.5 5c-5.5 0-10.5-1-14.5-3.3z', 'violet', { c: GLYCINE, t: [['M34 36.5c3 0 6 .7 8.5 1.8', 0.7]] }), gonfle('M44 36c2-1.5 5-2 8-1.5 1 1.2.3 2.3-1 2.5-1.5 2-3.5 3.5-6.5 4z', 'cuirSombre', { c: [0.2, 0.13, 0.34] }),
   ],
-  r_veuveLampe: [
-    fil('M27 12c0-8 10-8 10 0', 2.200, 'argent'), gonfle(rond(32, 34, 15), 'noir', { k: 0.4 }), flamme(32, 45, 22, { eclat: 1.500, halo: 1.500 }), gonfle(rond(32, 34, 15), 'verre', { k: 0.9 }),
-    tour('M23 49h18l2 6H21z', 'argent'), tour('M25 20c0-4 3-7 7-7s7 3 7 7z', 'argent'), fil('M17.500 34c4 3.500 25 3.500 29 0', 1.500, 'argent'),
-  ],
+  r_veuveLampe: [gonfle(rond(32, 32, 20), 'noir', { k: 0.4, c: [0.1, 0.09, 0.26] }), flamme(32, 47, 28, { eclat: 1.4, halo: 1.3 }), gonfle(rond(32, 32, 20), 'verre', { k: 0.9 }), fil([rond(32, 32, 20)], 1.6, 'argent', { k: 0.8 })],
 
-  // Lila : une robe de scène, une plume, un chandelier
+  // Lila : un grand chapeau, une fraise, et une robe qui s'ouvre comme un rideau sur la nuit
   r_actriceCorps: [
     VEILLE,
-    gonfle('M21 34c-5 8-11 16-18 23 5 3 13 3.500 20 2.500z', 'violet', { c: [0.5, 0.18, 0.56], t: [['M19 41c-4 7-8.500 12.500-13 17M20.500 45c-3 6-5.500 10.500-8.500 14', 0.8]] }),
-    gonfle('M22.500 28c-.5 4-1 7-3.500 11-4 6-7 13-8 19.500 4.500 1.500 9.500 2 15.500 2s11.500-.5 16.500-2.500c-1.500-7-4.500-13.500-8-19-2-4-2.500-7-3-11z', 'violet', { c: PRUNE, t: [['M23 41c-2.500 6-4.500 12-5.500 18.500M27.500 41.500c0 6 .2 12 .7 18.500M32 41c3 6 5 12 6 18', 0.9]] }),
-    gonfle('M20 38.500c4.500 2 10.500 2 15 0l1.300 3c-5 2.500-12.500 2.500-17.500 0z', 'or', { k: 0.6 }), gonfle('M22 28h10.500l-.5 4c-3 2-6.500 2-9.500 0z', 'peau'), fil('M22.500 31.500c3 2 6.500 2 9.500 0', 1.200, 'or'),
+    gonfle('M22 30C14 37 6 47 3 58.5c4.5 2 8.5.3 11-1.2 2.5 2.5 6 2.5 9 1z', 'lie', { c: [0.3, 0.04, 0.14], t: [['M19 38C13 44 9 50 6.8 57.5M22 42c-3.5 6-6 11-7.5 16', 0.9]] }),
+    gonfle('M23 40h10.5c4 6 6.5 13 7 20.5-7 1.5-17 1.5-24 0C17 53 19.5 46 23 40z', 'nuit', { c: [0.1, 0.1, 0.28] }), etoile(27, 50, 1.7), etoile(31, 55, 1.3), etoile(25.5, 57, 1.1),
+    gonfle('M28 40c-2 7.5-6 13.5-9.5 21-3.3-.3-6-.8-8.5-1.8 1-7.5 4-14 8-19.2z', 'lie', { c: RIDEAU, t: [['M23 43c-3 6-6 11.5-8 17M19.5 43.5c-3 5-5 10-6.3 15.5', 0.9]] }), gonfle('M28 40c2 7.5 6 13.5 9.5 21 3.3-.3 6-.8 8.5-1.8-1-7.5-4-14-8-19.2z', 'lie', { c: RIDEAU, t: [['M33 43c3 6 6 11.5 8 17M36.5 43.5c3 5 5 10 6.3 15.5', 0.9]] }),
+    fil(['M10.3 58.6c2.5 1 5.3 1.5 8.3 1.8', 'M45.7 58.6c-2.5 1-5.3 1.5-8.3 1.8'], 1.9, 'or', { k: 0.8 }),
+    gonfle('M22.5 30c.3 4-.7 7.5-3 10.5 5.5 2 11.5 2 17 0C34 37.5 33 34 33.5 30z', 'lie', { c: RIDEAU, t: [['M28 32v9', 0.9]] }), gonfle('M18.7 39.5c5.5 2 13 2 18.6 0l.7 3c-6 2-14 2-20 0z', 'or', { k: 0.6 }),
   ],
   r_actriceTete: [
-    source(52, 26, 13, 14),
-    gonfle('M17 21c-1-9 4-14 10.500-14s11 4.500 10 12.500c1.500 2.500 1 5.500-.8 7 .3 3-2.200 4.500-4.200 3.500h-9.500c-2.500 1.500-5 0-4.700-3-2-1-2.500-4-1.300-6z', 'cuir', { c: ROUX, t: [['M19 22c1 1.500.5 3.500 1.500 5M36.500 20c-.5 2 .5 4-.5 6', 0.7]] }),
-    gonfle('M22.500 18.500c0-4.500 2.700-7 6.200-7s6.200 2.500 6.200 7c0 5.500-2.800 9.500-6.200 9.500s-6.200-4-6.200-9.500z', 'peau'), joues(25.500, 22.300, 6.500), yeux(26.800, 19, 4.500), fil('M27 24c1.200 1 2.700 1 3.900 0', 1.300, 'cireRouge'),
-    gonfle('M21.500 20c-1-6.500 2-10.500 7-10.500s7.500 3.500 7.500 8.500c-3-1-6-3-7.500-5.500-1.200 3.500-3.500 6-7 7.500z', 'cuir', { c: ROUX }),
+    VEILLE,
+    gonfle('M17.5 28.5c1-2 2.5-1.5 3.5-3 1.5 1 3 0 4-1 1.5 1.2 3 1.2 4.5 0 1.2 1 2.8 1.7 4.2.8 1 1.5 2.5 1.2 3.5 3 1.7 1 1.7 2.7.3 3.8-.8 2-2.5 1.5-3.5 2.7-1.5-.8-2.8 0-4 1-1.5-1.2-3.3-1.2-4.8 0-1.2-1-2.7-1.8-4-.8-1.2-1.3-3-1-3.7-2.8-1.5-1-1.5-2.8 0-3.7z', 'lin', { c: [0.78, 0.8, 1], k: 0.6, t: [['M21 26l1.5 3M25 25l.8 4M29.5 25l-.5 4M34 26l-1.5 3M37 29l-3 1M18 29l3 1M20.5 34l2-2.5M25 35.5l.5-3M30 35.5l-.5-3M35 34.5l-2-2.5', 0.7]] }),
+    gonfle('M22 18h13v8c-1 2.5-3.5 3.5-6.5 3.5S23 28.5 22 26z', 'noir', { c: TENEBRES, k: 0.4 }),
   ],
   r_actriceCoiffe: [
-    source(52, 24, 13, 14),
-    gonfle('M20 6C12 0 4 2.500 1.500 10.500c3-1.500 5.500-1.500 7.500-.5-2.500 1.500-4 3.500-4.500 6 5-3 10.500-3.500 15.500-2z', 'lin', { t: [['M18.500 8.500c-5-3-10-2.500-14 1', 0.7]] }),
-    gonfle('M9 14.500c.5-3 4.500-3.500 8-3 7 .8 13.500-.6 19.500-4 3-1.300 5.500-.5 5.200 2-.8 3.500-7.200 6-15 7s-18 2-17.700-2z', 'violet', { c: [0.46, 0.16, 0.54], k: 0.6 }),
-    tour('M18.500 3.500c4.500-3 10.500-3.500 15-1.500l2.200 7.500c-4.700 3-12 4-17 2.500z', 'violet', { c: [0.46, 0.16, 0.54] }), tour('M18.300 8.300c5.200 1.300 11.300.6 16.300-2l1 3.500c-4.700 2.800-12 3.700-17 2.300z', 'or'),
+    VEILLE,
+    gonfle('M19 10C12 1.8 3.5 4 2.8 13.5c2.7-1.7 4.7-1.7 6.9-.8-2.7 1.8-3.5 4-3.5 6.8 5-3.5 10-4.5 15-3.6z', 'lin', { c: [0.82, 0.83, 1], t: [['M18 12C12.5 7.5 7 8 4.3 12M17 15c-3.5-.8-7 .6-9.3 3.5', 0.8]] }),
+    gonfle('M7.5 21c0-4 5.5-5 11-4.5 8 1 14-1.5 19.5-6 3-2 6-1 6 2-.5 5-8 9.5-16.2 11.5S8 26 7.5 21z', 'lie', { c: RIDEAU, k: 0.6 }),
+    tour('M18 7.5c4-4 11.5-5 17-2.5l1.5 8.5c-5 4-13 6-18 4.5z', 'lie', { c: RIDEAU }), tour('M18.2 12.7c6 1.5 12.3 0 17.8-3.5l.6 4.3c-5 4-13.3 6-18.1 4.5z', 'or'),
   ],
-  r_actriceBras: [
-    VEILLE, gonfle('M29 28.500c5 .5 10 2.500 14 6.500l-2.500 4.500c-5.500-1-10-3-13-6.500z', 'peau'), gonfle('M34 30.500l8.500 4-2.500 5.500-8-4z', 'lin'), gonfle(rond(43, 37.500, 2.900), 'lin'),
-  ],
+  r_actriceBras: [VEILLE, gonfle('M31.5 34.5c5-1 9.5-1.5 14-.5l-.5 5.5c-5 .5-9.5.3-13.5-.7z', 'lie', { c: RIDEAU }), gonfle('M42.5 33.2l4.5.4-.3 6-4.7.2z', 'or', { k: 0.6 }), poing(49, 36.5, [0.82, 0.83, 1], 'lin')],
   r_actriceLampe: [
     fil('M32 58V24', 3.200, 'or'), fil('M15 26c0 11 7 13 17 13s17-2 17-13', 2.800, 'or', { k: 1 }), tour('M25 54h14l3 5H22z', 'or'), gonfle(rond(32, 40, 3.600), 'or', { k: 1 }),
     ...bougie(15, 13, 26, 6, 13), ...bougie(49, 13, 26, 6, 13), ...bougie(32, 9, 25, 6.500, 14), tour('M11 24.500h8l-1.500 3.500h-5zM45 24.500h8l-1.500 3.500h-5zM28 24h8l-1.500 3.500h-5z', 'or'),
   ],
 
-  // Jules : un haut col, des lunettes rondes, sa lunette dans le dos
+  // Jules : il porte le visage du soleil qu'il attend. Les rayons sont à part, derrière : ils frémissent
   r_astronomeCorps: [
     VEILLE,
-    fil('M7 44L22 17', 6.500, 'laiton', { k: 1 }), fil('M4.500 48.500L8 42', 8, 'laiton', { k: 1 }), fil('M13.500 32.500l2.500-4.500', 7.600, 'cuivre', { k: 1 }),
-    gonfle('M20.500 27C16 35 13 46 11.500 57c3-1.500 5-1.500 7.300-.3 2 1.700 4.200 1.700 6.200.3 2.500 1.500 4.500 1.500 6.800 0 2.500 1.300 4.500 1 6.700-.5C40.500 46 37.500 35 33 27z', 'bleu', { c: SARCELLE, t: [['M22.500 32c-2 8-3.500 16-4.300 24M31.500 32c2 8 3.500 15.500 4.500 23.500', 0.9]] }),
-    fil('M27.200 30v26', 1, 'noir', { k: 0.3 }), gonfle([rond(29.500, 36, 1.300), rond(29.900, 42, 1.300), rond(30.300, 48, 1.300)], 'or', { k: 1 }), fil('M20 30.500L36 47', 2.200, 'cuirSombre'),
+    gonfle('M20.5 30C16 38 12.5 48 11 58c3-1.5 5-1.5 7.3-.3 2 1.7 4.2 1.7 6.2.3 2.5 1.5 4.5 1.5 6.8 0 2.5 1.3 5 1 7.7-.5C41.5 48 38.5 38 34.5 30z', 'bleu', { c: PETROLE, t: [['M22 42c-1.5 5-2.8 10-3.3 14.5M33.5 42c1.5 5 2.8 9.5 3.5 14.5', 0.9]] }),
+    gonfle([rond(24.7, 42, 1.3), rond(24.4, 47.5, 1.3), rond(24.1, 53, 1.3), rond(31, 42, 1.3), rond(31.5, 47.5, 1.3), rond(32, 53, 1.3)], 'or', { k: 1 }),
+    gonfle('M15.5 32c3.5-3 8-4 12.3-4S36.5 29 40 32c.5 2.5 0 4.5-1.5 6.3-6.5 3-14.5 3-21 0-1.7-1.8-2.3-3.8-2-6.3z', 'bleu', { c: [0.1, 0.42, 0.6], t: [['M20 35.5c4 2.3 11.5 2.3 15.5 0', 0.8]] }),
+  ],
+  r_astronomeRayons: [
+    VEILLE,
+    gonfle(HUIT.map((a) => rayon(a, 8.5, a === 180 ? 14 : 17.6, 2.6)), 'or', { k: 0.8, c: [1, 0.72, 0.26] }), gonfle(HUIT.map((a) => flammeche(a + 22.5, 8.5, 15.5, 1.9)), 'laiton', { k: 0.8, c: BRAISE }),
   ],
   r_astronomeTete: [
-    source(52, 26, 13, 14),
-    gonfle('M19.500 19c0-7 3.500-11 8.500-11s9 4 9 11c0 6-3.500 10-9 10s-8.500-4-8.500-10z', 'peau', { c: [0.9, 0.66, 0.5] }), yeux(26, 19.300, 6.200),
-    fil([rond(26, 19.300, 3), rond(32.500, 19.300, 3)], 1.200, 'or', { k: 0.8 }), gonfle([rond(26, 19.300, 2.500), rond(32.500, 19.300, 2.500)], 'verre', { k: 0.5 }), fil('M20 18.500l3 .6', 1, 'or'),
-    gonfle('M29.300 23.300c-2.500-1-5 .2-6.500 2.400 2.500.7 5 .5 6.500-.9 1.500 1.400 4 1.600 6.500.9-1.500-2.200-4-3.400-6.500-2.400z', 'lin', { c: [0.86, 0.9, 1] }), fil(['M23.200 15.400l4.300-.6', 'M30.800 14.800l4.300.6'], 1.700, 'lin', { c: [0.86, 0.9, 1] }),
-    gonfle('M18.500 24.500l7 6.500 3 3-8-.5c-2-2.500-2.700-5.500-2-9zM37.500 24.500l-6 6-3 3.500 7-.5c2-2.500 2.700-5.500 2-9z', 'lin', { k: 0.4 }),
+    VEILLE,
+    tour(rond(27.7, 20.8, 10.3), 'laiton', { k: 0.5, c: BRAISE }), tour(rond(27.7, 20.8, 9), 'or', { k: 0.45 }),
+    // deux fentes, où brille une étoile
+    gonfle(['M20.8 20.3c1.5-2.4 4.3-2.4 5.7 0-1.4 1.9-4.2 1.9-5.7 0z', 'M28.9 20.3c1.4-2.4 4.2-2.4 5.7 0-1.5 1.9-4.3 1.9-5.7 0z'], 'noir', { c: TENEBRES, k: 0.3, sansOmbre: true }), etoile(23.7, 20, 1.5, [0.8, 0.92, 1]), etoile(31.7, 20, 1.5, [0.8, 0.92, 1]),
+    fil(['M20.2 17.8c1.6-1.3 4.3-1.6 6.3-.5', 'M35.2 17.8c-1.6-1.3-4.3-1.6-6.3-.5'], 1, 'cuirSombre', { c: [0.36, 0.17, 0.06], k: 0.5, sansOmbre: true }),
+    gonfle('M27.7 18.5l1.5 5.5c-.9.9-2.1.9-3 0z', 'or', { k: 1 }), fil('M25.7 27.1h4', 1.1, 'cuirSombre', { c: [0.36, 0.17, 0.06], k: 0.5, sansOmbre: true }),
   ],
-  r_astronomeCoiffe: [
-    source(52, 24, 13, 14),
-    gonfle('M37.500 13.500l3-2.500-3.800-.6 1.500-4-4.200 1L32.500 3l-3.500 2.700L25 2.500l-1.800 4L18 5.500l.7 4.300-4.700 1.700 3 3-3.500 3.500 3.700 1.200-1.200 4 3.700-1.200c.8-4 2.800-7 5.300-9 4 1.300 8.500 1.500 12.500.5z', 'lin', { c: [0.86, 0.9, 1], t: [['M20 12.500c1.500-2.500 4-4 7-4M31.500 7c1.500.8 2.500 2 3 3.500', 0.7]] }),
-  ],
-  r_astronomeBras: [
-    VEILLE, gonfle('M29 28c6 .5 10.500 2.500 14 6l-3 5.500c-5.500-1.500-9.500-4-12.500-7.500z', 'bleu', { c: SARCELLE, t: [['M32.500 31c3 1 5.500 2.300 7.500 4.300', 0.7]] }), gonfle(rond(43, 36.500, 3), 'cuirSombre', { c: [0.4, 0.24, 0.2] }),
-  ],
+  r_astronomeBras: [VEILLE, gonfle('M31.5 36c5.5 0 10 1.5 14 4.5l-2.5 5c-5.5-.8-10-2.5-13-5.5z', 'bleu', { c: PETROLE, t: [['M35 38.3c3 .4 5.5 1.5 7.5 3', 0.7]] }), poing(46, 42.5)],
   r_astronomeLampe: [
     fil('M27 9c0-7 10-7 10 0', 2.200, 'laiton'), gonfle(rond(32, 34, 17), 'emailBleu', { k: 0.4 }), etoile(32, 34, 15, AMBRE), source(32, 34, 10, 2), gonfle(rond(32, 34, 17), 'verre', { k: 0.9 }),
     fil([rond(32, 34, 17)], 2, 'laiton', { k: 1 }), fil('M15 34c5 6 29 6 34 0', 1.500, 'laiton'), tour('M26 12h12l2 6H24z', 'laiton'), tour('M26 50h12l3 6H23z', 'laiton'),
@@ -630,55 +645,44 @@ export const HABITANTS = {
 Object.assign(RUE, HABITANTS);
 
 // ───────────────────────── ce qu'une nuit à but met dans la rue ─────────────────────────
-const CHEMISE = [0.88, 0.9, 1];
-const MIEL = [0.72, 0.4, 0.16];
+const COUVERTURE = [0.2, 0.27, 0.72];
+const ETOFFE = [1, 0.84, 0.5];
 const PIE = [0.09, 0.1, 0.2];
 const TERRE = [0.78, 0.42, 0.27];
-/** Le visage de Lou, sans ses yeux : elle marche en dormant, puis se réveille. */
-const visageDeLou = [
-  source(56, 30, 13, 15),
-  gonfle('M15 24.500C15 14 20 9 28 9s13.500 5 13.500 14.500c0 5 .5 9-1.500 13-3 2-6 1.500-8 0h-9c-2 1.500-5 2-7.500 0-1.500-4-.5-7.500-.5-12z', 'cuir', { c: MIEL, t: [['M18 22c-.5 5 0 9-.5 13M38.500 22c.8 5 .3 9 .8 13', 0.8]] }),
-  gonfle('M19 24.500c0-7 4.500-10.500 10-10.500s10 3.500 10 10.500c0 7.500-4.500 12-10 12s-10-4.500-10-12z', 'peau', { c: [0.96, 0.76, 0.62] }), joues(24.500, 30, 9.500),
-  gonfle('M18.500 25c-1-8 4-13 11-13 6.500 0 10.500 4.500 9.500 12-3-1.500-5-3.500-6.500-6.500-2.500 4-7 6.500-14 7.500z', 'cuir', { c: MIEL, t: [['M23 21c2.500-1.200 4.500-3 6-5', 0.7]] }),
+const PAPIER_PLI = 'M15.500 23c10 3 23 3 33 0M13 33c11 3.500 27 3.500 38 0M15.500 43c10 3 23 3 33 0M32 13v40M22 15c-5 11-5 25 0 36M42 15c5 11 5 25 0 36';
+/** Sa couverture, remontée sur la tête. Ce qu'on voit au fond change quand elle se réveille. */
+const capucheDeLou = [
+  source(52, 36, 13, 15),
+  gonfle('M27.5 7C18.5 7 13.5 14 13.5 23c0 5 .8 9 3.5 12.5 6.5 2.7 15.5 2.7 22 0C41.5 32 42 28 42 23 42 14 36.5 7 27.5 7z', 'nuit', { c: COUVERTURE, t: [['M18.5 14.5c-1.7 3.5-2.2 8-1.5 12.5M23 10c2.5-1.2 6-1.3 8.5-.4', 0.9]] }),
+  gonfle('M29.5 13.5c-5.5 0-9.2 3.7-8.8 9.3.4 5 3.8 9.2 8.8 12.2 5-3 8.4-7.2 8.8-12.2.4-5.6-3.3-9.3-8.8-9.3z', 'noir', { c: TENEBRES, k: 0.25 }), fil('M29.5 13.5c-5.5 0-9.2 3.7-8.8 9.3.4 5 3.8 9.2 8.8 12.2 5-3 8.4-7.2 8.8-12.2.4-5.6-3.3-9.3-8.8-9.3z', 1.7, 'nuit', { c: [0.36, 0.45, 0.95] }),
 ];
+const etoilesDeLou = [etoile(18.5, 31, 1.5, ETOFFE), etoile(37.5, 11.5, 1.3, ETOFFE)];
 export const DE_LA_NUIT = {
-  // Lou : une chemise de nuit, un bonnet, et un lampion au bout d'un bâton. Ses pieds sont en (27, 61)
+  // Lou : une chemise de nuit, sa couverture sur la tête, et un lampion au bout d'un bâton. Ses pieds sont en (27, 61)
   r_louPied: [gonfle('M18 53h6v4c3 .3 4.500 1.500 4.500 4H18z', 'peau', { c: [0.96, 0.74, 0.6] })],
   r_louCorps: [
-    source(56, 34, 13, 15),
-    gonfle('M22 35c-4 6-8 13-10.500 21.500 2.500-.8 4-.6 5.500.8 2-1.300 4-1.200 5.500.4 2-1.500 4-1.500 6 0 1.800-1.500 3.800-1.500 5.500-.2 1.700-1.300 3.600-1.300 5.500 0C38.500 49 36 41 33 35z', 'lin', { c: CHEMISE, t: [['M23.500 40c-2 5-3.500 10-4.500 15M27.500 40c0 5-.3 10-.8 15.500M31.500 40c1.500 5 2.500 10 3 15', 0.8]] }),
-    gonfle('M20.500 36.500c4 2.500 10 2.500 14.500 0l-.8-3.500h-13z', 'lin', { c: [0.7, 0.76, 1], k: 0.6 }),
+    source(52, 36, 13, 15),
+    gonfle('M23.5 32c-2.5 8-4 16-4.5 25.5 2-1.2 3.8-1 5.3.4 1.7-1.4 3.7-1.4 5.4 0 1.7-1.4 3.7-1.4 5.3 0 1.3-1.1 2.7-1.3 4-.6C38.5 48 37 40 34.5 32z', 'lin', { c: [0.72, 0.8, 1], t: [['M26.5 40c-.7 5.5-1.2 10-1.5 15M31.5 40c.5 5.5 1 10 1.7 15', 0.8]] }),
   ],
-  r_louTete: [
-    ...visageDeLou,
-    // paupières closes, bouche entrouverte
-    fil(['M23.500 26c1.300 1.700 3.500 1.700 4.800 0', 'M31.500 26c1.300 1.700 3.500 1.700 4.800 0'], 1.300, 'noir', { c: OEIL, k: 0.4, sansOmbre: true }), gonfle(rond(30, 32, 1.100), 'lie', { k: 0.4, sansOmbre: true }),
+  r_louCouverture: [
+    source(52, 36, 13, 15),
+    gonfle('M18 26C13 35 7 47 2.5 57.5c4 3 8.5 2 11.5-.2 2 1.8 4.7 1.9 7 .4 1-8 3-15.5 7-23.7z', 'nuit', { c: COUVERTURE, t: [['M18 38c-3.5 6-6.8 12-9.5 18M22 41c-2.2 5.5-4 10-5.2 14.5', 0.9]] }),
+    gonfle('M30.5 32c3 7 4.7 15.5 5.3 25.5 2 .9 4 .8 5.7-.3C41 46 39.5 35 35 26z', 'nuit', { c: COUVERTURE, t: [['M36 38c1.5 6 2.3 12 2.5 17', 0.8]] }),
+    etoile(13, 51, 1.9, ETOFFE), etoile(19.7, 44, 1.4, ETOFFE), etoile(38.3, 48, 1.4, ETOFFE), etoile(7.5, 56, 1.2, ETOFFE),
   ],
-  r_louEveil: [
-    ...visageDeLou,
-    gonfle([rond(25.800, 26, 1.700), rond(34, 26, 1.700)], 'noir', { c: OEIL, k: 0.4, sansOmbre: true }), clarte([rond(26.400, 25.300, 0.550), rond(34.600, 25.300, 0.550)], [1, 1, 1]), fil('M27.500 31c1.500 1.800 4 1.800 5.500 0', 1.200, 'lie', { sansOmbre: true }),
-  ],
-  r_louBonnet: [
-    source(56, 26, 13, 15),
-    gonfle('M16.500 19C15 9 21 4 28 4c4 0 6 1 7.500 3-6-1-9 0-11 3.500-3 5-7 9-14 13.500-2-3 2-6 6-5z', 'bleu', { c: [0.36, 0.46, 0.95], t: [['M20 9.500c2.500 1.500 4 3.500 4.500 6M27 5c1 1.500 1.500 3 1.300 5M13.500 19.500c1.500.6 2.500 1.500 3 2.800', 0.9]] }),
-    gonfle('M16 20.500C17 11 21 5 29 5c7.500 0 12 5 12.500 14-7.500-3.500-17-3-25.500 1.500z', 'bleu', { c: [0.36, 0.46, 0.95], t: [['M20 12c5-3.500 14-4 19.500-.5M24 7c3.500-1.500 7.500-1.500 11 0', 1]] }),
-    fil('M16 20.500c8-4.500 17.500-5 25.500-1.500', 3.600, 'lin', { c: CHEMISE, k: 0.8 }),
-  ],
-  r_louPompon: [gonfle(rond(32, 32, 10), 'lin', { c: CHEMISE, k: 0.9, t: [['M26 28l12 8M26 36l12-8M32 24v16', 1]] })],
-  r_louBras: [
-    source(56, 34, 13, 15),
-    fil('M41 41L56 27', 2, 'bois', { k: 1 }),
-    gonfle('M27 35.500c6-1.500 11-1 16 .5l-1 6.500c-5-.3-10-.3-14.500-1z', 'lin', { c: CHEMISE, t: [['M32 37.500c3-.3 6 0 9 .6', 0.7]] }), gonfle(rond(44, 39, 3), 'peau', { c: [0.96, 0.76, 0.62] }),
-  ],
+  // tout au fond, deux paupières closes ; puis deux yeux grands ouverts
+  r_louTete: [...capucheDeLou, lueur(['M24.3 23.3c1 1.5 3 1.5 4 0', 'M31.7 23.3c1 1.5 3 1.5 4 0'], 0.9, [1, 0.78, 0.45], { o: 0.9 }), ...etoilesDeLou],
+  r_louEveil: [...capucheDeLou, clarte([ovale(26.3, 22.8, 1.55, 2.1), ovale(33.7, 22.8, 1.55, 2.1)], [1, 0.84, 0.5]), ...etoilesDeLou],
+  r_louBras: [source(52, 36, 13, 15), fil('M42 45L55.5 23.5', 1.8, 'bois', { k: 1 }), gonfle('M30 37c5.5-.5 10 .5 14.5 2.5l-1.5 5.5c-5-.8-9.5-1.5-13.5-3z', 'nuit', { c: [0.24, 0.32, 0.8] }), poing(44.5, 42, [0.86, 0.6, 0.48], 'peau')],
   r_louLampion: [
     fil('M32 6v8', 1.600, 'noir'), source(32, 34, 9, 16),
-    gonfle('M32 13c12 0 19 9 19 20s-7 20-19 20-19-9-19-20 7-20 19-20z', 'ambre', { k: 0.7, c: [1, 0.66, 0.24], t: [['M15.500 23c10 3 23 3 33 0M13 33c11 3.500 27 3.500 38 0M15.500 43c10 3 23 3 33 0M32 13v40M22 15c-5 11-5 25 0 36M42 15c5 11 5 25 0 36', 0.9]] }),
+    gonfle('M32 13c12 0 19 9 19 20s-7 20-19 20-19-9-19-20 7-20 19-20z', 'ambre', { k: 0.7, c: [1, 0.66, 0.24], t: [[PAPIER_PLI, 0.9]] }),
     clarte('M32 21c5 5 7 9 7 14 0 6-3 10-7 10s-7-4-7-10c0-5 2-9 7-14z', [1, 0.8, 0.42], { o: 0.85 }),
     tour('M25 11h14l1.500 4h-17z', 'boisSombre'), tour('M25 51h14l-1.500 4.500h-11z', 'boisSombre'), fil('M32 55.500v6', 2.400, 'lie'),
   ],
   r_louLampionEteint: [
     fil('M32 6v8', 1.600, 'noir'),
-    gonfle('M32 13c12 0 19 9 19 20s-7 20-19 20-19-9-19-20 7-20 19-20z', 'papier', { k: 0.7, c: [0.4, 0.38, 0.52], t: [['M15.500 23c10 3 23 3 33 0M13 33c11 3.500 27 3.500 38 0M15.500 43c10 3 23 3 33 0M32 13v40M22 15c-5 11-5 25 0 36M42 15c5 11 5 25 0 36', 0.9]] }),
+    gonfle('M32 13c12 0 19 9 19 20s-7 20-19 20-19-9-19-20 7-20 19-20z', 'papier', { k: 0.7, c: [0.4, 0.38, 0.52], t: [[PAPIER_PLI, 0.9]] }),
     tour('M25 11h14l1.500 4h-17z', 'boisSombre'), tour('M25 51h14l-1.500 4.500h-11z', 'boisSombre'), fil('M32 55.500v6', 2.400, 'lie'),
   ],
   // sa porte : close, puis ouverte sur la lumière
@@ -813,24 +817,26 @@ const SAVOIRS = {
 // ───────────────────────── les portraits : les mêmes morceaux que dans la rue, vus de près ─────────────────────────
 /** Regarde des pièces de plus près : `k` fois plus grand, puis décalé de (x, y). */
 const deplacer = (pieces, k, x, y) => pieces.filter((p) => !p.source).map((p) => ({ ...p, vue: p.vue ? [p.vue[0] * k, p.vue[1] * k + x, p.vue[2] * k + y] : [k, x, y] }));
-const buste = (corps, tete, coiffe, bras, lampe, [lx, ly, l]) => [
+/** Un buste : les morceaux du fond, sa lampe, puis ceux qui passent devant elle. `vue` : d'assez près pour le reconnaître, d'assez loin pour voir sa lampe. */
+const buste = (dessous, lampe, [lx, ly, l], devant, vue = [1.260, -6, 1.500]) => [
   source(54, 30, 14, 14),
-  ...deplacer([...RUE[corps], ...RUE[tete], ...RUE[coiffe], ...deplacer(RUE[lampe], l / 64, lx - l / 2, ly - l / 2), ...RUE[bras]], 1.260, -6, 1.500),
+  ...deplacer([...dessous.flatMap((m) => RUE[m]), ...deplacer(RUE[lampe], l / 64, lx - l / 2, ly - l / 2), ...devant.flatMap((m) => RUE[m])], ...vue),
 ];
 /** Où est la lampe de chacun, comme dans `lampiste.ts`. */
+const portrait = (id, dessous, lampe, vue) => buste(dessous.map((m) => `r_${id}${m}`), `r_${id}Lampe`, lampe, [`r_${id}Bras`], vue);
 const PORTRAITS = {
-  p_noctambre: buste('r_manteau', 'r_tete', 'r_chapeau', 'r_bras', 'r_lampe', [45, 47, 19]),
-  p_ciriere: buste('r_ciriereCorps', 'r_ciriereTete', 'r_ciriereCoiffe', 'r_ciriereBras', 'r_ciriereLampe', [45, 30.500, 18]),
-  p_fondeur: buste('r_fondeurCorps', 'r_fondeurTete', 'r_fondeurCoiffe', 'r_fondeurBras', 'r_fondeurLampe', [46.500, 48.500, 21]),
-  p_veuve: buste('r_veuveCorps', 'r_veuveTete', 'r_veuveCoiffe', 'r_veuveBras', 'r_veuveLampe', [44.500, 45, 17]),
-  p_actrice: buste('r_actriceCorps', 'r_actriceTete', 'r_actriceCoiffe', 'r_actriceBras', 'r_actriceLampe', [45, 28, 19]),
-  p_astronome: buste('r_astronomeCorps', 'r_astronomeTete', 'r_astronomeCoiffe', 'r_astronomeBras', 'r_astronomeLampe', [44.500, 45, 18]),
+  p_noctambre: buste(['r_manteau', 'r_tete', 'r_chapeau'], 'r_lampe', [45, 47, 19], ['r_bras']),
+  p_ciriere: portrait('ciriere', ['Dos', 'Corps', 'Tete', 'Tresse'], [50.200, 29.700, 24.300], [1.080, -2.500, 2]),
+  p_fondeur: portrait('fondeur', ['Corps', 'Tete', 'Coiffe'], [50.300, 50.400, 23.500], [1.120, -3, 0]),
+  p_veuve: portrait('veuve', ['Corps', 'Tete', 'Coiffe'], [51.500, 26, 20], [1.120, -4, 1.500]),
+  p_actrice: portrait('actrice', ['Corps', 'Tete', 'Coiffe'], [49.700, 29.500, 25], [1.080, -2.500, 1]),
+  p_astronome: portrait('astronome', ['Corps', 'Rayons', 'Tete'], [47.500, 51, 19], [1.200, -3, -0.500]),
 };
 
 /** Ce qu'une nuit demande : Lou, la Grande Lampe, une pie qui tient une flamme. La ronde a déjà son image : une lampe. */
 const TETE_DE_LAMPE = COMPTES.u_lampe.slice(2);
 const BUTS = {
-  b_escorte: buste('r_louCorps', 'r_louTete', 'r_louBonnet', 'r_louBras', 'r_louLampion', [45, 40, 27]),
+  b_escorte: buste(['r_louCorps', 'r_louCouverture', 'r_louTete', 'r_louBras'], 'r_louLampion', [54.200, 34.500, 23], [], [1.120, -5.500, -3]),
   b_siege: [
     fil('M32 57V26', 5, 'fonte', { k: 1 }), fil(['M32 45C19 47 11 43 10.500 34', 'M32 45C45 47 53 43 53.500 34'], 3.400, 'fonte', { k: 1 }), gonfle(rond(32, 45, 4), 'laiton', { k: 1 }), tour('M22 53h20l5 8H17z', 'fonte'),
     ...deplacer(TETE_DE_LAMPE, 0.500, -5.500, 12), ...deplacer(TETE_DE_LAMPE, 0.500, 37.500, 12), ...deplacer(TETE_DE_LAMPE, 0.660, 10.900, -1.500),

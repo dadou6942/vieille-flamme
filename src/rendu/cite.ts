@@ -5,7 +5,7 @@ import { Alea } from '../moteur/alea';
 import { borner, melanger } from '../moteur/geometrie';
 import type { Panorama } from './gl/moteur';
 import { PinceauGL } from './gl/pinceau';
-import { dessinerLampiste, lanterne, type Pose } from './lampiste';
+import { dessinerLampiste, flammesDe, lanterne, type Pose } from './lampiste';
 import { calque, ENCRE, lueur, type Calque, type Pinceau } from './outils';
 
 const T = Math.PI * 2;
@@ -1119,6 +1119,7 @@ export class VueCite {
     if (!libre) {
       this.feu(c, lp.x, lp.y, 34 + Math.sin(this.horloge * 9) * 1.2, 0.55);
       this.feu(c, lp.x - 10, 2, 52, 0.3);
+      flammesDe(pose, (x, y) => this.feu(c, x, y, 11 + Math.sin(this.horloge * 9 + x) * 0.8, 0.5));
     }
     c.restore();
     c.globalAlpha = 1;

@@ -46,13 +46,14 @@ export interface PoseLou {
 }
 
 const KL = 0.66;
-const LAMPION = 23;
-const BATON = { x: (56 - 27) * KL, y: (27 - 61) * KL };
+const LAMPION = 21.5 * KL;
+/** Le bout de son bâton, où pend le lampion. */
+const BATON = { x: (54.2 - 27) * KL, y: (24.7 - 61) * KL };
 
 /** Où brûle son lampion, depuis ses pieds. */
 export const lampion = (p: PoseLou): { x: number; y: number } => ({ x: BATON.x * p.volte + Math.sin(p.balancier) * 3 * p.sens, y: BATON.y + LAMPION * 0.45 });
 
-/** Lou, en chemise de nuit : les deux bras devant elle, comme tous ceux qui marchent en dormant. */
+/** Lou, en chemise de nuit, sa couverture sur la tête : tout au fond, deux paupières closes. */
 export function dessinerLou(c: Pinceau, p: PoseLou): void {
   const pas = Math.sin(p.marche) * p.allure;
   const leve = Math.cos(p.marche) * p.allure;
@@ -65,18 +66,17 @@ export function dessinerLou(c: Pinceau, p: PoseLou): void {
   poser('louPied', 21, 54, 5.5 - pas * 4.6, 0.4 - Math.max(0, -leve) * 2.6, leve * 0.3);
   poser('louPied', 21, 54, 0.6 + pas * 4.6, 0.4 - Math.max(0, leve) * 2.6, -leve * 0.3);
   c.rotate(penche);
-  // le pompon suit, un temps en retard
-  poser('louPompon', 32, 32, (12.5 - 32) * KL - 2.6 * p.allure + Math.sin(p.balancier - 0.8) * 1.4, (24 - 32) * KL - haut - Math.abs(Math.cos(p.marche - 0.9)) * 2 * p.allure, 0, 0.3, 0.3);
   poser('louCorps', 27.5, 35, 0, -haut, pas * 0.05, 1 + Math.abs(pas) * 0.05, 1);
-  poser(p.eveil ? 'louEveil' : 'louTete', 28, 36, 0, -haut, p.eveil ? 0 : -0.05 + berce * 0.05);
-  poser('louBonnet', 28, 20, 0, -haut - Math.abs(Math.cos(p.marche - 0.7)) * 0.9 * p.allure, p.eveil ? 0 : -0.05 + berce * 0.05);
-  const bras = p.eteint ? 0.34 : 0.03 * Math.sin(p.souffle * 2.3) + pas * 0.05;
+  // sa couverture traîne derrière elle, un temps en retard ; elle s'envole un peu quand elle court
+  poser('louCouverture', 27.5, 30, 0, -haut, (p.eveil ? 0.13 : 0.05) * p.allure + Math.sin(p.marche - 0.8) * 0.05 * p.allure + berce * 0.015, 1 + Math.abs(pas) * 0.05, 1);
+  poser(p.eveil ? 'louEveil' : 'louTete', 28, 36, 0, -haut, p.eveil ? 0 : berce * 0.05);
+  // le lampion pend devant son bâton ; éteint, il baisse avec le bras
+  poser('louBras', 28, 39, 0, -haut * 0.7, p.eteint ? 0.34 : 0.03 * Math.sin(p.souffle * 2.3) + pas * 0.05);
   c.save();
   c.translate(BATON.x, BATON.y - haut * 0.7 + (p.eteint ? 7 : 0));
   c.rotate(-Math.sin(p.balancier) * 0.3 * Math.sign(p.volte || 1) * Math.sign(p.sens));
   poserMorceau(c, p.eteint ? 'louLampionEteint' : 'louLampion', -LAMPION / 2, -LAMPION * 0.09, LAMPION);
   c.restore();
-  poser('louBras', 28, 39, 0, -haut * 0.7, bras);
   c.restore();
 }
 
@@ -411,8 +411,8 @@ export class VueBut {
       const { flamme } = b.garde;
       if (flamme > 0 && b.etape !== 'rentree') {
         const vif = (0.5 + 0.5 * flamme) * (flamme < 0.35 ? 0.75 + 0.25 * Math.sin(t * 23) : 1);
-        poser(x + l.x, y + l.y, 34 + Math.sin(t * 11) * 1.5, 0.75 * vif, false);
-        poser(x + l.x, y + l.y, 13, vif, false);
+        poser(x + l.x, y + l.y, 32 + Math.sin(t * 11) * 1.5, 0.6 * vif, false);
+        poser(x + l.x, y + l.y, 9, 0.7 * vif, false);
       }
       const { x: mx, y: my } = b.maison;
       const ouverte = b.etape === 'porte' || b.etape === 'rentree';
@@ -467,8 +467,9 @@ export class VueBut {
       const a = Math.atan2(q.y - ay, q.x - ax);
       ax = q.x;
       ay = q.y;
-      // déjà franchis, ou sous les bottes de qui l'accompagne
-      if (Math.hypot(q.x - x, q.y - y) < 15 || (Math.abs(q.x - jx) < 17 && q.y > jy - 46 && q.y < jy + 5)) return;
+      // déjà franchis, ou cachés : derrière elle et son lampion, sous les bottes de qui l'accompagne
+      const cache = (px: number, py: number, l: number, h: number): boolean => Math.abs(q.x - px) < l && q.y > py - h && q.y < py + 5;
+      if (Math.hypot(q.x - x, q.y - y) < 15 || cache(x, y, 28, 36) || cache(jx, jy, 17, 46)) return;
       const s = i % 2 ? 1 : -1;
       const onde = 0.5 + 0.5 * Math.cos((i / 7 - t * 0.9) * T);
       const k = Math.cos(a);
@@ -511,7 +512,7 @@ export class VueBut {
         c.stroke();
         c.setLineDash([]);
       }
-      // au-dessus de son bonnet : sous ses pieds, on la prendrait pour la vie du Lampiste
+      // au-dessus de sa tête : sous ses pieds, on la prendrait pour la vie du Lampiste
       if (b.garde.flamme > 0 && b.garde.flamme < 0.995 && b.etape !== 'porte' && b.etape !== 'rentree') jauge(c, x, y - 53, 36, b.garde.flamme, this.alarme);
     } else if (b instanceof Siege) {
       const { x, y, flamme } = b.garde;

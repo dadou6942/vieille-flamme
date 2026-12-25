@@ -40,7 +40,7 @@ export const PLACE: Quartier = {
   reverberes: [
     { x: 510, y: 1980, nom: 'Alice sort de sa boutique', murmure: '« J’en avais gardé une pour moi. Je l’ai allumée toute seule. »', fiole: { x: 572, y: 2020 } },
     { x: 2090, y: 1960, nom: 'Hugo sort de la forge', murmure: '« Elle pèse, cette lampe. C’est bien. On sait qu’on la tient. »', fiole: { x: 2030, y: 2004 } },
-    { x: 2160, y: 1060, nom: 'Rose sort de chez elle', murmure: '« C’était sa lanterne de rechange. Je sais la tenir. »', fiole: { x: 2100, y: 1106 } },
+    { x: 2160, y: 1060, nom: 'Rose sort de chez elle', murmure: '« C’était sa flamme de rechange. Elle me suit toute seule. »', fiole: { x: 2100, y: 1106 } },
     { x: 430, y: 1060, nom: 'Lila sort du petit théâtre', murmure: '« Par la grande porte. Pour une fois que la rue est éclairée. »', fiole: { x: 490, y: 1106 } },
     { x: 1300, y: 420, nom: 'Jules descend de l’observatoire', murmure: '« Je ne devrais pas quitter mon poste. Mais il faut bien vérifier. »', fiole: { x: 1360, y: 466 } },
   ],

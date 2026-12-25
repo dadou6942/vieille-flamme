@@ -63,22 +63,30 @@ const fenetre = (corps: string, feu: string): string =>
   <path d="M36 3v85M6 46h60" stroke="#120d14" stroke-width="2" opacity="0.8"/><path d="M6 88V36C6 16 20 5 36 3c16 2 30 13 30 33v52z" fill="none" stroke="#0a0d1a" stroke-width="5"/>
   <path d="M6 88V36C6 16 20 5 36 3c16 2 30 13 30 33v52z" fill="none" stroke="#5f77b8" stroke-width="1.4"/><path d="M1 89h70" stroke="#5f77b8" stroke-width="3"/></svg>`;
 const N = 'fill="#0d0b14"';
+/** Un pli, une couture : la lumière de la pièce passe au travers. */
+const pli = (d: string, l = 1.3): string => `<path d="${d}" stroke="#7a4524" stroke-width="${l}" fill="none"/>`;
+/** Une flamme, posée en (x, y), haute de h. */
+const flammeche = (x: number, y: number, h: number): string => `<path d="M${x} ${y}c${-h * 0.34} ${-h * 0.2} ${-h * 0.26} ${-h * 0.6} 0 ${-h} ${h * 0.26} ${h * 0.4} ${h * 0.34} ${h * 0.8} 0 ${h}z" fill="#fff6dc"/>`;
+const CIRE = 'fill="#f7e3bd"';
 export const PORTRAITS: Record<IdHabitant, string> = {
-  // un bonnet, un chignon, et un cierge qu'elle protège de la main
-  ciriere: fenetre(`<path ${N} d="M12 88c1-17 7-25 17-28-6-4-9-10-8-18 1-9 8-14 16-13 9 1 14 8 13 16 0 7-3 12-8 15 10 3 16 11 17 28z"/><path ${N} d="M19 40c0-13 9-19 19-18 10 1 16 8 15 18-6-4-13-5-18-4-6 0-12 1-16 4zM49 26c5-4 11 0 9 6-1 4-6 5-9 2z"/>
-    <path d="M20 88V68h7v20z" fill="#f7e3bd"/><path d="M23.5 66c-5-4-2-9 0-13 2 4 5 9 0 13z" fill="#fff6dc"/><path ${N} d="M28 72c5-3 9 0 9 4l-3 12h-8z"/>`, 'feu-ciriere'),
-  // large d'épaules, une barbe, un marteau sur l'épaule
-  fondeur: fenetre(`<path ${N} d="M6 88c0-16 8-24 20-27-3-3-5-7-5-12h30c0 5-2 9-5 12 12 3 20 11 20 27z"/><path ${N} d="M22 40c0-10 6-16 14-16s14 6 14 16c1 8-1 17-6 23-3 4-5 6-8 6s-5-2-8-6c-5-6-7-15-6-23z"/>
-    <path d="M27 38c3-2 5-2 7 0M38 38c2-2 4-2 7 0" stroke="#e08a3a" stroke-width="1.4" fill="none"/><path ${N} d="M50 88l8-46 4 1-7 45zM49 34l17 4-2 9-17-4z"/>`, 'feu-fondeur'),
-  // un voile, un visage qu'on devine, une lanterne éteinte contre elle
-  veuve: fenetre(`<path ${N} d="M10 88c0-22 6-32 12-42 1-15 6-23 14-23s13 8 14 23c6 10 12 20 12 42z"/><path d="M30 42c0-6 3-9 6-9s6 3 6 9-3 11-6 11-6-5-6-11z" fill="#7a4a2a" opacity="0.750"/>
-    <path d="M22 46c3 14 2 28-2 42M50 46c-3 14-2 28 2 42M36 56v32" stroke="#6b4128" stroke-width="1.1" fill="none"/><path d="M31 70h10l2 12H29zM33 70c0-5 6-5 6 0" fill="#0d0b14" stroke="#e0a25a" stroke-width="1.4"/>`, 'feu-veuve'),
-  // une main levée, une plume au chapeau, un masque qu'elle vient d'ôter
-  actrice: fenetre(`<path ${N} d="M9 88c1-15 7-23 17-27-7-3-10-9-9-18h29c1 8-2 14-8 18 11 4 17 12 18 27z"/><path ${N} d="M20 43c-1-10 5-17 12-17s13 6 13 17c-2 3-1 9-5 13-2 3-5 4-8 4s-6-2-8-5c-3-4-3-9-4-12z"/><path ${N} d="M9 34c10 2 38 2 46-5-2-3-8-4-12-4-2-6-8-9-14-8-6 0-10 5-11 11-4 1-8 3-9 6z"/>
-    <path d="M42 20c7-9 15-9 20-5-7 0-12 5-17 11" fill="none" stroke="#0d0b14" stroke-width="3.4"/><path ${N} d="M49 88c-1-10 2-20 9-29l4 3c-4 8-5 17-4 26z"/><path d="M53 45c6-3 13-1 15 1 1 9-3 15-8 15s-8-7-7-16z" fill="#f7e3bd" stroke="#0d0b14" stroke-width="1.4"/><path d="M56 50l3 1M62 51l3-1M57 56c2 2 4 2 6 0" stroke="#0d0b14" stroke-width="1.4" fill="none"/>`, 'feu-actrice'),
-  // penché sur sa lunette, le col relevé
-  astronome: fenetre(`<path ${N} d="M7 88c0-18 7-27 20-31l22 1c9 5 13 14 14 30z"/><path ${N} d="M19 40c-1-13 6-19 15-19s15 6 14 18c0 8-3 14-7 17-3 3-9 3-13 0-5-3-8-9-9-16z"/><path ${N} d="M19 56c5-6 22-8 31 1l-5 8H24z"/><path d="M20 32c4-9 20-12 27-1M22 26l-5 4M45 24l4 4" stroke="#0d0b14" stroke-width="3" fill="none"/>
-    <path ${N} d="M39 41l25-18 5 7-26 17z"/><path d="M62 24l5 7M47 36l4 7" stroke="#e08a3a" stroke-width="1.4"/><circle cx="38" cy="42" r="4.600" fill="#ffd894" stroke="#0d0b14" stroke-width="2"/><path d="M27 42a3.500 3.500 0 1 0 .1 0" fill="none" stroke="#e08a3a" stroke-width="1.3"/>`, 'feu-astronome'),
+  // un capuchon pointu, une tresse, et sa hotte de cierges
+  ciriere: fenetre(`<path ${CIRE} d="M11 62V48h5v14zM17.500 62V41h5v21z"/>${flammeche(13.5, 47, 10)}${flammeche(20, 40, 11)}<path ${N} d="M8 60h18l-2 28H10z"/>${pli('M10 68h16M10 77h15M16 61v27')}
+    <path ${N} d="M18 88c1-13 6-22 14-27h17c8 5 11 14 12 27z"/><path ${N} d="M27 19c-1 7-7 12-8 23-1 10 2 18 8 23 8 3 19 3 26 0 4-5 6-11 5-19-1-13-11-22-31-27z"/>
+    <path d="M45 30c-7 4-11 10-11 17 0 6 4 11 10 11s10-5 10-11c0-7-3-13-9-17z" fill="none" stroke="#e08a3a" stroke-width="1.500"/>${pli('M32 63c4 4 0 6 2 9s-1 5 1 8', 3)}`, 'feu-ciriere'),
+  // un fourneau pour tête, un marteau sur l'épaule
+  fondeur: fenetre(`<path ${N} d="M12 33l12-11 8 9-12 11z"/><path ${N} d="M20 36l5-4 14 17-5 4z"/><path ${N} d="M8 88c0-15 5-25 14-29h31c8 4 12 14 12 29z"/><path ${N} d="M25 31c0-5 3-7 5-8l1-7h13l1 7c2 1 5 3 5 8v26c-3 4-8 6-12 6s-10-2-13-6z"/>
+    <path d="M28 57c-1-14 2-21 9.500-21S48 43 47 57c-5 2-14 2-19 0z" fill="#c9571f" stroke="#e08a3a" stroke-width="1.400"/>${flammeche(37.5, 57, 17)}${flammeche(32, 57, 9)}${flammeche(43, 57, 9)}${pli('M14 74h45M37 68v20')}`, 'feu-fondeur'),
+  // un croissant de lune sur la tête, une boule qui flotte au-dessus de sa main
+  veuve: fenetre(`<path ${N} d="M10 88c3-20 8-34 13-47h15c5 13 10 27 12 47z"/><path ${N} d="M16 17c-3.500 13 3.500 24 14.500 24S48.500 30 45 17c0 9-5 15-14.500 15S16 26 16 17z"/><path ${N} d="M30.500 16q1 5 5.500 6-4.500 1-5.500 6-1-5-5.500-6 4.500-1 5.500-6z"/>
+    <path d="M30.500 43c-5 3-7.500 7-7.500 11.500 0 5.500 3 9 7.500 11 4.500-2 7.500-5.500 7.500-11 0-4.500-2.500-8.500-7.500-11.500z" fill="none" stroke="#e08a3a" stroke-width="1.400"/><path d="M26 54.500c3-3 6-3 9 0-3 3-6 3-9 0z" fill="#ffd894"/>${pli('M20 61c-1 10-3 18-5 27M41 61c1 10 3 18 5 27M30.500 72v16')}
+    <path ${N} d="M38 69c6-2 11-1 19-3l2 3c-3 5-8 7-14 8l-6-1z"/><circle cx="53.500" cy="52.500" r="8" fill="#ffe9bd" stroke="#0d0b14" stroke-width="1.800"/><path d="M53.500 58c-3.700-2.200-2.900-6.600 0-11 2.900 4.400 3.700 8.800 0 11z" fill="#f0a03c"/>`, 'feu-veuve'),
+  // un grand chapeau à plume, une fraise, un chandelier à trois flammes
+  actrice: fenetre(`<path ${N} d="M9 88c1-13 6-20 13-23h14c7 3 11 10 12 23z"/><path ${N} d="M16 60c-1-4 2-5 4-6h19c3 1 5 2 4 6-1 5-6 7-13 7s-13-2-14-7z"/><path ${N} d="M22 40h15v15H22z"/><path ${N} d="M10 45c0-5 6-6 12-6 9 1 16-2 22-8 4-3 8-1 7 4-2 6-10 12-20 14s-20 1-21-4z"/><path ${N} d="M21 28c5-5 12-7 19-4l3 11c-6 5-14 8-21 6z"/>
+    <path ${N} d="M22 33C19 21 12 18 8 25c4-1 6 0 7 2-3 1-5 3-5 7 4-3 8-3 12-1z"/>${pli('M20 57l2 7M26 57l1 8M33 57l-1 8M39 57l-2 7')}
+    <path d="M53 88V62M46 60c0 7 14 7 14 0" stroke="#0d0b14" stroke-width="2.400" fill="none"/><path ${CIRE} d="M44.300 60v-8h3.400v8zM51.300 60V49h3.400v11zM58.300 60v-8h3.400v8z"/>${flammeche(46, 51, 8)}${flammeche(53, 48, 9)}${flammeche(60, 51, 8)}<path ${N} d="M38 71c5-1 11-1 18 0l1 6c-6 2-13 2-19 0z"/>`, 'feu-actrice'),
+  // le visage du soleil qu'il attend
+  astronome: fenetre(`<path ${N} d="M9 88c1-15 6-24 14-28h26c8 4 13 13 14 28z"/><path ${N} d="M36 12l3.500 9.500 6.700-7.200-1 9.700 9-4-4 9 10-1-8 6.500 9.500 4-9.500 3.500 8 6.500-10-1 4 9-9-4 1 9.700-6.700-7.200L36 65l-3.500-9.500-6.700 7.200 1-9.700-9 4 4-9-10 1 8-6.500-9.500-3.500 9.500-4-8-6.500 10 1-4-9 9 4-1-9.700 6.700 7.200z"/>
+    <circle cx="36" cy="38.500" r="12.500" fill="none" stroke="#e08a3a" stroke-width="1.500"/><path d="M31 33.500q.8 3.400 3.800 4.200-3 .8-3.800 4.200-.8-3.400-3.800-4.200 3-.8 3.800-4.200zM41 33.500q.8 3.400 3.800 4.200-3 .8-3.800 4.200-.8-3.400-3.800-4.200 3-.8 3.800-4.200z" fill="#fff6dc"/><path d="M33 45.500h6" stroke="#e08a3a" stroke-width="1.500"/>${pli('M22 66c8 5 20 5 28 0M36 72v16')}`, 'feu-astronome'),
 };
 export const FENETRE_NOIRE = `<svg viewBox="0 0 72 92" aria-hidden="true"><path d="M6 88V36C6 16 20 5 36 3c16 2 30 13 30 33v52z" fill="#0a0f22" stroke="#3d4f82" stroke-width="1.4"/><path d="M36 3v85M6 46h60M1 89h70" stroke="#3d4f82" stroke-width="1.6"/><path d="M12 80l16-22M44 34l14-18M44 82l10-13" stroke="#1b2543" stroke-width="1.4"/></svg>`;
 
