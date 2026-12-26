@@ -24,20 +24,20 @@ export function ronde(depart: Point, lampes: readonly Point[]): number {
 
 const premieres = (q: Quartier): FicheReverbere[] => q.reverberes.slice(0, TIRAGE.lampes);
 
-/** Cinq lampes parmi toutes les places du quartier. Toujours une ronde comparable à celle de la première nuit. */
-export function tirerLampes(q: Quartier, alea: Alea): FicheReverbere[] {
+/** Cinq lampes parmi toutes les places du quartier, ou moins pour une nuit courte. Toujours une ronde comparable à celle de la première nuit. */
+export function tirerLampes(q: Quartier, alea: Alea, nombre: number = TIRAGE.lampes): FicheReverbere[] {
   const T = TIRAGE;
-  const reference = ronde(q.depart, premieres(q));
+  const reference = ronde(q.depart, premieres(q)) * (nombre / T.lampes);
   const loin = q.reverberes.filter((r) => ecart(r, q.depart) >= T.depart);
   for (let essai = 0; essai < 60; essai++) {
     const choix: FicheReverbere[] = [];
     for (const r of alea.tirer(loin, loin.length)) {
-      if (choix.length < T.lampes && choix.every((c) => ecart(c, r) >= T.ecart)) choix.push(r);
+      if (choix.length < nombre && choix.every((c) => ecart(c, r) >= T.ecart)) choix.push(r);
     }
     const part = ronde(q.depart, choix) / reference;
-    if (choix.length === T.lampes && part >= T.ronde[0] && part <= T.ronde[1]) return choix;
+    if (choix.length === nombre && part >= T.ronde[0] && part <= T.ronde[1]) return choix;
   }
-  return premieres(q);
+  return premieres(q).slice(0, nombre);
 }
 
 /** Les Mimes se tiennent là où une lampe aurait pu être. */
@@ -50,20 +50,21 @@ export function tirerMimes(q: Quartier, lampes: readonly Point[], alea: Alea): P
   return choix;
 }
 
-/** Le chemin de Lou : cinq lampes, dans l'ordre, et la dernière est à sa porte, loin du départ. */
-export function tirerTraversee(q: Quartier, alea: Alea): FicheReverbere[] {
+/** Le chemin de Lou : cinq lampes, dans l'ordre, et la dernière est à sa porte, loin du départ. Une nuit courte la prend plus près de chez elle. */
+export function tirerTraversee(q: Quartier, alea: Alea, nombre: number = TIRAGE.lampes): FicheReverbere[] {
   const E = ESCORTE;
-  let mieux: FicheReverbere[] = premieres(q);
+  const part = nombre / TIRAGE.lampes;
+  let mieux: FicheReverbere[] = premieres(q).slice(0, nombre);
   let ecartMieux = Infinity;
   for (let essai = 0; essai < 120; essai++) {
     const chemin: FicheReverbere[] = [];
     let ici: Point = q.depart;
     let total = 0;
-    while (chemin.length < TIRAGE.lampes) {
-      const porte = chemin.length === TIRAGE.lampes - 1;
+    while (chemin.length < nombre) {
+      const porte = chemin.length === nombre - 1;
       const suite = q.reverberes.filter((r) => {
         const d = ecart(r, ici);
-        return d >= E.etape[0] && d <= E.etape[1] && chemin.every((c) => ecart(c, r) >= E.ecart) && (!porte || ecart(r, q.depart) >= E.loin);
+        return d >= E.etape[0] && d <= E.etape[1] && chemin.every((c) => ecart(c, r) >= E.ecart) && (!porte || ecart(r, q.depart) >= E.loin * part);
       });
       if (!suite.length) break;
       const r = suite[alea.entier(suite.length)]!;
@@ -71,8 +72,8 @@ export function tirerTraversee(q: Quartier, alea: Alea): FicheReverbere[] {
       chemin.push(r);
       ici = r;
     }
-    if (chemin.length < TIRAGE.lampes) continue;
-    const hors = Math.max(0, E.chemin[0] - total, total - E.chemin[1]);
+    if (chemin.length < nombre) continue;
+    const hors = Math.max(0, E.chemin[0] * part - total, total - E.chemin[1] * part);
     if (hors < ecartMieux) {
       mieux = chemin;
       ecartMieux = hors;

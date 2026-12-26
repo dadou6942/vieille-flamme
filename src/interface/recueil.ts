@@ -1,21 +1,25 @@
 import { CARNET } from '../donnees/carnet';
 import { CONSTELLATIONS, NOMBRE_ETOILES } from '../donnees/etoiles';
+import { EXPEDITION } from '../donnees/expedition';
+import { LETTRES } from '../donnees/lettres';
+import { IDS_QUARTIERS, QUARTIERS } from '../donnees/quartier';
 import { TEXTES } from '../donnees/textes';
 import { VERRES, VITRAIL_OUVERT } from '../donnees/vitrail';
 import { peutPoser, rangsAppris, verrePosable, vitrailOuvert } from '../moteur/cite';
+import { expeditionOuverte, lettresLues } from '../moteur/expedition';
 import type { Sauvegarde } from '../sauvegarde';
-import { CADENAS, CHEVRON } from './icones';
+import { CADENAS, CHEVRON, LETTRE } from './icones';
 import { duree, el } from './outils';
-import { ouvrirCarnet, ouvrirCiel, ouvrirVitrail, type ActionsPages } from './pages';
+import { ouvrirCarnet, ouvrirCiel, ouvrirLettres, ouvrirVitrail, type ActionsPages } from './pages';
 import { rosace } from './rosace';
 
 /** Où tombe chaque constellation dans le petit ciel. */
-const COINS: readonly [number, number, number][] = [[1, 3, 0.38], [59, 0, 0.38], [2, 32, 0.37], [2, 62, 0.4], [61, 61, 0.38], [62, 31, 0.36], [40, 83, 0.34]];
+const COINS: readonly [number, number, number][] = [[6, 2, 0.34], [64, 1, 0.34], [5, 29, 0.34], [5, 56, 0.35], [63, 55, 0.35], [64, 28, 0.34], [6, 83, 0.33], [62, 82, 0.34]];
 const CARNET_VU = 2;
 
-type Page = 'ciel' | 'carnet' | 'vitrail';
+type Page = 'ciel' | 'carnet' | 'vitrail' | 'lettres';
 
-/** Ce que les nuits laissent derrière elles, en trois images qu'on ouvre. */
+/** Ce que les nuits laissent derrière elles, en quatre images qu'on ouvre. */
 export function ecranRecueil(s: Sauvegarde, actions: ActionsPages): HTMLElement {
   const R = TEXTES.recueil;
   const e = el('<section class="ecran lieux recueil"></section>');
@@ -40,7 +44,7 @@ export function ecranRecueil(s: Sauvegarde, actions: ActionsPages): HTMLElement 
   const vitrail = (): string => rosace(s.vitrail, (i) => vitrailOuvert(s) && verrePosable(s, i), -1, () => '').replace(/ (?:data-verre|role|tabindex|aria-[a-z]+)="[^"]*"/g, '');
 
   const page = (k: Page, image: string, n: number, sur: number, appelle: boolean, ferme = ''): string => `
-    <button class="oeuvre o-${k} ${appelle ? 'appelle' : ''}" data-page="${k}" aria-label="${TEXTES[k].titre}, ${n} sur ${sur}${appelle ? `, ${TEXTES.onglets.appelle}` : ''}">
+    <button class="oeuvre o-${k} ${appelle ? 'appelle' : ''} ${ferme ? 'ferme' : ''}" data-page="${k}" aria-label="${TEXTES[k].titre}, ${n} sur ${sur}${appelle ? `, ${TEXTES.onglets.appelle}` : ''}">
       <span class="image" aria-hidden="true">${image}</span>
       <span class="legende">
         <strong>${TEXTES[k].titre}</strong>
@@ -62,6 +66,7 @@ export function ecranRecueil(s: Sauvegarde, actions: ActionsPages): HTMLElement 
           ${page('ciel', ciel(), s.etoiles.length, NOMBRE_ETOILES, s.etoiles.length > s.etoilesVues)}
           ${page('carnet', ombres(), Object.keys(s.carnet).length, CARNET.length, false)}
           ${page('vitrail', vitrail(), s.vitrail.length, VERRES.length, peutPoser(s), vitrailOuvert(s) ? '' : TEXTES.vitrail.ferme(VITRAIL_OUVERT - rangsAppris(s)))}
+          ${page('lettres', LETTRE, lettresLues(s), LETTRES.length, false, expeditionOuverte(s) ? '' : TEXTES.lettres.ferme(QUARTIERS[IDS_QUARTIERS[EXPEDITION.ouverture - 1]!].nom))}
         </div>`),
       el(`<dl class="bilan">${nuits.map(([nom, n]) => `<div><dt>${nom}</dt><dd>${n}</dd></div>`).join('')}</dl>`),
     );
@@ -79,7 +84,7 @@ export function ecranRecueil(s: Sauvegarde, actions: ActionsPages): HTMLElement 
   e.addEventListener('click', (ev) => {
     const k = (ev.target as Element).closest<HTMLElement>('[data-page]')?.dataset.page as Page | undefined;
     if (!k) return;
-    ({ ciel: () => ouvrirCiel(s, actions), carnet: () => ouvrirCarnet(s, actions), vitrail: () => ouvrirVitrail(s, actions, repeindre) })[k]();
+    ({ ciel: () => ouvrirCiel(s, actions), carnet: () => ouvrirCarnet(s, actions), vitrail: () => ouvrirVitrail(s, actions, repeindre), lettres: () => expeditionOuverte(s) && ouvrirLettres(s) })[k]();
     repeindre();
   });
   peindre();

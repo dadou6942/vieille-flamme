@@ -114,4 +114,12 @@ export const PLANCHE = [
   'dompteur',
   'tisonnier',
   'diapason',
+  'x_carte',
+  'x_repos',
+  'x_marchand',
+  'x_coffre',
+  'x_pacte',
+  'x_rude',
+  'x_lettre',
+  'x_medaille',
 ] as const;

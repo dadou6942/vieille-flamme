@@ -61,6 +61,8 @@ export interface FicheDemande {
   fontes?: boolean;
   /** Se lit dans l'état de la cité, pas dans une nuit. */
   etat?: (s: Sauvegarde) => number;
+  /** Il faut voir l'aube au bourg : en expédition, rien n'y avance. */
+  aube?: true;
 }
 
 export interface FicheHabitant {
@@ -75,7 +77,8 @@ export interface FicheHabitant {
   paix: string;
 }
 
-const siAube = (n: BilanNuit, condition = true): number => (n.aube && condition ? 1 : 0);
+/** Une aube, sous condition. */
+const alAube = (si: (n: BilanNuit) => boolean): Pick<FicheDemande, 'compter' | 'aube'> => ({ compter: (n) => (n.aube && si(n) ? 1 : 0), aube: true });
 
 export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
   ciriere: {
@@ -125,7 +128,7 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
         don: { type: 'objet', objet: 'medaillon', grade: 1 },
       },
       {
-        texte: 'Vois l’aube en difficulté 2 ou plus', but: 1, compter: (n) => siAube(n, n.profondeur >= 2),
+        texte: 'Vois l’aube en difficulté 2 ou plus', but: 1, ...alAube((n) => n.profondeur >= 2),
         merci: 'J’ai rallumé le grand four. Si un jour il faut une cloche, on saura faire.',
         don: { type: 'objet', objet: 'cle', grade: 2 },
       },
@@ -142,17 +145,17 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
         don: { type: 'arme', arme: 'phalenes' },
       },
       {
-        texte: 'Vaincs Cœur-Creux, à Cendrefond', but: 1, compter: (n) => siAube(n, n.quartier === 'cendres'),
+        texte: 'Vaincs Cœur-Creux, à Cendrefond', but: 1, compter: (n) => (n.quartier === 'cendres' && n.tues.veilleur ? 1 : 0),
         merci: 'De quelle main tenait-il sa lanterne ? La gauche. Alors c’était bien lui.',
         don: { type: 'objet', objet: 'alliance', grade: 1 },
       },
       {
-        texte: 'Vois l’aube malgré une épreuve', but: 1, compter: (n) => siAube(n, n.presage),
+        texte: 'Vois l’aube malgré une épreuve', but: 1, ...alAube((n) => n.presage),
         merci: 'Il revient chaque nuit, tu sais. Il fait sa ronde. Il a toujours été consciencieux.',
         don: { type: 'objet', objet: 'capuche', grade: 1 },
       },
       {
-        texte: 'Vois l’aube en difficulté 3 ou plus', but: 1, compter: (n) => siAube(n, n.profondeur >= 3),
+        texte: 'Vois l’aube en difficulté 3 ou plus', but: 1, ...alAube((n) => n.profondeur >= 3),
         merci: 'Cette fois, il a levé la tête avant de partir. Tu l’as vu, toi aussi ?',
         don: { type: 'objet', objet: 'alliance', grade: 2 },
       },
@@ -174,12 +177,12 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
         don: { type: 'objet', objet: 'miroir', grade: 2 },
       },
       {
-        texte: 'Vois l’aube 3 fois ailleurs qu’à Cendrefond', but: 3, compter: (n) => siAube(n, n.quartier !== 'cendres'),
+        texte: 'Vois l’aube 3 fois ailleurs qu’à Cendrefond', but: 3, ...alAube((n) => n.quartier !== 'cendres'),
         merci: 'Tu m’as raconté trois décors. Je les ferai peindre. En couleurs, s’il en reste.',
         don: { type: 'etincelles', nombre: 180 },
       },
       {
-        texte: 'Vois l’aube après avoir accepté deux pactes', but: 1, compter: (n) => siAube(n, n.felees >= 2),
+        texte: 'Vois l’aube après avoir accepté deux pactes', but: 1, ...alAube((n) => n.felees >= 2),
         merci: 'Un rôle pareil, et tu es revenu saluer. Garde le casque. C’était la lune, au dernier acte.',
         don: { type: 'objet', objet: 'miroir', grade: 3 },
       },
@@ -196,17 +199,17 @@ export const HABITANTS: Record<IdHabitant, FicheHabitant> = {
         don: { type: 'etincelles', nombre: 150 },
       },
       {
-        texte: 'Vois l’aube d’une ronde en moins de sept minutes', but: 1, compter: (n) => siAube(n, n.but === 'ronde' && n.temps < 420),
+        texte: 'Vois l’aube d’une ronde en moins de sept minutes', but: 1, ...alAube((n) => n.but === 'ronde' && n.temps < 420),
         merci: 'Six minutes et des poussières. J’ai noté les poussières.',
         don: { type: 'objet', objet: 'montre', grade: 2 },
       },
       {
-        texte: 'Vois l’aube en difficulté 4 ou plus', but: 1, compter: (n) => siAube(n, n.profondeur >= 4),
+        texte: 'Vois l’aube en difficulté 4 ou plus', but: 1, ...alAube((n) => n.profondeur >= 4),
         merci: 'Plus il fait noir, mieux on voit ce qui brille. C’est tout mon métier.',
         don: { type: 'etincelles', nombre: 200 },
       },
       {
-        texte: 'Vois l’aube dans les cinq quartiers', but: 5, compter: () => 0, etat: (s) => Object.values(s.rues).filter((r) => r.aubes > 0).length,
+        texte: 'Vois l’aube dans les cinq quartiers', but: 5, compter: () => 0, etat: (s) => Object.values(s.rues).filter((r) => r.aubes > 0).length, aube: true,
         merci: 'Cinq aubes, cinq endroits. J’ai tracé la ligne. Il remonte. Ne le dis pas encore aux autres.',
         don: { type: 'objet', objet: 'gabardine', grade: 3 },
       },

@@ -393,6 +393,49 @@ const ONGLETS = {
   ],
 };
 
+// ───────────────────────── l'expédition ─────────────────────────
+const EXPEDITION = {
+  x_carte: [
+    plat('M4 15l18.500-7 19 7L60 8v41l-18.500 7-19-7L4 56z', 'papier', { b: 0.9, t: [['M22.500 8v41M41.500 15v41', 1.2], ['M8 23h8M9 31h6M46 38h8M47 45h7M27 17h8', 0.8]] }),
+    fil('M12 47c4-3 6-7 11-6s8 2 11-2 1-8 5-11 8-1 10-5', 2.2, 'cireRouge', { sansOmbre: true }), gonfle(rond(12, 47, 3.200), 'cireRouge', { k: 0.8 }), gonfle(rond(33.500, 39.500, 2.400), 'cireRouge', { k: 0.8 }),
+    flamme(50, 25, 18, { eclat: 0.9 }),
+  ],
+  x_repos: [
+    plat('M4 17h7v41H4z', 'bois', { b: 1.8 }), plat('M53 34h7v24h-7z', 'bois', { b: 1.8 }), plat('M8 45h48v8H8z', 'boisSombre', { b: 1.6 }),
+    gonfle('M11 35c0-6 4-8 9.500-7 5 .9 7.500 4 7.500 8v6H11z', 'lin', { k: 0.7 }),
+    gonfle('M18 42c5-8 14-9 21-7 9 2 14 4 14 11v3H18z', 'bleu', { k: 0.5, t: [['M25 38c-2 3-2 7-2 10M35 35c-1 4-1 9-1 13M45 37c0 4 0 8-.500 11', 1]] }),
+    ...bougie(56.500, 23, 33.500, 6.500, 13),
+  ],
+  x_marchand: [
+    fil('M32 12v42', 3.6, 'laiton', { k: 1 }), tour('M21 54h22l4 7H17z', 'laiton'), fil('M10 17c8-5 15-1 22-1s14-4 22 1', 3.2, 'laiton'), gonfle(rond(32, 9, 4), 'or', { k: 1 }),
+    fil(['M11.500 17L4 40', 'M11.500 17L19 40', 'M52.500 17L45 40', 'M52.500 17L60 40'], 1.1, 'laiton'),
+    gonfle('M11.500 41.500C5.500 37 2.800 33.500 2.800 29.300c0-4.800 6-6.400 8.700-1.500 2.700-4.900 8.700-3.300 8.700 1.500 0 4.200-2.700 7.700-8.700 12.200z', 'cireRouge', { k: 0.8 }), flamme(52.500, 42, 20, { eclat: 0.9 }),
+    tour('M2 40h19c-1 7-5 9.500-9.500 9.500S3 47 2 40z', 'cuivre'), tour('M43 40h19c-1 7-5 9.500-9.500 9.500S44 47 43 40z', 'cuivre'),
+  ],
+  x_coffre: [
+    plat('M6 33h52v25H6z', 'bois', { b: 1.8, t: [['M6 41.500h52M6 50h52', 0.9]] }), gonfle('M6 30C6 15 14 9 32 9s26 6 26 21z', 'bois', { k: 0.5, t: [['M10 21h44', 0.9]] }),
+    lueur('M8 31.600h48', 3, [1, 0.7, 0.24]), plat(['M12 14c2-1.500 4-2.500 7-3.500V29h-7z', 'M52 14c-2-1.500-4-2.500-7-3.500V29h7z', 'M12 34h7v24h-7z', 'M45 34h7v24h-7z'], 'laiton', { b: 1 }),
+    gonfle('M25.500 26h13v13c0 3-2 4.500-6.500 4.500S25.500 42 25.500 39z', 'or', { k: 0.5 }), plat([rond(32, 33, 2.200), 'M31 34h2l1 5h-4z'], 'noir', { b: 0.6 }),
+  ],
+  x_pacte: [
+    plat('M3 20l21-9 15 39-21 9z', 'lie', { b: 1.8 }), plat('M23 5h32c1.500 0 2 .600 2 2v50c0 1.400-.500 2-2 2H23c-1.500 0-2-.600-2-2V7c0-1.400.500-2 2-2z', 'papier', { b: 1.2 }), plat('M25 9h28v46H25z', 'violet', { b: 0.9 }),
+    gonfle('M27.500 34c6-8.500 17-8.500 23 0-6 8.500-17 8.500-23 0z', 'os', { k: 0.5 }), gonfle(rond(39, 34, 5.400), 'ambre', { k: 0.8 }), plat(rond(39, 34, 2.300), 'noir', { b: 0.6 }),
+    gonfle('M42 12a6 6 0 1 0 4 9.500 7 7 0 0 1-4-9.500z', 'or', { k: 0.7 }), lueur(['M39 45.500v6', 'M31 44l-2.500 4.500', 'M47 44l2.500 4.500'], 1.6, AMBRE),
+  ],
+  x_rude: [
+    clarte(Array.from({ length: 14 }, (_, i) => { const a = i * Math.PI / 7; const L = i % 2 ? 25 : 31; const p = (r, b) => `${n(32 + Math.sin(a + b) * r)} ${n(32 - Math.cos(a + b) * r)}`; return `M${p(17, -0.2)}L${p(L, 0.08)}L${p(17, 0.2)}z`; }), [1, 0.24, 0.12]),
+    gonfle(rond(32, 32, 19), 'noir', { k: 0.4 }), lueur(rond(32, 32, 19.500), 2, [1, 0.34, 0.16]),
+    clarte(['M18 25.500l11 6c-1 4-9 3.500-11-6z', 'M46 25.500l-11 6c1 4 9 3.500 11-6z'], [1, 0.93, 0.8]),
+  ],
+  x_lettre: [
+    plat('M4 13h56v39H4z', 'papier', { b: 1.1 }), fil(['M5 51l21-19', 'M59 51L38 32'], 1, 'cuirSombre', { sansOmbre: true }), plat('M4 13h56L34.500 36c-1.500 1.300-3.500 1.300-5 0z', 'papier', { b: 1.3, c: [0.86, 0.75, 0.56] }),
+    gonfle('M32 26c6-1 10 4 9.500 9.500S37 45 31.500 44.500 22 40 22.500 34.500 27 26.500 32 26z', 'cireRouge', { k: 0.5 }), flamme(32, 41.500, 12, { eclat: 0.6, halo: 0.5 }),
+  ],
+  x_medaille: [
+    plat('M14 3h13l8 19-9 7z', 'lie', { b: 1.2 }), plat('M50 3H37l-8 19 9 7z', 'emailBleu', { b: 1.2 }), gonfle(rond(32, 41, 19), 'or', { k: 0.5 }), plat(rond(32, 41, 14), 'cuivre', { b: 1.2 }), flamme(32, 52, 22, { eclat: 0.9 }),
+  ],
+};
+
 // ───────────────────────── le coffre et le Noctambre, en grand ─────────────────────────
 const cloute = (pts, r = 1.1) => gonfle(pts.map(([x, y]) => rond(x, y, r)), 'or', { k: 1 });
 export const GRANDS = {
@@ -829,4 +872,4 @@ const BUTS = {
 };
 
 /** L'ordre sur la planche. Ajouter à la fin d'une liste suffit. */
-export const DESSINS = { ...ARMES, ...EVOLUEES, ...PASSIFS, ...FELEES, ...OFFRES, ...ACCORDS, ...TALENTS, ...OBJETS, ...COMPTES, ...ONGLETS, ...SAVOIRS, ...PORTRAITS, ...BUTS, ...JOUETS };
+export const DESSINS = { ...ARMES, ...EVOLUEES, ...PASSIFS, ...FELEES, ...OFFRES, ...ACCORDS, ...TALENTS, ...OBJETS, ...COMPTES, ...ONGLETS, ...SAVOIRS, ...PORTRAITS, ...BUTS, ...JOUETS, ...EXPEDITION };

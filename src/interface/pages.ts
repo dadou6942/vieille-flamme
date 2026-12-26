@@ -2,13 +2,15 @@ import { CARNET } from '../donnees/carnet';
 import type { TypeEnnemi } from '../donnees/ennemis';
 import { CONSTELLATIONS, NOMBRE_ETOILES, PRIX_ETOILE } from '../donnees/etoiles';
 import { direEffets } from '../donnees/objets';
+import { LETTRES } from '../donnees/lettres';
 import { IDS_QUARTIERS, QUARTIERS } from '../donnees/quartier';
 import { TEXTES } from '../donnees/textes';
 import { COEUR, effetsVitrail, prixVerre, VERRES, VITRAIL_OUVERT } from '../donnees/vitrail';
 import { constellationPleine, rangsAppris, verrePosable, vitrailOuvert } from '../moteur/cite';
+import { lettresLues } from '../moteur/expedition';
 import type { Sauvegarde } from '../sauvegarde';
 import { feuilleOuverte, ouvrirFeuille, repeindreFeuille } from './feuille';
-import { COCHE, LUCIOLE } from './icones';
+import { COCHE, LETTRE, LUCIOLE } from './icones';
 import { duree } from './outils';
 import { rosace } from './rosace';
 
@@ -77,6 +79,20 @@ export function ouvrirCarnet(s: Sauvegarde, actions: ActionsPages): void {
     const type = t.dataset.ombre as TypeEnnemi;
     actions.portraitOmbre(t, type, (s.carnet[type] ?? 0) > 0);
   }
+}
+
+// ───────────────────────── les lettres ─────────────────────────
+
+/** Le courrier que personne n'avait distribué. Une place vide dit qu'il en reste. */
+export function ouvrirLettres(s: Sauvegarde): void {
+  const L = TEXTES.lettres;
+  const lues = lettresLues(s);
+  ouvrirFeuille(L.titre, 'lettres', `
+    <h2>${L.titre}</h2>
+    <p class="chapeau">${lues === LETTRES.length ? L.toutes : L.sous}</p>
+    <ul>${LETTRES.map(({ a, texte, de }, i) => (i < lues
+      ? `<li><span class="tuile">${LETTRE}</span><div><h3>${a}</h3><p class="parole">${texte}</p><em>${de}</em></div></li>`
+      : `<li class="blanche"><span class="tuile">${LETTRE}</span><div><h3>${L.blanche}</h3></div></li>`)).join('')}</ul>`);
 }
 
 // ───────────────────────── le vitrail ─────────────────────────

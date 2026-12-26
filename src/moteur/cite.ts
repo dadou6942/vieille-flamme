@@ -99,6 +99,20 @@ export function saluer(s: Sauvegarde, id: IdMonument): boolean {
 type Rues = Pick<Sauvegarde, 'lampes' | 'rues' | 'acquis'>;
 /** Le quartier d'où l'on vient quand on entre dans celui-ci. */
 export const quartierAvant = (id: IdQuartier): IdQuartier | undefined => IDS_QUARTIERS[IDS_QUARTIERS.indexOf(id) - 1];
+/** Ce qui est ouvert dans la ville, à cet instant. */
+export const etatDesLieux = (s: Sauvegarde) => ({
+  armes: IDS_ARMES.filter((id) => armeOuverte(id, s)),
+  quartiers: quartiersOuverts(s),
+  buts: butsOuverts(s),
+  retours: IDS_HABITANTS.filter((id) => estRevenu(s, id)),
+});
+/** Ce qui s'est ouvert depuis. */
+export function nouveautes(avant: ReturnType<typeof etatDesLieux>, s: Sauvegarde): ReturnType<typeof etatDesLieux> {
+  const apres = etatDesLieux(s);
+  const neufs = <T>(k: readonly T[], a: readonly T[]): T[] => a.filter((id) => !k.includes(id));
+  return { armes: neufs(avant.armes, apres.armes), quartiers: neufs(avant.quartiers, apres.quartiers), buts: neufs(avant.buts, apres.buts), retours: neufs(avant.retours, apres.retours) };
+}
+
 /** Un quartier s'ouvre quand assez de lampes brillent. Il en faut moins quand une aube s'est levée sur le précédent. */
 export function quartierOuvert(s: Rues, id: IdQuartier): boolean {
   const avant = quartierAvant(id);

@@ -32,6 +32,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 20. Les silhouettes | Alice, Hugo, Rose, Lila, Jules et Lou redessinés, un par un, au choix de leur premier joueur | En ligne (2.4.1) |
 | 21. Les jouets | Six armes, huit objets de nuit et quatre objets d’armoire, chacun avec sa façon de jouer ; des nuits qui ne laissent pas tout trouver | En ligne (2.5) |
 | 22. Les découvertes | De la première nuit à la vingt-deuxième, presque chaque soir apporte une arme, un objet, un but, une ombre ou un quartier de plus | En ligne (2.6) |
+| 23. L’expédition | Plusieurs nuits courtes d’affilée, sur un chemin à choisir jusqu’en haut du bourg : armes et blessures suivent. Tout en haut, un gardien, une médaille et une lettre | En ligne (2.7) |
 
 ## Jouer
 
@@ -114,6 +115,21 @@ Quand le bourg a retrouvé assez de lampes, on peut descendre ailleurs. Il en fa
 
 Le train et les cloches frappent aussi les ombres : le danger de la rue est une arme pour qui sait l’attendre.
 
+Avec trois quartiers rouverts, l’accueil propose aussi **l’expédition** : plusieurs nuits courtes d’affilée, du quai jusqu’en haut du bourg, par un chemin qu’on choisit étape par étape.
+
+- **Des nuits courtes** : deux ou trois lampes, une à trois minutes, pas de gardien. Avant d’y aller, la carte dit où c’est, ce qu’on y fera, et ce qu’on y gagne : un coffre, des soins, de la vie en plus, des relances, des lucioles, un objet pour l’armoire ou une seconde chance.
+- **Des nuits rudes** : une épreuve en plus, et un meilleur gain. On peut toujours passer ailleurs.
+- **Tout suit d’une nuit à l’autre** : les armes, les objets, le niveau, les pactes, et les blessures. Les lampes soignent cinq fois moins que d’habitude : ce sont les haltes et les gains qui remettent sur pied.
+- **Tout en haut, un gardien**, après deux lampes. Derrière lui, trois objets Rares ou mieux dont on ne garde qu’un seul, une médaille pour le personnage qui l’a fait, et une des douze **lettres** qu’un facteur a laissées là. Elles se lisent dans l’album.
+- **Si l’on tombe, elle s’arrête là**, et l’on garde tout ce qu’on a trouvé. On peut fermer le jeu à tout moment, même en pleine nuit, ou faire une nuit ordinaire entre deux étapes : elle attend.
+
+| Halte | Ce qu’on y fait, sans se battre |
+|---|---|
+| **Chez Alice** | Dormir, et retrouver 40 % de sa vie ; ou rester près du feu, et améliorer ce qu’on porte |
+| **Un coffre** | Une amélioration au choix |
+| **Le marchand** | Trois offres, qui se paient en vie |
+| **Chez Rose** | Un pacte à choisir parmi trois, ou aucun |
+
 Entre les nuits, tout se gagne en jouant, même une nuit perdue :
 
 - **Les talents** : les lucioles s’échangent contre des talents qui restent.
@@ -121,7 +137,7 @@ Entre les nuits, tout se gagne en jouant, même une nuit perdue :
 - **Le bourg** : les lampes, toutes nuits comptées, font revenir les habitants et rallument les grandes silhouettes de la ville. Alice la marchande de bougies, Hugo le forgeron, Rose la voyante, Lila l’actrice et Jules l’astronome ont chacun quatre demandes, et donnent des armes de départ, des objets introuvables autrement ou des lucioles.
 - **Les épreuves** : Rose annonce des nuits plus rudes sur un point, et mieux payées. On les choisit, ou non.
 - **La difficulté** : chaque aube en ouvre une de plus, plus dure et plus généreuse.
-- **Les défis** : quarante-deux défis, sept constellations. Chaque défi réussi remet une étoile au-dessus du bourg.
+- **Les défis** : quarante-huit défis, huit constellations. Chaque défi réussi remet une étoile au-dessus du bourg.
 - **Le bestiaire** : une page par ombre vaincue, avec son point faible.
 - **Le vitrail** : quand les talents sont bien avancés, les lucioles servent à remonter la rosace de l’église, verre par verre, du bord vers le cœur.
 - **Le mode sans fin** : après une aube, on peut rester dehors. Les lampes s’éteignent une à une, les gardiens reviennent l’un après l’autre, et l’on compte combien de temps on tient. Ce que la nuit a rapporté est déjà gagné.
@@ -150,15 +166,17 @@ Deux outils ont besoin de la version construite, servie par `npm run preview` :
 
 `npx tsx outils/carriere.ts curieux 20` enchaîne vingt nuits avec la même sauvegarde : c’est l’outil pour régler le rythme de la progression.
 
+`npx tsx outils/expedition.ts 12 moyen` joue douze expéditions entières et dit où elles s’arrêtent. L’en-tête du fichier donne les autres réglages (talents, difficulté, équipement, quartiers). Tout l’équilibrage de l’expédition est dans `src/donnees/expedition.ts`.
+
 ### Organisation
 
 | Dossier | Rôle |
 |---|---|
-| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans et l’Âtre, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `personnages.ts` pour ceux qui portent la lampe, `buts.ts` pour ce que la nuit demande, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `presages.ts`, `vitrail.ts`, `etoiles.ts`, `carnet.ts`, `blanche.ts`, `derniere.ts` |
-| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs combinaisons, `jouets.ts` pour les six dernières, `manieres.ts` pour les objets qui changent la façon de tenir, `personnage.ts` pour la règle de chacun, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Crieur et les Sœurs, `rencontres.ts` pour la procession et le marchand, `but.ts`, `escorte.ts`, `siege.ts` et `chasse.ts` pour les nuits qui ne sont pas des rondes, `derniere.ts` pour la dernière, `cite.ts` pour ce qui se passe entre les nuits |
+| `src/donnees/` | Tout l’équilibrage et tous les textes : vie et portée, ennemis, armes, améliorations, talents, vagues. `quartiers/` pour les cinq plans et l’Âtre, `fleaux.ts` pour leurs dangers, `gardiens.ts` pour ceux qui les gardent, `personnages.ts` pour ceux qui portent la lampe, `buts.ts` pour ce que la nuit demande, `objets.ts` pour l’équipement, `cite.ts` pour les habitants et les monuments, `expedition.ts` pour ses étapes, ses haltes et ses gains, `lettres.ts` pour celles du facteur, `presages.ts`, `vitrail.ts`, `etoiles.ts`, `carnet.ts`, `blanche.ts`, `derniere.ts` |
+| `src/moteur/` | Les règles, sans affichage ni navigateur : c’est ce que testent `tests/`. `arsenal.ts` pour les armes et leurs combinaisons, `jouets.ts` pour les six dernières, `manieres.ts` pour les objets qui changent la façon de tenir, `personnage.ts` pour la règle de chacun, `veilleur.ts`, `meneurs.ts` et `mere.ts` pour les grands, `fleaux.ts` pour l’eau, les trains, les cloches et les statues, `visiteurs.ts` pour le Crieur et les Sœurs, `rencontres.ts` pour la procession et le marchand, `but.ts`, `escorte.ts`, `siege.ts` et `chasse.ts` pour les nuits qui ne sont pas des rondes, `derniere.ts` pour la dernière, `expedition.ts` pour la carte et ce qui suit d’une étape à l’autre, `cite.ts` pour ce qui se passe entre les nuits |
 | `src/rendu/` | Décor et silhouettes dessinés en code, carte de lumière, particules. `gl/` : le moteur d’image de la carte graphique (WebGL 2), avec le canevas en secours. `canaux.ts`, `gare.ts`, `cloches.ts`, `jardins.ts` et `place.ts` pour ce qu’un lieu a de propre, `lampiste.ts` pour le Noctambre et les habitants, `jouets.ts` pour les dernières armes, le feu et la neige, `buts.ts` pour Lou, la Grande Lampe et les pies, `reperes.ts` pour ce qui dit où aller, `derniere.ts` pour le poteau de la dernière nuit, `cite.ts` pour le panorama de la ville |
 | `src/son/` | Musique, ambiance et effets synthétisés (WebAudio) |
-| `src/interface/` | Jauges, écrans, choix d’amélioration, talents, armoire, bourg, album, réglages. `gestes.ts` pour le doigt qui glisse |
+| `src/interface/` | Jauges, écrans, choix d’amélioration, talents, armoire, bourg, album, réglages. `expedition.ts` pour sa carte et ses panneaux, `gestes.ts` pour le doigt qui glisse |
 | `outils/` | Pilote automatique, simulation d’équilibrage, captures, icônes |
 
 Pour régler la difficulté, commencer par `src/donnees/vagues.ts` (la rue) et `REVERBERE` dans `src/donnees/quartier.ts` (les lampes), puis lancer `npm run equilibrage`. Les styles à surveiller sont `novice`, qui n’esquive rien, `promeneur`, le même en moins pressé, et `curieux`, qui explore. On peut préciser l’arme et les talents : `npm run equilibrage 8 curieux 1000 cloche 2`. Suivent la difficulté, l’équipement et l’épreuve : `… cloche 2 3 a1 ailes`. `NUITS=5` devant la commande joue une nuit déjà connue, avec ses rencontres et ses ombres nouvelles ; `QUARTIER=gare` la joue ailleurs qu’à Cendrefond (`canaux`, `gare`, `cloches`, `jardins`, ou `place` pour la dernière nuit) ; `BUT=siege` lui donne un autre but que la ronde (`escorte`, `siege`, `chasse`) ; `VITRAIL=25` pose les verres, et `BLANCHE=1` reste dehors après l’aube.
@@ -312,6 +330,7 @@ Une fois la rue éclairée, les menus faisaient pauvre : des icônes au trait bl
 ### Ce qui fait un jeu fini
 
 - **Une nuit interrompue n’est plus perdue** (`src/moteur/memoire.ts`). Un téléphone ferme un jeu sans prévenir dès qu’on regarde ailleurs. La nuit entière est rangée quand la page se cache, à chaque pause et à chaque choix de cartes ; à l’ouverture suivante, le jeu est en pause, là où on l’avait laissé. Tout y est, jusqu’à la cible de chaque phalène : un essai rejoue dix secondes des deux côtés, dans les six lieux, et compare les deux nuits signe par signe. Une nuit rangée ne sert qu’à la version qui l’a écrite, et disparaît dès que la nuit est comptée.
+- **Au bout d’une nuit, les boutons restent sous le pouce.** Une nuit qui a beaucoup laissé remplit plus d’un écran : le bilan se lit en glissant, et « Revenir au bourg » ne bouge pas.
 - **Une erreur ne fige plus l’écran.** On passe à l’image suivante ; si rien ne revient, le jeu le dit, range ce qu’il faut et propose de repartir. Une nuit qui le ferait tomber deux fois est oubliée.
 - **Le chargement est une flamme**, montrée seulement s’il se fait sentir (un quart de seconde). Les polices et les grandes images sont prêtes avant qu’on voie le bourg : plus de texte qui change de forme.
 - **On entre dans la Nuit par la lampe** : une lumière s’ouvre dans le noir, autour du héros. Le jeu tourne déjà dessous, un toucher n’attend jamais.
@@ -424,6 +443,33 @@ Neuf parties entières jouées par le pilote automatique, de la première nuit �
 - **Personne ne perd rien.** Une partie commencée avant garde tout ce que les anciennes règles avaient ouvert : armes, objets, buts, quartiers et talents (`avance` et `acquis` dans la sauvegarde). La première nuit, et les nuits de qui avait déjà tout, se jouent exactement comme avant : douze d’entre elles, rejouées dans les deux versions, donnent le même résultat au signe près.
 - **Ce qui manque à la mesure.** Le pilote ne choisit jamais d’épreuve. Ses parties ne disent donc rien de ce que Rose fait durer.
 
+### L’expédition
+
+Étaler les découvertes fait durer l’histoire. Restait à donner une raison de revenir quand elle est finie, et des choix qui comptent plus longtemps qu’une nuit.
+
+- **Choisir sa route, pas une nuit de plus.** À chaque étape, on pèse trois choses : ce que la nuit demande, ce qu’elle rapporte, et la vie qu’il reste. La carte montre tout dès le départ, jusqu’aux deux gardiens qui attendent en haut.
+- **La carte ne tend pas de piège** (`carteJuste`). On n’est jamais obligé d’entrer dans une nuit rude, et il y a de vrais choix à chacun des premiers étages. Des essais le vérifient sur des centaines de cartes.
+- **Rien à gagner à recommencer.** Une étape a toujours la même nuit, les mêmes cartes et les mêmes offres. Fermer le jeu pour en avoir d’autres ne sert à rien ; le fermer ne coûte rien non plus.
+- **Une expédition n’est pas une nuit de l’histoire.** Elle ne fait avancer ni les découvertes ni les aubes : on ne peut pas s’en servir pour brûler les étapes. Mais ses lampes, ses lucioles, ses objets, ses pages de bestiaire et ses défis comptent, et les demandes des habitants avancent. Celles qui veulent une aube le disent, et ne s’affichent pas en route.
+- **Une nuit ordinaire reste une nuit ordinaire.** Rejouées par le pilote dans la version d’avant et dans celle-ci, la première nuit et une quinzième donnent le même résultat au signe près.
+- **On finissait de s’équiper trop tôt.** Au premier réglage, un joueur simulé allait au bout 33 fois sur 36 en difficulté 3, là où il gagne une nuit ordinaire sur deux. En expédition, le prix des niveaux grimpe donc plus vite, et la Nuit se fâche un peu plus à chaque étape.
+- **Les lampes soignent peu, mais elles soignent.** Sans aucun soin, celui qui prend le temps d’explorer n’arrivait au bout que 12 fois sur 36. Un cinquième des soins, et trois lampes par ronde au lieu de quatre, l’ont remis au niveau des autres.
+- **Douze lettres, une par réussite.** Elles étaient dans le sac d’un facteur, et ne seront jamais arrivées à temps. C’est la seule récompense qui ne rend pas plus fort.
+- **Une huitième constellation**, « L’Échelle » : six façons d’aller au bout, dont une avec chacun des six personnages.
+- **Elle va plus vite, et c’est voulu.** Une expédition réussie rallume une douzaine de lampes en huit minutes, contre neuf en nuits ordinaires, et rapporte à la minute un tiers à deux tiers de lucioles en plus. C’est l’attente des dernières lampes qui lassait.
+
+À joueur égal, elle se réussit à peu près aussi souvent qu’une nuit : un peu plus quand on va droit au but, un peu moins quand on traîne. Trente-six parties simulées par case ; huit réussites d’écart peuvent encore tenir au hasard.
+
+| Joueur simulé | Aubes, en ronde à Cendrefond | Expéditions au bout | Leur durée |
+| --- | --- | --- | --- |
+| Il n’esquive rien, après onze nuits (difficulté 1) | 4 | 12 | 6 min 55 |
+| Il esquive, après onze nuits (difficulté 1) | 28 | 32 | 7 min 55 |
+| Il esquive, talents au rang 3 (difficulté 3) | 18 | 22 | 8 min 30 |
+| Il explore, talents au rang 3 (difficulté 3) | 30 | 22 | 11 min 10 |
+| Il esquive, mieux équipé (difficulté 5) | 5 | 11 | 8 min 25 |
+
+Ce qui manque à la mesure : le pilote connaît les règles et ne se trompe jamais de bouton, et aucune carrière simulée ne mêle encore nuits et expéditions. On ne sait donc pas de combien de nuits elles raccourcissent l’histoire.
+
 ### Les quartiers
 
 - **Un danger par quartier, un seul.** Il vient de la rue et non d’une ombre de plus : la foule, les armes et les cinq lampes restent les mêmes, c’est la façon de marcher qui change.
@@ -436,7 +482,7 @@ Neuf parties entières jouées par le pilote automatique, de la première nuit �
 
 ### Entre les nuits
 
-- **Trois pages, dans l’album.** Les défis, le bestiaire et le vitrail étaient trois tuiles serrées en haut du bourg, qui repoussaient ses habitants. Ils ont leur onglet, chacun avec son image, qui se remplit avec eux.
+- **Des pages, dans l’album.** Les défis, le bestiaire et le vitrail étaient trois tuiles serrées en haut du bourg, qui repoussaient ses habitants. Ils ont leur onglet, chacun avec son image, qui se remplit avec eux. Les lettres du facteur les y ont rejoints.
 - **Un défi décrit une façon de jouer**, pas une corvée : une seule arme, un pacte, la rue qui travaille à ta place. Ceux qui se comptent disent où l’on en est, et ce qui était déjà fait compte dès la mise à jour.
 - **Les verres du bord valent peu, les huit pétales changent quelque chose** : une fiole en poche, un coffre de plus, une relance. Un verre ne tient que si ceux qui le portent sont posés. Le tout pèse moins que les talents.
 - **Le bestiaire donne un vrai conseil.** Le point faible d’une ombre se lit après l’avoir vaincue une fois, au moment où il sert.

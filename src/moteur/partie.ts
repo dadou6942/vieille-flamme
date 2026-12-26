@@ -6,6 +6,7 @@ import {
 } from '../donnees/ennemis';
 import { BLANCHE, etincellesBlanches } from '../donnees/blanche';
 import { DERNIERE } from '../donnees/derniere';
+import { EXPEDITION, type Bagage, type Etape } from '../donnees/expedition';
 import { BRANCHES, ESCORTE, HATE_DES_HEURES, SIEGE, type IdBut } from '../donnees/buts';
 import type { BilanNuit } from '../donnees/cite';
 import { PERSONNAGES, REGLES, type IdPerso } from '../donnees/personnages';
@@ -72,6 +73,8 @@ export interface Preparatifs {
   veilles?: number;
   /** Ce que la nuit demande. La première et la dernière sont toujours des rondes. */
   but?: IdBut;
+  /** Une nuit courte, au milieu d'une expédition. */
+  etape?: Etape;
 }
 
 /** Une ruée qui en veut à une place, et non au Lampiste. */
@@ -147,8 +150,8 @@ export class Partie {
   doublures: Doublure[] = [];
   stats: Statistiques;
   choix: IdCarte[] = [];
-  /** D'où vient le choix en cours : un niveau gagné, un coffret ouvert, le marchand, ou la flamme qu'il a vendue. */
-  offrande: 'niveau' | 'coffret' | 'marchand' | 'flamme' = 'niveau';
+  /** D'où vient le choix en cours : un niveau gagné, un coffret ouvert, le marchand, la flamme qu'il a vendue, ou Rose, à une halte. */
+  offrande: 'niveau' | 'coffret' | 'marchand' | 'flamme' | 'pacte' = 'niveau';
   /** Flammes encore à prendre dans le coffret ouvert, après celle-ci. */
   flammes = 0;
   /** Fois où l'on peut encore changer les trois cartes. */
@@ -218,15 +221,18 @@ export class Partie {
   readonly derniere: Derniere | null = null;
   /** Ce que cette nuit demande de particulier, ou null quand c'est une ronde. */
   but: Escorte | Siege | Chasse | null = null;
+  /** Une nuit courte de l'expédition, ou null. */
+  readonly etape: Etape | null;
   /** Où et depuis quand il s'attarde. */
   private halte = { x: 0, y: 0, t: 0 };
 
   constructor(readonly graine: number, readonly preparatifs: Preparatifs = {}) {
-    const { perso = 'noctambre', talents = talentsVides(), pieces = [], vitrail = [], quartier = 'cendres', nuits = 0, decouvertes = nuits, veilles = 0 } = preparatifs;
+    const { perso = 'noctambre', talents = talentsVides(), pieces = [], vitrail = [], quartier = 'cendres', nuits = 0, decouvertes = nuits, veilles = 0, etape = null } = preparatifs;
     let { arme = 'lanterne', profondeur = 1, presage = null } = preparatifs;
     this.alea = new Alea(graine);
     const q = (this.quartier = QUARTIERS[quartier]);
     this.nuits = nuits;
+    this.etape = etape;
     const derniere = quartier === 'place';
     if (derniere) {
       this.derniere = new Derniere(this, veilles);
@@ -258,23 +264,31 @@ export class Partie {
     this.presage = presage ? PRESAGES[presage] : {};
     this.verres = effetsVitrail(vitrail);
     this.dons = donsVitrail(vitrail);
-    this.durete = durete(profondeur);
+    this.durete = durete(profondeur) + (preparatifs.etape?.durete ?? 0);
     this.niveaux[arme] = 1 + this.pouvoirs.avance;
     // un tirage à part : ce qu'on trouve ne change ni les lampes, ni ceux qui viennent
-    const sort = new Alea(graine ^ 0x5f3759df);
+    const sort = new Alea((etape?.sort ?? graine) ^ 0x5f3759df);
     this.etalage = etaler(arme, decouvertes, (source, n) => sort.tirer(source, n));
     this.stats = this.calculer();
     this.vie = this.stats.vieMax;
     this.relances = this.talents.relance + (this.dons.has('idee') ? 1 : 0);
     if (this.dons.has('depart')) this.cireRecue = cirePourNiveau(1) - 1;
     this.souffles = this.talents.souffle;
+    const bagage = etape?.bagage ?? null;
+    if (bagage) this.deballer(bagage);
+    if (etape) {
+      if (!bagage) for (let i = 1; i <= EXPEDITION.avance; i++) this.cireRecue += this.prixDe(i);
+      this.prochainAncien = Math.max(EXPEDITION.geant, ANCIEN.premier - etape.heure);
+      this.prochainVisiteur = Math.max(EXPEDITION.visiteur, VISITEURS.premier - etape.heure);
+    }
     // la première nuit est toujours la même ; ensuite, les lampes changent de place, et la Nuit peut demander autre chose
     const but = nuits > 0 && !derniere ? (preparatifs.but ?? 'ronde') : 'ronde';
     const place = but === 'siege' ? q.reverberes[this.alea.tirer(SIEGE.places[q.id as IdQuartier], 1)[0]!]! : null;
     const jarres = place ? tirerJarres(q, place, this.alea) : [];
-    const lampes = place ? BRANCHES.map((b) => ({ ...place, ...b }))
-      : but === 'escorte' ? tirerTraversee(q, this.alea)
-      : nuits > 0 && !derniere ? tirerLampes(q, this.alea) : q.reverberes.slice(0, TIRAGE.lampes);
+    const nombre = etape?.lampes ?? TIRAGE.lampes;
+    const lampes = place ? BRANCHES.slice(0, nombre).map((b) => ({ ...place, ...b }))
+      : but === 'escorte' ? tirerTraversee(q, this.alea, nombre)
+      : nuits > 0 && !derniere ? tirerLampes(q, this.alea, nombre) : q.reverberes.slice(0, nombre);
     if (place) {
       const { x, y } = this.placeLibre(place.x, place.y + SIEGE.depart, JOUEUR.rayon);
       Object.assign(this.joueur, { x, y, ox: x, oy: y });
@@ -283,10 +297,11 @@ export class Partie {
     this.reverberes = lampes.map((r) => ({ ...r, allume: false, progres: 0, enCours: false, reserve: 0, allumeDepuis: 0 }));
     this.fioles = (place ? jarres : lampes).map((r) => ({ ...r.fiole, age: 0 }));
     if (this.dons.has('fiole')) this.fioles.push({ ...this.placeLibre(q.depart.x + 66, q.depart.y - 20, 14), age: 0 });
+    if (bagage?.fioles) this.poserFioles(bagage.fioles);
     const autres = q.reverberes.filter((r) => !lampes.includes(r));
     const mimes = nuits === 0 || derniere || but === 'chasse' ? q.mimes : tirerMimes(q, [...lampes, ...jarres.slice(0, TIRAGE.lampes)], this.alea);
     for (const m of mimes) this.faireNaitre('mime', m.x, m.y);
-    this.coffrets = this.alea.tirer(but === 'escorte' ? leLong([q.depart, ...lampes], q.coffrets) : q.coffrets, COFFRET.nombre + this.pouvoirs.coffret + (this.dons.has('coffret') ? 1 : 0)).map((c) => ({ ...c, pris: false }));
+    this.coffrets = this.alea.tirer(but === 'escorte' ? leLong([q.depart, ...lampes], q.coffrets) : q.coffrets, (etape ? EXPEDITION.coffres : COFFRET.nombre) + this.pouvoirs.coffret + (this.dons.has('coffret') ? 1 : 0) + (bagage?.plan ? 1 : 0)).map((c) => ({ ...c, pris: false }));
     if (nuits > 0 && !derniere) {
       const connus = (['sonneur', 'jumelle', 'porteur'] as const).filter((k) => decouvertes >= VISITEURS.des[k]);
       this.visiteurs = this.alea.tirer(connus, connus.length);
@@ -295,7 +310,70 @@ export class Partie {
     if (but === 'chasse') this.but = new Chasse(this, autres);
     if (place) this.but = new Siege(this, jarres.map(({ x, y }) => ({ x, y })));
     const t = nuits > 0 ? this.alea.suivant() : 1;
-    this.rencontres = new Rencontres(this, nuits === 0 || derniere ? null : t < RENCONTRES.deux ? 'deux' : t < (1 + RENCONTRES.deux) / 2 ? 'procession' : 'marchand');
+    this.rencontres = new Rencontres(this, nuits === 0 || derniere || etape ? null : t < RENCONTRES.deux ? 'deux' : t < (1 + RENCONTRES.deux) / 2 ? 'procession' : 'marchand');
+  }
+
+  // ───────────────────────── l'expédition ─────────────────────────
+
+  /** Il reprend la route avec ce qu'il avait en main, et les blessures qu'il avait. */
+  private deballer(b: Bagage): void {
+    this.niveaux = { ...niveauxVides(), ...b.niveaux };
+    this.felees = [...b.felees];
+    this.accords = [...b.accords];
+    this.cedee = b.cedee;
+    this.veille = b.veille;
+    this.plan = b.plan;
+    this.niveau = b.niveau;
+    this.cireRecue = b.cire;
+    this.relances = b.relances;
+    this.souffles = b.souffles;
+    this.vie = b.vie;
+    this.perso.proposes = b.proposes;
+    this.perso.savoirs = [...b.savoirs];
+    this.stats = this.calculer();
+    this.vie = Math.min(this.stats.vieMax, b.vie);
+  }
+
+  /** Tout ce qui le suivra à la prochaine étape. */
+  get bagage(): Bagage {
+    const halte = this.etape?.escale === true;
+    return {
+      niveaux: { ...this.niveaux }, felees: [...this.felees], accords: [...this.accords],
+      savoirs: [...this.perso.savoirs], proposes: this.perso.proposes,
+      niveau: this.niveau, cire: this.cireRecue, vie: Math.ceil(this.vie),
+      relances: this.relances, souffles: this.souffles, cedee: this.cedee, veille: this.veille,
+      // un plan et des fioles ne servent que la nuit d'après
+      plan: halte && this.plan, fioles: halte ? this.fioles.length : 0,
+    };
+  }
+
+  /** Les lampes que la Nuit compte : celles de cette nuit, et l'avance qu'elle a prise en route. */
+  private get lampesComptees(): number {
+    return this.nbAllumes + (this.etape?.acquises ?? 0);
+  }
+
+  /** Une halte lui tend quelque chose : un coffre d'une flamme ou plus, ou les pactes de Rose. Faux s'il n'y a plus rien à prendre. */
+  offrir(quoi: 'coffret' | 'pacte', nombre: number): boolean {
+    if (quoi === 'coffret') {
+      this.flammes = nombre - 1;
+      return this.proposer('coffret');
+    }
+    this.choix = this.alea.tirer(this.pactesLibres(), nombre);
+    this.offrande = 'pacte';
+    if (this.choix.length) this.phase = 'choix';
+    return this.choix.length > 0;
+  }
+
+  /** Les niveaux que valent ses dernières gouttes, ramassées après la dernière lampe. Vrai tant qu'il en reste un à choisir. */
+  solder(): boolean {
+    while (this.phase === 'jeu' && this.cireRecue >= this.prixDuNiveau) this.monterNiveau();
+    return this.phase === 'choix';
+  }
+
+  /** De la vie en plus, jusqu'au bout de l'expédition. */
+  fortifier(v: number): void {
+    this.cedee -= v;
+    this.recalculer();
   }
 
   /** Le joueur est-il sous la protection d'un réverbère ? */
@@ -330,7 +408,7 @@ export class Partie {
 
   /** Part des soins que rendent les lampes. */
   private get soinDesLampes(): number {
-    return (this.presage.soin ?? 1) * (this.perso.savoirs.includes('geste') ? REGLES.geste.soin : 1) * this.felees.reduce((k, id) => k * (1 - (FELEES[id].sevrage ?? 0)), 1);
+    return (this.etape ? EXPEDITION.soin : 1) * (this.presage.soin ?? 1) * (this.perso.savoirs.includes('geste') ? REGLES.geste.soin : 1) * this.felees.reduce((k, id) => k * (1 - (FELEES[id].sevrage ?? 0)), 1);
   }
 
   // ───────────────────────── boucle ─────────────────────────
@@ -434,7 +512,7 @@ export class Partie {
 
   /** Chemin parcouru vers la prochaine amélioration (0 → 1). */
   get progresNiveau(): number {
-    return borner(this.cireRecue / cirePourNiveau(this.niveau), 0, 1);
+    return borner(this.cireRecue / this.prixDuNiveau, 0, 1);
   }
 
   // ───────────────────────── joueur ─────────────────────────
@@ -510,7 +588,7 @@ export class Partie {
     this.evenements.push({ type: 'coffret', x, y });
     const t = this.alea.suivant();
     this.flammes = t < COFFRET.trois ? 2 : t < COFFRET.deux ? 1 : 0;
-    if (!this.proposer('coffret')) this.soigner(40);
+    if (!this.proposer('coffret')) this.soigner(this.etape ? EXPEDITION.plein.coffre : 40);
   }
 
   private briserFioles(dt: number): void {
@@ -704,14 +782,23 @@ export class Partie {
     this.cires = this.cires.filter((c) => c.valeur > 0 && c.age < 45);
   }
 
+  /** Les gouttes qu'il faut pour le prochain niveau. En expédition, la note grimpe plus vite : on finit de s'équiper en dix minutes, pas en quatre. */
+  private prixDe(niveau: number): number {
+    const prix = cirePourNiveau(niveau);
+    return this.etape ? Math.round(prix * (1 + EXPEDITION.cherte * (niveau - 1))) : prix;
+  }
+  private get prixDuNiveau(): number {
+    return this.prixDe(this.niveau);
+  }
+
   private monterNiveau(): void {
     if (this.phase !== 'jeu') return;
-    const besoin = cirePourNiveau(this.niveau);
+    const besoin = this.prixDuNiveau;
     if (this.cireRecue < besoin) return;
     this.cireRecue -= besoin;
     this.niveau++;
     if (this.dons.has('niveau')) this.soigner(DONS_VERRE.niveau);
-    if (!this.proposer('niveau')) this.soigner(20);
+    if (!this.proposer('niveau')) this.soigner(this.etape ? EXPEDITION.plein.niveau : 20);
   }
 
   /** Ouvre un choix de trois cartes, quatre pour Rose. Renvoie faux si plus rien n'est à prendre. */
@@ -751,10 +838,15 @@ export class Partie {
     }
     if (this.nuits < 1 || cartes.length < 3 || this.niveau < T.niveau || this.felees.length >= T.maximum) return cartes;
     if (this.alea.suivant() >= T.chance || peutEvoluer(cartes.at(-1)!, this.niveaux)) return cartes;
-    const jeunes = this.plusJeuneArme();
-    const libres = IDS_FELEES.filter((id) => !this.felees.includes(id) && (!FELEES[id].niveaux || jeunes) && this.stats.vieMax + (FELEES[id].effets.vieMax ?? 0) >= 50);
+    const libres = this.pactesLibres();
     if (!libres.length) return cartes;
     return [...cartes.slice(0, -1), this.alea.tirer(libres, 1)[0]!];
+  }
+
+  /** Ceux qu'il n'a pas encore acceptés, et qu'il peut payer. */
+  private pactesLibres(): IdFelee[] {
+    const jeunes = this.plusJeuneArme();
+    return IDS_FELEES.filter((id) => !this.felees.includes(id) && (!FELEES[id].niveaux || jeunes) && this.stats.vieMax + (FELEES[id].effets.vieMax ?? 0) >= 50);
   }
 
   private plusJeuneArme(): IdArme | undefined {
@@ -764,7 +856,7 @@ export class Partie {
 
   /** Change les trois cartes, si l'on en a encore le droit. */
   relancer(): boolean {
-    if (this.phase !== 'choix' || this.offrande === 'marchand' || this.relances <= 0) return false;
+    if (this.phase !== 'choix' || this.offrande === 'marchand' || this.offrande === 'pacte' || this.relances <= 0) return false;
     this.relances--;
     // un savoir-faire ne passe pas deux fois : changer les cartes ne le reprend pas
     const savoir = this.choix.find(estSavoir);
@@ -833,7 +925,7 @@ export class Partie {
 
   /** Passer son chemin : il attendra. */
   refuser(): void {
-    if (this.phase !== 'choix' || this.offrande !== 'marchand') return;
+    if (this.phase !== 'choix' || (this.offrande !== 'marchand' && this.offrande !== 'pacte')) return;
     this.choix = [];
     this.joueur.repit = Math.max(this.joueur.repit, 0.8);
     this.phase = 'jeu';
@@ -849,7 +941,6 @@ export class Partie {
     this.joueur.repit = Math.max(this.joueur.repit, 0.8);
     this.phase = 'jeu';
     this.rencontres.marchand = null;
-    const { x, y } = this.joueur;
     switch (id) {
       case 'flamme':
         this.proposer('flamme');
@@ -867,32 +958,44 @@ export class Partie {
         break;
       }
       case 'fioles':
-        for (let i = 0; i < 3; i++) {
-          const a = Math.PI / 2 + (i / 3) * Math.PI * 2;
-          const q = { x: x + Math.cos(a) * 62, y: y + Math.sin(a) * 62 };
-          for (const m of this.obstacles) sortirDuRect(q, 14, m);
-          this.fioles.push({ ...q, age: 0 });
-        }
+        this.poserFioles(3);
         break;
+    }
+  }
+
+  /** Des fioles, en rond à ses pieds. */
+  poserFioles(nombre: number): void {
+    const { x, y } = this.joueur;
+    for (let i = 0; i < nombre; i++) {
+      const a = Math.PI / 2 + (i / nombre) * Math.PI * 2;
+      const q = { x: x + Math.cos(a) * 62, y: y + Math.sin(a) * 62 };
+      for (const m of this.obstacles) sortirDuRect(q, 14, m);
+      this.fioles.push({ ...q, age: 0 });
     }
   }
 
   /** Ce que la nuit rapporte, gagnée ou perdue. */
   get etincelles(): number {
-    const n = etincellesGagnees({ lampes: this.nbAllumes, ombres: this.bilan.ombres, niveau: this.niveau, aube: this.phase === 'victoire', profondeur: this.profondeur });
+    const e = this.etape;
+    const n = e ? etincellesGagnees({
+      lampes: this.nbAllumes, ombres: this.bilan.ombres, niveau: 1 + this.niveau - (e.bagage?.niveau ?? 1), aube: false, profondeur: this.profondeur,
+      enPlus: this.phase !== 'victoire' ? 0 : e.gardien ? EXPEDITION.etincelles.finale : EXPEDITION.etincelles.etape,
+    }) : etincellesGagnees({ lampes: this.nbAllumes, ombres: this.bilan.ombres, niveau: this.niveau, aube: this.phase === 'victoire', profondeur: this.profondeur });
     return Math.round(n * ((this.presage.etincelles ?? 1) + (this.dons.has('etincelles') ? DONS_VERRE.etincelles : 0)));
   }
 
   /** Ce que la cité retiendra de cette nuit. */
   get nuit(): BilanNuit {
+    // en expédition, une nuit ne se vante que de ce qu'elle a fait elle-même
+    const avant = this.etape?.bagage;
     return {
       ...this.bilan,
-      evolutions: IDS_ARMES.filter((id) => this.niveaux[id] >= NIVEAU_EVOLUE).length,
+      evolutions: IDS_ARMES.filter((id) => this.niveaux[id] >= NIVEAU_EVOLUE && !((avant?.niveaux[id] ?? 0) >= NIVEAU_EVOLUE)).length,
       armes: IDS_ARMES.filter((id) => this.niveaux[id] > 0).length,
-      accords: this.accords.length,
+      accords: this.accords.length - (avant?.accords.length ?? 0),
       temps: this.temps,
       lampes: this.nbAllumes,
-      aube: this.phase === 'victoire',
+      aube: this.phase === 'victoire' && !this.etape,
       profondeur: this.profondeur,
       presage: this.presage.nom !== undefined,
       perso: this.perso.id,
@@ -969,7 +1072,7 @@ export class Partie {
     if (this.blanche !== null) return; // après l'aube, plus personne n'attend sous la cinquième
     if (this.derniere) return this.derniere.allumee(i);
     if (this.but) return this.but.allumee(i);
-    if (this.nuits > 1 && this.nbAllumes === MERE.lampe) this.attenteMere = MERE.attente;
+    if (this.nuits > 1 && !this.etape && this.nbAllumes === MERE.lampe) this.attenteMere = MERE.attente;
     this.enchainer();
   }
 
@@ -1000,8 +1103,9 @@ export class Partie {
     return this.attenteGardien !== null;
   }
 
-  /** Un silence, puis il sort des pavés. */
+  /** Un silence, puis il sort des pavés. Au milieu d'une expédition, personne n'attend sous la dernière lampe : la nuit s'arrête là. */
   attendreLeGardien(): void {
+    if (this.etape && !this.etape.gardien) return this.vaincre();
     this.attenteGardien = VEILLEUR.attente;
     this.attenteMere = null;
     this.ruee = null;
@@ -1172,7 +1276,13 @@ export class Partie {
     this.ondes = [];
     this.arsenal.vider();
     this.phase = 'victoire';
-    this.evenements.push({ type: 'victoire' });
+    if (this.etape) {
+      // la route continue : rien de ce qu'elles ont laissé n'est perdu
+      this.ruee = null;
+      for (const c of this.cires) this.cireRecue += c.valeur * this.stats.cire;
+      this.cires = [];
+    }
+    this.evenements.push({ type: this.etape && !this.etape.gardien ? 'franchie' : 'victoire' });
   }
 
   // ───────────────────────── la dernière nuit ─────────────────────────
@@ -1223,7 +1333,7 @@ export class Partie {
 
   /** L'aube est là, mais il reste dehors : la Nuit revient, et ne s'arrêtera plus. */
   rester(): boolean {
-    if (this.phase !== 'victoire' || this.blanche !== null || this.derniere) return false;
+    if (this.phase !== 'victoire' || this.blanche !== null || this.derniere || this.etape) return false;
     this.phase = 'jeu';
     this.blanche = 0;
     this.gardien = null;
@@ -1266,7 +1376,7 @@ export class Partie {
 
   faireNaitre(type: TypeEnnemi, x: number, y: number): Ennemi {
     const fiche = ENNEMIS[type];
-    const dur = 1 + ENDURCISSEMENT.parMinute * (this.heure / 60) + ENDURCISSEMENT.parReverbere * this.nbAllumes + STAGNATION.vie * this.stagnation + STAGNATION.insistance * this.insistance + BLANCHE.vie * this.minutesBlanches;
+    const dur = 1 + ENDURCISSEMENT.parMinute * (this.heure / 60) + ENDURCISSEMENT.parReverbere * this.lampesComptees + STAGNATION.vie * this.stagnation + STAGNATION.insistance * this.insistance + BLANCHE.vie * this.minutesBlanches;
     const vie = fiche.vie * dur * (1 + PROFONDEUR.vie * this.durete);
     const e: Ennemi = {
       id: this.prochainId++,
@@ -1700,7 +1810,7 @@ export class Partie {
 
   /** L'heure qu'il est pour la Nuit : c'est elle qui fait grossir la foule, et l'endurcit. */
   get heure(): number {
-    return this.temps * (1 + HATE_DES_HEURES[this.but?.id ?? 'ronde'] * (this.profondeur - 1));
+    return (this.etape?.heure ?? 0) + this.temps * (1 + HATE_DES_HEURES[this.but?.id ?? 'ronde'] * (this.profondeur - 1));
   }
 
   debitActuel(): { debit: number; moucheurs: number; veuves: number } {
@@ -1720,7 +1830,7 @@ export class Partie {
     debit *= (1 + BLANCHE.debit * this.minutesBlanches) * (this.derniere?.debit ?? 1);
     if (this.mere) debit *= MERE.debit;
     if (this.reverberes.some((r) => r.enCours)) {
-      const assaut = ASSAUTS[Math.min(this.nbAllumes, ASSAUTS.length - 1)]!;
+      const assaut = ASSAUTS[Math.min(this.lampesComptees, ASSAUTS.length - 1)]!;
       debit += assaut.debit;
       moucheurs = Math.max(moucheurs, assaut.moucheurs);
     }

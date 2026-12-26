@@ -19,6 +19,7 @@
   "screenshots": [
     { "src": "./vues/bourg.jpg", "sizes": "786x1704", "type": "image/jpeg", "form_factor": "narrow", "label": "Le bourg, rallumé lampe après lampe" },
     { "src": "./vues/nuit.jpg", "sizes": "786x1704", "type": "image/jpeg", "form_factor": "narrow", "label": "Une nuit à Cendrefond" },
-    { "src": "./vues/cartes.jpg", "sizes": "786x1704", "type": "image/jpeg", "form_factor": "narrow", "label": "Trois cartes à chaque niveau" }
+    { "src": "./vues/cartes.jpg", "sizes": "786x1704", "type": "image/jpeg", "form_factor": "narrow", "label": "Trois cartes à chaque niveau" },
+    { "src": "./vues/expedition.jpg", "sizes": "786x1704", "type": "image/jpeg", "form_factor": "narrow", "label": "L’expédition : un chemin à choisir jusqu’en haut du bourg" }
   ]
 }

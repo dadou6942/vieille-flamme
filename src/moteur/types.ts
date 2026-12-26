@@ -468,6 +468,8 @@ export type Evenement =
   | { type: 'mimeAllume'; x: number; y: number }
   | { type: 'adieu' }
   | { type: 'pose'; x: number; y: number }
+  /** Une étape de l'expédition est franchie : ce n'est pas encore l'aube. */
+  | { type: 'franchie' }
   | { type: 'victoire' };
 
 export type Phase = 'jeu' | 'choix' | 'defaite' | 'victoire';

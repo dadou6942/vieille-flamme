@@ -155,7 +155,7 @@ export const OBJETS_CONFIES: readonly IdObjet[] = ['capuche', 'tablier', 'cle', 
 export const POUVOIRS = { arret: 25, moisson: 120, ressac: { rayon: 135, recul: 340, degats: 18 } } as const;
 
 const pc = (v: number): string => `${Math.round(v * 100)} %`;
-const s = (v: number): string => `${String(v).replace('.', ',')} s`;
+const s = (v: number): string => `${String(v).replace('.', ',')}\u00a0s`;
 
 const DIRE_STAT: Record<keyof Effets, (v: number) => string> = {
   vieMax: (v) => `${v} de vie en plus`,
@@ -169,16 +169,16 @@ const DIRE_STAT: Record<keyof Effets, (v: number) => string> = {
 };
 
 const DIRE_POUVOIR: Record<IdPouvoir, (v: number) => string> = {
-  pare: (v) => `Toutes les ${v} s, il arrête un coup à ta place`,
+  pare: (v) => `Toutes les ${s(v)}, il arrête un coup à ta place`,
   ville: (v) => `Chaque lampe rallumée agrandit ton cercle de ${pc(v)} pour la nuit`,
   discret: (v) => `La charge des Souffleurs et les larmes des Pleureuses font ${pc(v)} moins mal`,
-  ressac: (v) => `Quand on te blesse, une onde repousse les ombres, toutes les ${v} s au plus`,
+  ressac: (v) => `Quand on te blesse, une onde repousse les ombres, toutes les ${s(v)} au plus`,
   chasse: (v) => `Tu frappes ${pc(v)} plus fort les Géants et les gardiens`,
   moisson: (v) => `Toutes les ${POUVOIRS.moisson} ombres dissipées, tu retrouves ${v} de vie`,
   huile: (v) => `Les fioles embrasent ${pc(v)} plus large et plus fort`,
   aubaine: (v) => `Les ombres laissent ${pc(v)} de fioles en plus`,
   verrou: (v) => `Quand une lampe sursaute, les ombres se figent ${s(v)}`,
-  arret: (v) => `Toutes les ${POUVOIRS.arret} s, les ombres de ton cercle se figent ${s(v)}`,
+  arret: (v) => `Toutes les ${s(POUVOIRS.arret)}, les ombres de ton cercle se figent ${s(v)}`,
   coffret: (v) => (v > 1 ? `${v} coffres de plus se cachent dans chaque nuit` : 'Un coffre de plus se cache dans chaque nuit'),
   serment: (v) => `Sous un tiers de ta vie, tes armes frappent ${pc(v)} plus fort`,
   avance: (v) => `Ton arme de départ commence au niveau ${v + 1}`,

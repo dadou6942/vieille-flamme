@@ -51,8 +51,8 @@ export const PROFONDEUR = { vie: 0.3, debit: 0.12, degats: 0.15, raideur: 0.35 }
 /** Combien de fois appliquer PROFONDEUR : 0, 1, puis de plus en plus vite. L'équipement complet doit garder un adversaire. */
 export const durete = (profondeur: number): number => (profondeur - 1) * (1 + (PROFONDEUR.raideur * Math.max(0, profondeur - 2)) / 2);
 
-export const etincellesGagnees = (n: { lampes: number; ombres: number; niveau: number; aube: boolean; profondeur: number }): number =>
+export const etincellesGagnees = (n: { lampes: number; ombres: number; niveau: number; aube: boolean; profondeur: number; enPlus?: number }): number =>
   Math.round(
-    (n.lampes * ETINCELLES.parLampe + n.ombres / ETINCELLES.ombresPourUne + (n.niveau - 1) * ETINCELLES.parNiveau + (n.aube ? ETINCELLES.aube : 0)) *
+    (n.lampes * ETINCELLES.parLampe + n.ombres / ETINCELLES.ombresPourUne + (n.niveau - 1) * ETINCELLES.parNiveau + (n.aube ? ETINCELLES.aube : 0) + (n.enPlus ?? 0)) *
     (1 + ETINCELLES.parProfondeur * (n.profondeur - 1)),
   );

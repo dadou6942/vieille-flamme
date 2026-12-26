@@ -111,7 +111,8 @@ export class Escorte extends Protection implements But {
   }
 
   duree(i: number): number {
-    return ESCORTE.lampes[i]!;
+    // la dernière est celle de sa porte, qu'il y en ait cinq ou moins
+    return i + 1 === this.p.reverberes.length ? ESCORTE.lampes.at(-1)! : ESCORTE.lampes[i]!;
   }
 
   allumee(i: number): void {

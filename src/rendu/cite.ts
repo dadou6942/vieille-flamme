@@ -63,7 +63,7 @@ export class VueCite {
   private horloge = 0;
   /** Part de la ville éclairée, qui rejoint doucement sa vraie valeur : on voit les fenêtres s'allumer. */
   private montre = -1;
-  private cadre = { y: 0.7, s: 1, pret: false };
+  private cadre = { x: 0.5, y: 0.7, s: 1, pret: false };
   private fumees: { x: number; y: number; t: number; d: number }[] = [];
   private cendres = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), v: 0.4 + Math.random(), p: Math.random() * T }));
   private pas = 0;
@@ -83,13 +83,14 @@ export class VueCite {
 
   /**
    * `eau` : hauteur de l'eau à l'écran (0 = haut, 1 = bas) ; `haut` : pixels à laisser au-dessus des flèches.
-   * `refleter` : la carte graphique peint le ciel et l'eau elle-même.
+   * `refleter` : la carte graphique peint le ciel et l'eau elle-même. `serre` : de combien, au plus, on peut s'approcher.
+   * `milieu` : où se tient la ville en largeur (0 = gauche, 1 = droite), quand un panneau couvre un côté.
    */
-  dessiner(c: Pinceau, l: number, h: number, dpr: number, dt: number, e: EtatCite, eau: number, haut: number, refleter?: (v: Panorama) => Pinceau): void {
+  dessiner(c: Pinceau, l: number, h: number, dpr: number, dt: number, e: EtatCite, eau: number, haut: number, refleter?: (v: Panorama) => Pinceau, serre = 1, milieu = 0.5): void {
     this.horloge += dt;
     this.pas = dt;
     const s0 = Math.min(l / LARGE, h / 640);
-    const zoom = Math.max(0.25, Math.min(1, (h * eau - haut) / FLECHES / s0));
+    const zoom = Math.max(0.25, Math.min(serre, (h * eau - haut) / FLECHES / s0));
     this.preparer(Math.min(3, s0 * dpr));
     if (this.montre < 0) this.montre = e.lampes;
     const avant = this.nombre(Math.floor(this.montre));
@@ -100,12 +101,15 @@ export class VueCite {
 
     const q = this.cadre;
     const k = q.pret && !this.mouvementReduit ? Math.min(1, dt * 5) : 1;
+    q.x += (milieu - q.x) * k;
     q.y += (eau - q.y) * k;
     q.s += (zoom - q.s) * k;
     q.pret = true;
     const s = s0 * q.s;
-    const ox = l / 2;
+    const ox = l * q.x;
     const oy = h * q.y;
+    /** De quoi couvrir l'écran des deux côtés de la ville. */
+    const demi = Math.max(ox, l - ox) / s;
 
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
@@ -114,8 +118,8 @@ export class VueCite {
     c.setTransform(dpr * s, 0, 0, dpr * s, ox * dpr, oy * dpr);
     const f = this.fond!;
     c.drawImage(f.toile, -f.l / 2, -HAUT, f.l, f.h);
-    this.prolonger(c, l / s / 2);
-    if (e.jour) this.dorer(c, e.jour, l / s / 2);
+    this.prolonger(c, demi);
+    if (e.jour) this.dorer(c, e.jour, demi);
     this.eclairer(c, e);
     if (refleter) {
       c = refleter({
@@ -123,8 +127,8 @@ export class VueCite {
         chaud: Math.max(borner(e.aubes / 6, 0, 1), e.jour ?? 0), jour: e.jour ?? 0, eclat: this.cuites / Math.max(1, this.fenetres.length),
       });
       c.setTransform(dpr * s, 0, 0, dpr * s, ox * dpr, oy * dpr);
-    } else this.peindreEau(c, l / s, (h - oy) / s, e);
-    this.peindreQuai(c, l / s, (h - oy) / s, e.jour ?? 0, e.libre ?? false, e.qui);
+    } else this.peindreEau(c, demi * 2, (h - oy) / s, e);
+    this.peindreQuai(c, demi * 2, (h - oy) / s, e.jour ?? 0, e.libre ?? false, e.qui);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.peindreCendres(c, l, h);
   }
@@ -1145,7 +1149,7 @@ const TEINTES_FENETRE = ['#ffb551', '#ffc370', '#ffa63e', '#ffbc60', '#ffae49'];
 const BECS = [-24, 60, 158, 206, -64];
 const LANTERNES_PONT = [[-222, -20], [-186, -30.5], [-150, -32], [-114, -30.5], [-78, -20]] as const;
 /** Où se lève chaque constellation, autour du soleil mort. */
-const AU_CIEL: readonly [number, number][] = [[-208, -452], [-208, -384], [150, -456], [-126, -446], [146, -382], [66, -446], [-122, -380]];
+const AU_CIEL: readonly [number, number][] = [[-208, -452], [-208, -384], [150, -456], [-126, -446], [146, -382], [66, -446], [-122, -380], [150, -314]];
 /** Logis des habitants, sur le quai : place, largeur, hauteur du mur, hauteur du toit. */
 const LOGIS: readonly [IdHabitant, number, number, number, number][] = [
   ['ciriere', -18, 50, 44, 24], ['fondeur', 72, 62, 38, 20], ['veuve', 172, 30, 74, 30],

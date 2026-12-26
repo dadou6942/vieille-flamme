@@ -673,6 +673,11 @@ export class Son {
         this.souffle('lowpass', 2500, 60, 0.42, 2);
         [440, 349.23, 293.66, 220].forEach((f, i) => this.note(f, 'triangle', 0.09, 2.2, 0.5 + i * 0.5, 0.7));
         break;
+      case 'franchie':
+        // l'accord de l'aube, sans sa dernière note : ce n'est pas fini
+        this.cloche(293.66, 0.1);
+        [293.66, 369.99, 440].forEach((f, i) => this.note(f, 'triangle', 0.09, 1.7, 0.22 + i * 0.2, 0.6));
+        break;
       case 'victoire':
         this.cloche(293.66, 0.15);
         [293.66, 369.99, 440, 587.33].forEach((f, i) => this.note(f, 'triangle', 0.09, 3.4, 0.4 + i * 0.32, 0.7));

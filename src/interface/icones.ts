@@ -3,6 +3,7 @@ import type { IdAmelioration } from '../donnees/ameliorations';
 import type { IdArme } from '../donnees/armes';
 import type { IdBut } from '../donnees/buts';
 import type { IdHabitant } from '../donnees/cite';
+import type { IdHalte, IdPrix } from '../donnees/expedition';
 import type { IdFelee } from '../donnees/felees';
 import type { Emplacement, IdObjet } from '../donnees/objets';
 import type { IdPerso, IdSavoir } from '../donnees/personnages';
@@ -60,6 +61,15 @@ export const REVERBERE = image('u_lampe');
 /** Ce que la nuit demande : cinq lampes, Lou, la Grande Lampe, une pie et sa flamme. */
 export const ICONES_BUTS: Record<IdBut, string> = { ronde: REVERBERE, ...lot('b_', ['escorte', 'siege', 'chasse']) };
 
+/** L'expédition : sa carte, ses haltes, le signe des nuits rudes, et ce que chaque nuit laisse. */
+export const CARTE_VILLE = image('x_carte');
+export const ICONES_HALTES: Record<IdHalte, string> = lot('x_', ['repos', 'marchand', 'coffre', 'pacte']);
+export const RUDE = image('x_rude');
+export const LETTRE = image('x_lettre');
+export const MEDAILLE = image('x_medaille');
+export const ICONES_PRIX: Record<IdPrix, string> = {
+  coffre: ICONES_HALTES.coffre, soin: ICONES_HALTES.repos, vie: ICONES_TALENTS.coeur, relances: ICONES_TALENTS.relance, lucioles: LUCIOLE, objet: image('n_armoire'), souffle: ICONES_OFFRES.souffle,
+};
 /** Le coffret de la scène d'ouverture : le couvercle se lève à part. */
 export const COFFRE = '<i class="dedans"></i><i class="fond"></i><i class="couvercle"></i>';
 

@@ -95,14 +95,14 @@ describe('le vitrail', () => {
 });
 
 describe('les étoiles', () => {
-  it('sont quarante-deux, en sept constellations bien reliées', () => {
-    expect(NOMBRE_ETOILES).toBe(42);
+  it('sont quarante-huit, en huit constellations bien reliées', () => {
+    expect(NOMBRE_ETOILES).toBe(48);
     for (const c of CONSTELLATIONS) {
       expect(c.etoiles).toHaveLength(6);
       expect(c.places).toHaveLength(6);
       expect(new Set(c.traits.flat())).toEqual(new Set([0, 1, 2, 3, 4, 5].filter((i) => c.nom !== 'La Lanterne' || i !== 3)));
     }
-    expect(new Set(Array.from({ length: 42 }, (_, i) => etoile(i).nom)).size).toBe(42);
+    expect(new Set(Array.from({ length: NOMBRE_ETOILES }, (_, i) => etoile(i).nom)).size).toBe(NOMBRE_ETOILES);
   });
 
   it('une partie neuve n’en a aucune, une nuit parfaite en donne beaucoup', () => {

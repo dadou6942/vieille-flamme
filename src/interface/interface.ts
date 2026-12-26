@@ -1,34 +1,36 @@
+import { HALTES, RANGS } from '../donnees/expedition';
 import { ACCORDS, type IdAccord } from '../donnees/accords';
 import { aVenir, estAmelioration, estArme, estFelee, estOffre, estSavoir, lireCarte, nomPorte, placesDArmes, type IdAmelioration, type IdCarte } from '../donnees/ameliorations';
 import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type IdArme } from '../donnees/armes';
 import { BUTS, IDS_BUTS, type IdBut } from '../donnees/buts';
-import { CARNET } from '../donnees/carnet';
 import type { TypeEnnemi } from '../donnees/ennemis';
-import { etoile } from '../donnees/etoiles';
 import { FELEES } from '../donnees/felees';
 import { JOUEUR } from '../donnees/lampiste';
 import { IDS_PASSIFS, PASSIFS } from '../donnees/passifs';
 import { IDS_TALENTS, prixTalent, TALENTS, type IdTalent } from '../donnees/talents';
 import { HABITANTS, IDS_HABITANTS, IDS_MONUMENTS, MONUMENTS, type IdHabitant } from '../donnees/cite';
-import { IDS_EMPLACEMENTS, OBJETS, type Emplacement, type IdObjet, type Piece } from '../donnees/objets';
+import { IDS_EMPLACEMENTS, type Emplacement, type IdObjet, type Piece } from '../donnees/objets';
 import { IDS_PERSOS, PERSONNAGES, SAVOIRS, type IdPerso } from '../donnees/personnages';
 import { PRESAGES } from '../donnees/presages';
 import { IDS_QUARTIERS, QUARTIERS, type IdLieu, type IdQuartier } from '../donnees/quartier';
 import { GRANDS, INDICES, TEXTES, type IdIndice } from '../donnees/textes';
 import { VERRES } from '../donnees/vitrail';
 import { armeOuverte, avanceeDe, butNeuf, butOuvert, butsOuverts, citeAppelle, decouvertes, demandeDe, demandePrete, derniereOuverte, estRevenu, lampesManquantes, lieuOuvert, malleAppelle, monumentsPrets, persoOuvert, persosOuverts, peutPoser, porteurDe, prochainMonument, quartierAvant, quartierNeuf, quartierOuvert, quartiersOuverts, quiConfie, recueilAppelle, sansAube, vitrailOuvert } from '../moteur/cite';
+import { expeditionOuverte } from '../moteur/expedition';
 import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
 import { ouvrirVitrail, type ActionsPages } from './pages';
 import { ecranCite, type ActionsCite } from './cite';
+import { ecranButin, ecranExpedition, ecranRetour, type ActionsExpedition, type Bout, type Moment } from './expedition';
 import { suivreLeDoigt } from './gestes';
 import { boutonPlace, ecranMalle, type ActionsMalle } from './malle';
+import { direNouvelles, direTrouvailles } from './nouvelles';
 import { ouvrirPlace, vignette } from './objets';
 import { ecranRecueil } from './recueil';
 import { fermerFeuille, ouvrirFeuille, repeindreFeuille } from './feuille';
 import { copierDepuis, ouvrirReglages, type ActionsReglages } from './reglages';
 import { sceneAccord, sceneCoffret, sceneEvolution } from './scenes';
-import { CADENAS, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ECLAT, FILET, HAUSSE, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_BUTS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_SAVOIRS, ICONES_TALENTS, BUSTES, REVERBERE, LUCIOLE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
+import { CADENAS, CARTE_VILLE, CHANGER, CHEVRON, COCHE, COEUR, ECHELON, ECLAT, FILET, HAUSSE, HORLOGE, ICONES, ICONES_ACCORDS, ICONES_BUTS, ICONES_EVOLUES, ICONES_FELEES, ICONES_OFFRES, ICONES_SAVOIRS, ICONES_TALENTS, BUSTES, REVERBERE, LUCIOLE, LUNE, OMBRE, ONGLETS, PAUSE, REGLAGES, SON_NON, SON_OUI, VITRAIL } from './icones';
 import { duree, el, insecable, minuscule } from './outils';
 import { VIGNETTES } from './vignettes';
 
@@ -46,7 +48,7 @@ export const suivi = (id: IdHabitant, progres: number, but: number, texte: strin
 const manqueAubes = (s: Sauvegarde): string => TEXTES.derniere.aubes(sansAube(s).map((id) => minuscule(QUARTIERS[id].nom)));
 
 /** Ce qu'on regarde entre deux nuits : cela décide du cadrage de la ville. */
-export type Vue = 'premier' | 'seuil' | 'cite' | 'finale';
+export type Vue = 'premier' | 'seuil' | 'cite' | 'expedition' | 'finale';
 
 /** Les cinq lieux entre deux nuits, de gauche à droite. Le départ est au milieu ; on passe de l'un à l'autre en glissant. */
 const LIEUX = ['atelier', 'malle', 'seuil', 'cite', 'recueil'] as const;
@@ -60,6 +62,8 @@ export interface Gains {
   /** Les quartiers que cette nuit a rouverts, et les nuits qu'on peut maintenant choisir. */
   quartiers: IdQuartier[];
   buts: IdBut[];
+  /** On peut désormais partir en expédition. */
+  expedition: boolean;
   objets: Piece[];
   /** Parmi eux, ceux que cette aube donne pour la première fois. */
   gages: IdObjet[];
@@ -80,7 +84,7 @@ export interface Restee extends Pick<Gains, 'etincelles' | 'etoiles' | 'pages'> 
   neuf: boolean;
 }
 
-export interface Actions extends ActionsCite, ActionsMalle, ActionsPages, Pick<ActionsReglages, 'regler' | 'reprendrePartie'> {
+export interface Actions extends ActionsCite, ActionsMalle, ActionsPages, ActionsExpedition, Pick<ActionsReglages, 'regler' | 'reprendrePartie'> {
   mesurer(): void;
   arreterMesure(): void;
   regarder(vue: Vue): void;
@@ -331,15 +335,16 @@ export class Interface {
         <div class="pied">
           ${this.objectif()}
           <div class="preparatifs">${this.preparatifs()}</div>
-          <button class="principal" data-jouer>${TEXTES.jouer}</button>
+          ${expeditionOuverte(s) ? `<div class="departs"><button class="principal" data-jouer>${TEXTES.jouer}</button>${this.versExpedition()}</div>` : `<button class="principal" data-jouer>${TEXTES.jouer}</button>`}
         </div>
       </section>`);
     e.addEventListener('click', (ev) => {
       const b = (ev.target as Element).closest<HTMLElement>('button');
       if (!b) return;
       if ('jouer' in b.dataset) this.actions.jouer();
-      if ('armes' in b.dataset) this.montrerArmes(e);
-      if ('qui' in b.dataset) this.montrerPersos(e);
+      if ('expedition' in b.dataset) this.actions.ouvrirExpedition();
+      if ('armes' in b.dataset) this.montrerArmes(() => this.rafraichirPreparatifs(e));
+      if ('qui' in b.dataset) this.montrerPersos(() => this.rafraichirPreparatifs(e));
       if (b.dataset.emplacement) ouvrirPlace(s, b.dataset.emplacement as Emplacement, this.actions, () => this.rafraichirPreparatifs(e));
       if ('cite' in b.dataset) this.montrerCite();
       if ('ou' in b.dataset) this.montrerQuartiers(e);
@@ -356,8 +361,17 @@ export class Interface {
     this.montrer(e, premier ? undefined : 'seuil');
   }
 
+  /** L'autre départ : la carte. En route, il dit où l'on en est. */
+  private versExpedition(): string {
+    const { expedition: x, expeditions } = this.save;
+    const E = TEXTES.expedition;
+    const pas = x ? `${x.chemin.length + (x.prix ? 1 : 0)}/${RANGS.length}` : '';
+    const appelle = x !== null || expeditions.parties === 0 || expeditions.butin.length > 0;
+    return `<button class="vers-expedition ${appelle ? 'neuf' : ''}" data-expedition aria-label="${E.titre}${x ? `, ${E.enRoute(x.chemin.length, RANGS.length)}` : ''}">${CARTE_VILLE}<span>${pas || E.bouton}</span></button>`;
+  }
+
   /** Avec quoi ouvrir la nuit. Une arme fermée dit comment l'ouvrir. */
-  private montrerArmes(seuil: HTMLElement): void {
+  private montrerArmes(apres: () => void): void {
     const s = this.save;
     const ligne = (id: IdArme): string => {
       const ouverte = armeOuverte(id, s);
@@ -373,16 +387,16 @@ export class Interface {
       const id = (ev.target as Element).closest<HTMLElement>('[data-arme]')?.dataset.arme as IdArme | undefined;
       if (!id || !armeOuverte(id, s)) return;
       this.actions.prendreArme(id);
-      this.rafraichirPreparatifs(seuil);
+      apres();
       fermerFeuille();
     });
   }
 
-  /** Qui portera la lampe. On regarde quelqu'un, on lit ce qui le distingue, puis on part avec. */
-  private montrerPersos(seuil: HTMLElement): void {
+  /** Qui portera la lampe. On regarde quelqu'un, on lit ce qui le distingue, puis on part avec. `route` : c'est pour une expédition. */
+  private montrerPersos(apres: () => void, route = false): void {
     const s = this.save;
     const Q = TEXTES.qui;
-    let vu = porteurDe(s);
+    let vu = route ? s.perso : porteurDe(s);
     const verrouille = (id: IdPerso): string => {
       if (id === 'noctambre' || persoOuvert(s, id)) return '';
       return estRevenu(s, id) ? Q.ferme(HABITANTS[id].nom) : Q.absent(HABITANTS[id].retour - s.lampes);
@@ -394,7 +408,7 @@ export class Interface {
       const ferme = verrouille(vu);
       const elle = vu === 'ciriere' || vu === 'veuve' || vu === 'actrice';
       const arme = f.arme ?? s.arme;
-      const ici = s.quartier === 'place' && vu !== 'noctambre';
+      const ici = !route && s.quartier === 'place' && vu !== 'noctambre';
       return `
         <h2>${Q.titre}</h2>
         <ul class="gens-de-nuit">${IDS_PERSOS.map(tuile).join('')}</ul>
@@ -431,7 +445,7 @@ export class Interface {
         return;
       }
       this.actions.prendrePerso(b.dataset.prendre as IdPerso);
-      this.rafraichirPreparatifs(seuil);
+      apres();
       fermerFeuille();
     });
   }
@@ -657,11 +671,11 @@ export class Interface {
     return lignes.length ? `<ul class="eveils">${lignes.join('')}</ul>` : '';
   }
 
-  /** Ce que les habitants attendent, à relire pendant une pause. */
-  private demandesEnCours(): string {
+  /** Ce que les habitants attendent, à relire pendant une pause : seulement ce qui peut avancer cette nuit. */
+  private demandesEnCours(p: Partie): string {
     const lignes = IDS_HABITANTS.flatMap((id) => {
       const d = demandeDe(this.save, id);
-      if (!d || !estRevenu(this.save, id) || demandePrete(this.save, id)) return [];
+      if (!d || (p.etape && d.aube) || !estRevenu(this.save, id) || demandePrete(this.save, id)) return [];
       return [suivi(id, avanceeDe(this.save, id), d.but, d.texte)];
     });
     return lignes.length ? `<ul class="attentes">${lignes.join('')}</ul>` : '';
@@ -674,24 +688,88 @@ export class Interface {
         <div class="panneau">
           <header class="tete"><h2>${retour ? TEXTES.nuitGardee.titre : TEXTES.pause}</h2>${this.boutonSon()}</header>
           ${retour ? `<p class="note">${TEXTES.nuitGardee.phrase(p.quartier.nom, p.nbAllumes, p.reverberes.length)}</p>` : ''}
-          ${p.but && p.blanche === null ? `<p class="rappel"><span class="tuile">${ICONES_BUTS[p.but.id]}</span><span><b>${BUTS[p.but.id].nom}</b>${BUTS[p.but.id].texte}</span></p>` : ''}
+          ${this.rappel(p)}
           ${this.porte(p)}
           ${this.recettes(p)}
           ${this.eveils(p)}
-          ${this.demandesEnCours()}
+          ${this.demandesEnCours(p)}
           <div class="actions">
             <button class="principal" data-reprendre>${TEXTES.reprendre}</button>
-            <button class="discret" data-abandonner>${TEXTES.abandonner}</button>
+            <button class="discret" data-abandonner>${p.etape ? TEXTES.expedition.pause : TEXTES.abandonner}</button>
           </div>
         </div>
       </section>`);
     e.querySelector('[data-reprendre]')!.addEventListener('click', () => this.actions.reprendre());
-    e.querySelector('[data-abandonner]')!.addEventListener('click', () => this.actions.abandonner());
+    const b = e.querySelector<HTMLElement>('[data-abandonner]')!;
+    if (p.etape) this.surPourSortir(b, () => this.actions.abandonner());
+    else b.addEventListener('click', () => this.actions.abandonner());
     this.montrer(e);
   }
 
+  /** Ce que la nuit demande, à relire pendant une pause. */
+  private rappel(p: Partie): string {
+    const ligne = (image: string, nom: string, texte: string): string => `<p class="rappel"><span class="tuile">${image}</span><span><b>${nom}</b>${texte}</span></p>`;
+    if (p.etape) return p.etape.gardien ? ligne(CARTE_VILLE, TEXTES.expedition.dernier, TEXTES.expedition.gardien) : ligne(ICONES_BUTS[p.but?.id ?? 'ronde'], BUTS[p.but?.id ?? 'ronde'].nom, BUTS[p.but?.id ?? 'ronde'].court ?? BUTS[p.but?.id ?? 'ronde'].texte);
+    return p.but && p.blanche === null ? ligne(ICONES_BUTS[p.but.id], BUTS[p.but.id].nom, BUTS[p.but.id].texte) : '';
+  }
+
+  /** Arrêter une expédition ne se fait pas d'un doigt distrait : le bouton demande une fois si c'est bien ça. */
+  private surPourSortir(b: HTMLElement, sortir: () => void): void {
+    const E = TEXTES.expedition;
+    b.addEventListener('click', () => {
+      if (b.classList.contains('second')) return sortir();
+      b.className = 'second sortir';
+      b.innerHTML = insecable(`<span>${E.arreterSur}<small>${E.arreterNote}</small></span>`);
+      b.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  // ───────── l'expédition ─────────
+
+  /** La carte, et dessous ce qu'il y a à décider. `p` : ce qu'on a sur soi. */
+  montrerExpedition(p: Partie, moment: Moment): void {
+    const { actions } = this;
+    const e = ecranExpedition(this.save, p, moment, {
+      ...actions,
+      choisirArme: (apres) => this.montrerArmes(apres),
+      choisirPerso: (apres) => this.montrerPersos(apres, true),
+      montrerSac: (sac) => this.montrerSac(sac),
+    });
+    this.hud.hidden = true;
+    this.effacerIndices();
+    actions.regarder('expedition');
+    this.montrer(e);
+  }
+
+  /** Tout ce qui te suit d'une nuit à l'autre, et de quoi s'arrêter là. */
+  private montrerSac(p: Partie): void {
+    const E = TEXTES.expedition;
+    const reserves = [...(p.relances ? [`${CHANGER}${E.reserves.relances(p.relances)}`] : []), ...(p.souffles ? [`${ICONES_OFFRES.souffle}${E.reserves.souffles(p.souffles)}`] : [])];
+    const f = ouvrirFeuille(E.porte, 'sac', `
+      <h2>${E.porte}</h2>
+      ${reserves.length ? `<p class="reserves">${reserves.map((x) => `<span>${x}</span>`).join('')}</p>` : ''}
+      ${this.porte(p)}
+      ${this.recettes(p)}
+      ${this.eveils(p)}
+      <div class="actions"><button class="discret" data-arreter>${E.arreter}</button></div>`);
+    this.surPourSortir(f.querySelector('[data-arreter]')!, () => this.actions.arreterExpedition());
+  }
+
+  montrerButin(pieces: readonly Piece[], garder: (i: number) => void): void {
+    this.hud.hidden = true;
+    this.montrer(ecranButin(pieces, garder));
+  }
+
+  montrerRetour(bout: Bout): void {
+    const e = ecranRetour(bout, this.actions);
+    this.hud.hidden = true;
+    this.effacerIndices();
+    this.montrer(e);
+    if (!document.documentElement.hasAttribute('data-calme')) compter(e.querySelector('.gain strong')!, bout.x.bilan.etincelles);
+  }
+
   private carte(id: IdCarte, p: Partie): string {
-    const a = lireCarte(id, p.niveaux);
+    const a = lireCarte(id, p.niveaux, p.etape);
     const icone = estSavoir(id) ? ICONES_SAVOIRS[id] : estFelee(id) ? ICONES_FELEES[id] : estOffre(id) ? ICONES_OFFRES[id] : a.genre === 'evolution' ? ICONES_EVOLUES[id as IdArme] : ICONES[id];
     const max = estArme(id) ? NIVEAU_MAX_ARME : estAmelioration(id) ? PASSIFS[id].niveauMax : 0;
     const rang = !max || a.genre === 'evolution' ? ''
@@ -712,18 +790,20 @@ export class Interface {
 
   montrerChoix(p: Partie): void {
     const { offrande } = p;
+    const escale = p.etape?.escale === true;
     if (offrande !== 'coffret') this.flammesPrises = 0;
     const [titre, sous] = {
       niveau: [`${TEXTES.niveau} <span class="chiffre">${p.niveau}</span>`, TEXTES.niveauSous],
-      coffret: [TEXTES.coffret, p.flammes > 0 || this.flammesPrises > 0 ? TEXTES.flammesReste(p.flammes) : TEXTES.coffretSous],
+      coffret: [TEXTES.coffret, p.flammes > 0 || this.flammesPrises > 0 ? TEXTES.flammesReste(p.flammes) : escale ? TEXTES.expedition.coffre : TEXTES.coffretSous],
       marchand: [TEXTES.marchand.titre, TEXTES.marchand.sous],
       flamme: [TEXTES.flamme, TEXTES.flammeSous],
+      pacte: [HALTES.pacte.nom, HALTES.pacte.texte],
     }[offrande] as [string, string];
     const e = el(`
       <section class="ecran choix">
-        <header><h2>${titre}</h2><p>${sous}</p></header>
+        <header><h2>${titre}</h2><p>${sous}</p>${escale ? `<span class="puce sante" aria-label="${TEXTES.expedition.vie(Math.ceil(p.vie), p.stats.vieMax)}">${COEUR}${Math.ceil(p.vie)}<small>/ ${p.stats.vieMax}</small></span>` : ''}</header>
         <div class="cartes ${p.choix.length > 3 ? 'quatre' : ''}">${p.choix.map((id) => this.carte(id, p)).join('')}</div>
-        ${offrande === 'marchand' ? `<button class="second refuser" data-refuser>${TEXTES.marchand.refuser}</button>`
+        ${offrande === 'marchand' || offrande === 'pacte' ? `<button class="second refuser" data-refuser>${TEXTES.marchand.refuser}</button>`
           : p.relances > 0 ? `<button class="second relancer" data-relancer>${CHANGER}${TEXTES.relancer}<b>${p.relances}</b></button>` : ''}
         ${this.porte(p)}
       </section>`);
@@ -790,15 +870,7 @@ export class Interface {
     const b = TEXTES.bilan;
     const s = this.save;
     const C = TEXTES.cite;
-    const nouvelles = [
-      ...gains.retours.map((id) => C.rentre(HABITANTS[id].nom, HABITANTS[id].metier)),
-      ...gains.armes.map((id) => TEXTES.debloquee(ARMES[id].nom)),
-      ...(gains.gages.length ? [TEXTES.gage(gains.gages.map((id) => OBJETS[id].nom))] : []),
-      ...gains.quartiers.map((id) => TEXTES.ou.ouvert(QUARTIERS[id].nom)),
-      ...gains.buts.map((id) => TEXTES.quoi.ouvert(BUTS[id].nom)),
-      ...(gains.profondeur ? [TEXTES.profondeurOuverte] : []),
-      ...this.trouve(gains),
-    ];
+    const nouvelles = direNouvelles(gains);
     const suivis = gains.avances.map((id) => {
       const d = demandeDe(s, id)!;
       return demandePrete(s, id)
@@ -823,6 +895,7 @@ export class Interface {
         <div class="recolte">
           <p class="gain">${LUCIOLE}<strong>+${gains.etincelles}</strong> ${b.etincelles(gains.etincelles)}</p>
           ${gains.objets.length ? `<div class="seuil-laisse"><small>${TEXTES.seuilLaisse}</small><div>${gains.objets.map((o) => vignette(o)).join('')}</div></div>` : ''}
+          ${gains.expedition ? `<div class="decouverte vers-carte"><span class="tuile">${CARTE_VILLE}</span><p><b>${TEXTES.expedition.ouverte}</b>${TEXTES.expedition.ouverteSous}</p></div>` : ''}
           ${suivis.length ? `<ul class="attentes">${suivis.join('')}</ul>` : ''}
           ${nouvelles.map((n) => `<p class="nouvelle">${n}</p>`).join('')}
           ${gains.chemin.map((id) => `<div class="decouverte ${estArme(id) ? 'arme' : PASSIFS[id].famille}"><span class="tuile">${ICONES[id]}</span><p><small>${TEXTES.enChemin}</small><b>${nomPorte(id, 1)}</b>${(estArme(id) ? ARMES[id] : PASSIFS[id]).effet}</p></div>`).join('')}
@@ -842,15 +915,6 @@ export class Interface {
     this.effacerIndices();
     this.montrer(e);
     if (!document.documentElement.hasAttribute('data-calme')) compter(e.querySelector('.gain strong')!, gains.etincelles);
-  }
-
-  /** Ce qui s'est ajouté au ciel et au carnet, sans noyer le reste. */
-  private trouve({ etoiles, pages }: Pick<Gains, 'etoiles' | 'pages'>): string[] {
-    const { ciel, carnet } = TEXTES;
-    return [
-      ...(etoiles.length > 1 ? [ciel.neuves(etoiles.length)] : etoiles.map((i) => ciel.neuve(etoile(i).nom))),
-      ...(pages.length > 1 ? [carnet.neuves(pages.length)] : pages.map((k) => carnet.neuve(CARNET.find((p) => p.type === k)!.nom))),
-    ];
   }
 
   /** Après la dernière lampe : le titre, l'heure, puis le chemin parcouru. */
@@ -891,7 +955,7 @@ export class Interface {
         <p class="tenu ${r.neuf ? 'neuf' : ''}"><small>${r.neuf ? B.neuf : B.tenu}</small><strong>${duree(r.temps)}</strong>${r.record > r.temps ? `<small>${B.record} : ${duree(r.record)}</small>` : ''}</p>
         <div class="recolte">
           <p class="gain">${LUCIOLE}<strong>+${r.etincelles}</strong> ${TEXTES.bilan.etincelles(r.etincelles)}</p>
-          ${this.trouve(r).map((n) => `<p class="nouvelle">${n}</p>`).join('')}
+          ${direTrouvailles(r).map((n) => `<p class="nouvelle">${n}</p>`).join('')}
         </div>
         <div class="actions">
           <button class="principal" data-seuil>${B.retour}</button>

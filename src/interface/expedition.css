@@ -1,0 +1,213 @@
+/* L'expédition : la ville et le chemin au-dessus, ce qu'on décide en dessous, sous le pouce. */
+
+/* ───────── depuis l'accueil ───────── */
+
+.departs { display: grid; grid-template-columns: 1fr 80px; gap: 9px; }
+.departs .principal { padding-left: 12px; padding-right: 12px; }
+.vers-expedition { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; padding-bottom: 5px; border-radius: 20px; font-weight: 700; font-size: calc(12.5px * var(--t)); line-height: 1; color: var(--lune); background: linear-gradient(#4259b0, #2e4088); box-shadow: inset 0 -5px 0 #212f69, inset 0 1px 0 rgba(200, 215, 255, 0.35); }
+.vers-expedition .illu { width: 38px; height: 38px; margin: -4px 0 -4px; }
+.vers-expedition.neuf::after { content: ''; position: absolute; top: -3px; right: -3px; width: 13px; height: 13px; border-radius: 50%; background: var(--ambre); box-shadow: 0 0 10px rgba(255, 150, 50, 0.8); }
+
+/* ───────── l'écran ───────── */
+
+.expedition { isolation: isolate; padding: calc(var(--haut) + 12px) 0 0; overflow: hidden; background: linear-gradient(rgba(7, 11, 26, 0.66), rgba(7, 11, 26, 0) 17%); }
+.expedition > .tete, .expedition > .ville { width: calc(100% - var(--gauche) - var(--droite) - 28px); }
+.expedition > .tete { position: relative; z-index: 2; }
+.expedition > .tete h2 { font-size: calc(27px * var(--t)); white-space: nowrap; }
+.expedition > .tete [data-seuil] svg { rotate: 180deg; }
+.expedition > .tete .sante { margin-left: auto; }
+.expedition > .tete [data-sac] { margin-left: 0; background: radial-gradient(circle at 50% 24%, #5a72cc, #26357a 80%); box-shadow: inset 0 0 0 1.5px rgba(190, 208, 255, 0.4); }
+.expedition > .tete [data-sac] .illu { width: 38px; height: 38px; }
+.sante { gap: 6px; padding: 0 12px 0 11px; white-space: nowrap; }
+.sante svg { width: 15px; height: 15px; color: var(--sang); }
+.sante small { font-weight: 500; font-size: calc(13px * var(--t)); color: var(--brume); }
+
+/* même hauteur devant la carte et chez Alice : la ville ne saute pas d'un écran à l'autre */
+.expedition > .pied { position: relative; z-index: 2; max-width: 480px; min-height: calc(var(--sol) + 296px); align-content: space-between; display: grid; gap: 12px; padding: 16px calc(var(--droite) + 16px) calc(var(--sol) + 16px) calc(var(--gauche) + 16px); border-radius: 28px 28px 0 0; background: #1b2756; box-shadow: 0 -10px 34px rgba(4, 7, 18, 0.5), inset 0 1px 0 rgba(190, 208, 255, 0.18); }
+
+/* ───────── le chemin ───────── */
+
+.expedition > .ville { position: relative; flex: 1 1 0; min-height: 0; margin: 9px 0 10px; container-type: size; }
+.ville > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 2.5px #070b1a) drop-shadow(0 0 1px #070b1a); }
+.ville path { fill: none; stroke: rgba(206, 220, 255, 0.78); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 0 9; vector-effect: non-scaling-stroke; }
+.ville path.libre { stroke: #ffd894; stroke-width: 5; }
+.ville path.faite { stroke: var(--ambre); stroke-width: 6.5; }
+.ville path.perdue { opacity: 0.26; }
+
+/* chaque rang prend un septième de la hauteur : les médaillons suivent celle du téléphone */
+.etape { --n: clamp(33px, 10.4cqh, 48px); position: absolute; width: var(--n); height: var(--n); margin: calc(var(--n) / -2) 0 0 calc(var(--n) / -2); border-radius: 50%; }
+.etape::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
+.etape.gardien { --n: clamp(44px, 14.5cqh, 68px); }
+.rondelle { position: relative; display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 20%, #5f78d4, #26357a 82%); box-shadow: 0 0 0 2.5px #101838, 0 0 0 4px rgba(190, 208, 255, 0.6), 0 4px 12px 3px rgba(4, 7, 18, 0.6); transition: box-shadow 0.2s; }
+.rondelle > .illu { width: 84%; height: 84%; }
+.rondelle > canvas { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.rondelle > .buste { width: 100%; height: 100%; border-radius: 50%; }
+.halte > .rondelle { background: radial-gradient(circle at 50% 20%, #8f76dc, #3f2f80 82%); }
+.rude > .rondelle { background: radial-gradient(circle at 50% 20%, #a83e58, #461631 82%); box-shadow: 0 0 0 2.5px #101838, 0 0 0 4.5px var(--sang), 0 4px 12px 3px rgba(4, 7, 18, 0.6); }
+.etape > i { position: absolute; right: -9px; bottom: -8px; width: calc(var(--n) * 0.2 + 15px); height: calc(var(--n) * 0.2 + 15px); display: grid; place-items: center; border-radius: 50%; background: #16204a; box-shadow: 0 0 0 1.5px rgba(190, 208, 255, 0.6); }
+.etape > i .illu { width: 94%; height: 94%; }
+.etape.perdue { opacity: 0.3; }
+.etape.faite > .rondelle { box-shadow: 0 0 0 2.5px #101838, 0 0 0 4.5px var(--ambre), 0 0 16px 3px rgba(255, 160, 60, 0.5); }
+.etape.libre > .rondelle { box-shadow: 0 0 0 2.5px #101838, 0 0 0 5px var(--ambre), 0 0 20px 5px rgba(255, 160, 60, 0.55); }
+.etape.libre { z-index: 1; animation: appeler 0.9s ease-in-out infinite alternate; }
+.etape.ici { z-index: 1; }
+@keyframes appeler { from { scale: 0.96; } to { scale: 1.07; } }
+.etape[aria-pressed='true'] { z-index: 2; scale: 1.18; animation: none; }
+.etape.gardien[aria-pressed='true'] { scale: 1.08; }
+.etape[aria-pressed='true'] > .rondelle { box-shadow: 0 0 0 2.5px #101838, 0 0 0 5.5px #fff, 0 0 22px 6px rgba(255, 190, 110, 0.7); }
+
+/* ───────── où aller ───────── */
+
+.voies { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-content: center; gap: 9px; }
+.voies:has(> :only-child) { grid-auto-columns: minmax(0, 210px); }
+.voie { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-bottom: 9px; border-radius: 19px; background: #2a3974; box-shadow: inset 0 0 0 1.5px rgba(170, 192, 250, 0.24); text-align: center; transition: background 0.18s, scale 0.12s; }
+.voie .vue { display: block; width: 100%; height: 56px; margin-bottom: 11px; }
+.voie .gravure { width: 100%; height: 100%; border-radius: 19px 19px 9px 9px; }
+.voie .vue i { left: 50%; right: auto; bottom: -13px; width: 41px; height: 41px; translate: -50% 0; }
+.voie .vue i { overflow: hidden; }
+.voie .vue i .illu { width: 36px; height: 36px; }
+.voie .vue i canvas { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.voie .vue em { position: absolute; left: 6px; top: 5px; width: 28px; height: 28px; }
+.voie .vue em .illu { width: 100%; height: 100%; }
+.voie strong { padding: 0 5px; font-size: calc(15.5px * var(--t)); line-height: 1.12; text-wrap: balance; }
+.voie small { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 22px; padding: 0 5px; font-weight: 700; font-size: calc(13px * var(--t)); line-height: 1.05; color: var(--ambre-clair); }
+.voie small .illu { flex: none; width: 23px; height: 23px; margin: -3px 0 -3px -3px; }
+.voie.halte .gravure { background: radial-gradient(ellipse at 50% 108%, rgba(255, 176, 84, 0.75), transparent 62%), linear-gradient(#4c3d92, #2c2560); }
+.voie.halte small { color: #c9b8ff; }
+.voie.rude { background: #4a2a50; box-shadow: inset 0 0 0 1.5px rgba(238, 90, 114, 0.6); }
+.voie[aria-pressed='true'] { background: #5a4152; box-shadow: inset 0 0 0 2.5px var(--ambre), 0 0 20px rgba(255, 160, 60, 0.35); }
+
+.expedition .dit { display: grid; align-content: center; gap: 5px; min-height: 62px; font-size: calc(14.5px * var(--t)); line-height: 1.26; color: #cbd7f7; text-wrap: pretty; }
+.expedition .dit b { color: var(--ambre-clair); }
+.expedition .dit .danger { color: #ff9aac; }
+.promis { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--lune); }
+.promis .illu { flex: none; width: 26px; height: 26px; margin: -4px 0; }
+
+/* ───────── avant de partir ───────── */
+
+.regles { display: grid; gap: 11px; }
+.regles li { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 12px; }
+.regles .tuile { --c: var(--ambre); width: 46px; height: 46px; }
+.regles p { font-size: calc(14.5px * var(--t)); line-height: 1.25; color: #cbd7f7; text-wrap: pretty; }
+.regles b { display: block; font-size: calc(16px * var(--t)); line-height: 1.15; color: var(--ambre-clair); }
+.palmares { display: flex; justify-content: center; gap: 8px 18px; flex-wrap: wrap; font-weight: 700; font-size: calc(14.5px * var(--t)); line-height: 1.15; }
+.palmares span { display: inline-flex; align-items: center; gap: 6px; }
+.palmares .illu { width: 32px; height: 32px; margin: -4px 0; }
+.equipage { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.mene { display: grid; grid-template-columns: 46px 1fr 20px; align-items: center; gap: 11px; padding: 5px 12px 5px 6px; border-radius: 18px; text-align: left; background: #2a3974; }
+.mene .tuile { --c: var(--ambre); width: 46px; height: 46px; }
+.mene strong { display: block; font-size: calc(16.5px * var(--t)); line-height: 1.15; }
+.mene small { display: block; margin-top: 2px; font-size: calc(14px * var(--t)); line-height: 1.15; color: var(--ambre-clair); }
+.mene > svg { width: 20px; height: 20px; color: var(--brume); }
+.expedition .profondeur { background: #2a3974; }
+
+/* ───────── chez Alice, et au bout d'une nuit ───────── */
+
+.expedition.repos > .pied { align-content: space-evenly; }
+.expedition .pied > .parole { font: italic 400 calc(18.5px * var(--t))/1.28 var(--recit); text-align: center; text-wrap: balance; }
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.option { display: grid; justify-items: center; align-content: start; gap: 9px; padding: 17px 9px 16px; border-radius: 22px; background: #2f4184; box-shadow: inset 0 -4px 0 #22316a, inset 0 1px 0 rgba(200, 215, 255, 0.2); text-align: center; }
+.option .tuile { width: 78px; height: 78px; }
+.option[data-dormir] .tuile { --c: var(--sang); }
+.option[data-veiller] .tuile { --c: var(--ambre); }
+.option strong { display: block; font-size: calc(16.5px * var(--t)); line-height: 1.12; text-wrap: balance; }
+.option small { display: block; margin-top: 4px; font-size: calc(14px * var(--t)); line-height: 1.2; color: var(--ambre-clair); text-wrap: balance; }
+
+.expedition .pied h3 { font: 400 calc(31px * var(--t))/1 var(--titre); text-align: center; color: var(--ambre-clair); }
+.releve { display: flex; justify-content: center; gap: 24px; }
+.releve li { display: flex; align-items: center; gap: 7px; font-size: calc(18px * var(--t)); line-height: 1; }
+.releve svg { width: 20px; height: 20px; color: var(--brume); }
+.releve .illu { width: 28px; height: 28px; margin: -4px -2px; }
+.expedition .nouvelle { text-align: center; }
+.expedition .seuil-laisse { text-align: center; }
+.laisse { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 13px; padding: 9px 12px 9px 9px; border-radius: 21px; background: rgba(12, 18, 44, 0.55); animation: monter 0.42s 0.15s both var(--ressort); }
+.laisse .tuile { --c: var(--ambre); width: 62px; height: 62px; }
+.laisse p { font-size: calc(15px * var(--t)); line-height: 1.25; color: #cbd7f7; }
+.laisse small { display: block; font-size: calc(13px * var(--t)); line-height: 1.15; color: var(--brume); }
+.laisse b { display: block; margin: 1px 0; font-size: calc(18px * var(--t)); line-height: 1.15; color: var(--ambre-clair); }
+
+/* les cartes, entre deux nuits : la jauge de vie n'est pas là pour la dire */
+.choix header .sante { margin-top: 9px; }
+
+/* ───────── ce qu'on porte ───────── */
+
+.sac .corps > * + * { margin-top: 17px; }
+.reserves { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: calc(15px * var(--t)); color: #cbd7f7; }
+.reserves span { display: inline-flex; align-items: center; gap: 7px; }
+.reserves svg { width: 17px; height: 17px; color: var(--ambre); }
+.reserves .illu { width: 26px; height: 26px; margin: -4px 0; }
+.sortir { animation: naitre 0.3s both var(--ressort); }
+.sortir small { display: block; margin-top: 2px; font-weight: 500; font-size: calc(13.5px * var(--t)); color: var(--ambre-clair); }
+.actions .sortir { width: 100%; }
+
+/* ───────── tout en haut ───────── */
+
+.butin .carte .tuile { background: none; box-shadow: none; }
+.butin .carte .pouvoir { color: var(--ambre-clair); }
+.retour .decouverte.lettre { grid-template-columns: 46px 1fr; align-items: start; }
+.retour .lettre .tuile { --c: #c9d6ff; width: 46px; height: 46px; border-radius: 14px; }
+.retour .medaille-gagnee .tuile { --c: var(--ambre); }
+.lettre .parole { display: block; margin-top: 3px; font: italic 400 calc(17px * var(--t))/1.28 var(--recit); color: var(--lune); }
+.lettre em { display: block; margin-top: 3px; text-align: right; font: italic 400 calc(16px * var(--t))/1.2 var(--recit); color: var(--brume); }
+.retour .second svg { width: 15px; height: 15px; color: var(--ambre); }
+
+/* ───────── l'album ───────── */
+
+.o-lettres .image { background: linear-gradient(#3a2f6b, #27367c); }
+.o-lettres .image > .illu { width: 84px; height: 84px; margin: auto; rotate: -7deg; }
+.o-lettres.ferme .image > .illu { filter: grayscale(0.7) brightness(0.5); }
+.lettres ul { display: grid; gap: 10px; }
+.lettres li { display: grid; grid-template-columns: 46px 1fr; align-items: start; gap: 13px; padding: 13px 15px 13px 11px; border-radius: 21px; background: rgba(12, 18, 44, 0.55); }
+.lettres .tuile { --c: #c9d6ff; width: 46px; height: 46px; border-radius: 14px; }
+.lettres h3 { font: 700 calc(16px * var(--t))/1.2 var(--service); color: var(--ambre-clair); text-wrap: balance; }
+.lettres .parole { margin-top: 5px; font: italic 400 calc(18px * var(--t))/1.3 var(--recit); text-wrap: pretty; }
+.lettres em { display: block; margin-top: 5px; text-align: right; font: italic 400 calc(16px * var(--t))/1.2 var(--recit); color: var(--brume); }
+.lettres .blanche { align-items: center; padding-top: 9px; padding-bottom: 9px; background: none; box-shadow: inset 0 0 0 1.5px rgba(170, 192, 250, 0.16); }
+.lettres .blanche .tuile { filter: grayscale(1) brightness(0.6); opacity: 0.55; }
+.lettres .blanche h3 { font-weight: 500; color: var(--brume); }
+
+/* ───────── petits écrans ───────── */
+
+@media (max-width: 380px) {
+  .expedition > .tete h2 { font-size: calc(24px * var(--t)); }
+}
+@media (max-width: 350px) {
+  .expedition > .tete h2 { font-size: calc(23px * var(--t)); }
+  .sante small { display: none; }
+}
+@media (max-height: 700px) {
+  .departs { grid-template-columns: 1fr 76px; }
+  .expedition > .pied { min-height: calc(var(--sol) + 236px); gap: 9px; padding-top: 13px; padding-bottom: calc(var(--sol) + 12px); }
+  .expedition .principal { min-height: 50px; font-size: calc(18px * var(--t)); }
+  .voie .vue { height: 44px; }
+  .voie .vue i { width: 36px; height: 36px; }
+  .voie .vue i .illu { width: 31px; height: 31px; }
+  .voie { padding-bottom: 6px; gap: 2px; }
+  .expedition .dit { min-height: 56px; font-size: calc(13.5px * var(--t)); line-height: 1.22; gap: 3px; }
+  .regles { gap: 8px; }
+  .regles p { font-size: calc(13.5px * var(--t)); line-height: 1.2; }
+  .option { padding: 10px 8px 11px; gap: 6px; }
+  .option .tuile { width: 56px; height: 56px; }
+  .expedition .pied > .parole { font-size: calc(16.5px * var(--t)); }
+  .expedition .pied h3 { font-size: calc(27px * var(--t)); }
+}
+/* les plus petits : le chemin d'abord */
+@media (max-height: 600px) and (orientation: portrait) {
+  .expedition > .tete .rond { width: 42px; height: 42px; }
+  .expedition > .ville { margin-top: 4px; }
+  .etape { --n: 29px; }
+  .etape.gardien { --n: 40px; }
+  .etape > i { width: 19px; height: 19px; right: -8px; bottom: -6px; }
+  .voie .vue { height: 34px; }
+}
+/* couché : le chemin d'un côté, la décision de l'autre */
+@media (max-height: 500px) and (orientation: landscape) {
+  .expedition { display: grid; grid-template: auto 1fr / 1fr minmax(320px, 46%); }
+  .expedition > .tete { justify-self: center; }
+  .expedition > .ville { justify-self: center; align-self: stretch; margin-bottom: 26px; }
+  .departs { grid-column: 1 / -1; }
+  .seuil:not(.premier) .departs .principal { grid-column: auto; }
+  .expedition > .pied { grid-area: 1 / 2 / 3 / 3; align-self: end; max-height: calc(100% + var(--haut)); overflow-y: auto; border-radius: 28px 0 0 0; }
+}
+
+:root[data-calme] :is(.etape, .laisse, .sortir) { animation: none !important; }

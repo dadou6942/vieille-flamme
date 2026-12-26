@@ -96,8 +96,8 @@ export interface TexteCarte {
   prix?: string;
 }
 
-/** Ce que la carte dit, selon ce qu'on porte. */
-export function lireCarte(id: IdCarte, n: Niveaux): TexteCarte {
+/** Ce que la carte dit, selon ce qu'on porte. `route` : en expédition, dans une nuit ou devant la carte. */
+export function lireCarte(id: IdCarte, n: Niveaux, route: { escale?: true } | null = null): TexteCarte {
   if (estFelee(id)) {
     const f = FELEES[id];
     return { nom: f.nom, effet: f.gain, prix: f.prix, genre: 'felee', niveau: 1, nouvelle: false, murmure: f.texte };
@@ -108,7 +108,7 @@ export function lireCarte(id: IdCarte, n: Niveaux): TexteCarte {
   }
   if (estOffre(id)) {
     const o = OFFRES[id];
-    return { nom: o.nom, effet: o.effet, prix: `${o.prix} de vie${o.toujours ? ', jusqu’à l’aube' : ''}`, genre: 'offre', niveau: 1, nouvelle: false };
+    return { nom: o.nom, effet: (route?.escale && o.halte) || o.effet, prix: `${o.prix} de vie${o.toujours ? (route ? ', jusqu’au bout' : ', jusqu’à l’aube') : ''}`, genre: 'offre', niveau: 1, nouvelle: false };
   }
   const niveau = n[id] + 1;
   const nouvelle = n[id] === 0;

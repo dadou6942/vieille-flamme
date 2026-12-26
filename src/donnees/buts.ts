@@ -12,12 +12,14 @@ export interface FicheBut {
   nom: string;
   /** Ce qu'il faut faire, en une ligne. */
   texte: string;
+  /** La même chose dans une étape d'expédition, où la nuit est plus courte. Absent : rien ne change. */
+  court?: string;
   /** Nuits vécues avant qu'il s'ouvre. */
   ouverture: number;
 }
 
 export const BUTS: Record<IdBut, FicheBut> = {
-  ronde: { nom: 'La ronde', texte: 'Rallume cinq lampes, dans l’ordre que tu veux.', ouverture: 0 },
+  ronde: { nom: 'La ronde', texte: 'Rallume cinq lampes, dans l’ordre que tu veux.', court: 'Rallume trois lampes, dans l’ordre que tu veux.', ouverture: 0 },
   escorte: { nom: 'L’escorte', texte: 'Lou marche en dormant. Ramène-la chez elle.', ouverture: 2 },
   siege: { nom: 'Le siège', texte: 'Une seule lampe. Va chercher son huile, et garde-la.', ouverture: 5 },
   chasse: { nom: 'La chasse', texte: 'Des pies ont volé les flammes. Reprends-les.', ouverture: 9 },

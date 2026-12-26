@@ -5,9 +5,13 @@ import { chromium } from '@playwright/test';
 const adresse = process.argv[2] ?? 'http://localhost:4173/';
 const rue = (nuits, aubes) => ({ nuits, aubes });
 const partie = {
-  version: 9, son: false, nuits: 34, victoires: 11, lampes: 168, etincelles: 420, profondeur: 3, profondeurMax: 6, quartier: 'cendres', fin: 0,
+  version: 13, son: false, nuits: 34, victoires: 11, lampes: 168, etincelles: 420, profondeur: 3, profondeurMax: 6, quartier: 'cendres', but: 'ronde', fin: 0,
   rues: { cendres: rue(9, 4), canaux: rue(8, 3), gare: rue(6, 2), cloches: rue(6, 1), jardins: rue(5, 1) },
   monuments: ['pont', 'horloge', 'theatre', 'moulin', 'phare', 'observatoire', 'eglise'],
+  habitants: Object.fromEntries(['ciriere', 'fondeur', 'veuve', 'actrice', 'astronome'].map((id) => [id, { etape: 3, progres: 0, vu: true }])),
+  malle: { chapeau: [0, 0, 0, 1], gabardine: [0, 0, 1, 0], burette: [0, 1, 0, 0], montre: [0, 0, 1, 0] },
+  portes: { coiffe: { id: 'chapeau', grade: 3 }, habit: { id: 'gabardine', grade: 2 }, outil: { id: 'burette', grade: 1 }, souvenir: { id: 'montre', grade: 2 } },
+  expeditions: { parties: 5, reussies: 3, medailles: { noctambre: 2 }, exploits: [], butin: [] },
   indicesVus: ['marcher', 'lueur', 'cire', 'rencontre', 'fiole', 'coffret', 'coup', 'reverbere', 'refuge', 'moucheur', 'ailleurs', 'marchand'],
 };
 const nav = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
@@ -48,7 +52,7 @@ async function partage() {
   await page.close();
 }
 
-/** Trois vues de téléphone, comme les demande la fiche d'installation d'Android. */
+/** Quatre vues de téléphone, comme les demande la fiche d'installation d'Android. */
 async function vues() {
   const page = await ouvrir(393, 852, 2);
   const prendre = (nom) => page.screenshot({ path: `public/vues/${nom}.jpg`, type: 'jpeg', quality: 82 });
@@ -74,6 +78,24 @@ async function vues() {
   await page.waitForTimeout(900);
   await prendre('cartes');
   await page.close();
+  // le chemin de l'expédition, déjà à moitié fait
+  const route = await ouvrir(393, 852, 2);
+  await route.locator('[data-expedition]').tap();
+  await route.locator('[data-partir]').tap();
+  await route.evaluate(() => {
+    const x = window.lampiste.save.expedition;
+    let k = x.carte.find((e) => e.rang === 2 && e.vers.length > 1);
+    x.chemin.unshift(k.id);
+    while (k.rang > 0) x.chemin.unshift((k = x.carte.find((e) => e.vers.includes(k.id))).id);
+    x.bagage = { niveaux: { lanterne: 5, encensoir: 3 }, felees: [], accords: [], savoirs: [], proposes: 0, niveau: 11, cire: 4, vie: 84, relances: 1, souffles: 0, cedee: 0, veille: false, plan: false, fioles: 0 };
+  });
+  await route.locator('[data-seuil]').tap();
+  await route.locator('[data-expedition]').tap();
+  await route.waitForTimeout(700);
+  await route.locator('.voie').first().tap();
+  await route.waitForTimeout(700);
+  await route.screenshot({ path: 'public/vues/expedition.jpg', type: 'jpeg', quality: 82 });
+  await route.close();
 }
 const seule = process.argv[3]; // « partage » ou « vues »
 await Promise.all([seule !== 'vues' && partage(), seule !== 'partage' && vues()]);

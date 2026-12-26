@@ -1,23 +1,27 @@
 import './interface/style.css';
+import './interface/expedition.css';
 import { accordDe } from './donnees/accords';
 import { IDS_AMELIORATIONS, lireCarte, nouvelles, peutEvoluer, type IdCarte } from './donnees/ameliorations';
 import { IDS_ARMES, NIVEAU_EVOLUE, type IdArme } from './donnees/armes';
 import { BUTS } from './donnees/buts';
+import { estHalte } from './donnees/expedition';
 import { COFFRET } from './donnees/lampiste';
-import { QUARTIERS, REVERBERE } from './donnees/quartier';
+import { QUARTIERS, REVERBERE, type IdLieu } from './donnees/quartier';
 import { prixTalent } from './donnees/talents';
 import { GRANDS, TEXTES } from './donnees/textes';
 import { Ecran } from './ecran';
 import { Commandes } from './entree';
 import { fermerFeuille, feuilleOuverte } from './interface/feuille';
+import type { Bout, Passage } from './interface/expedition';
 import { leverRideau } from './interface/rideau';
 import { Interface, type Gains, type Restee, type Vue } from './interface/interface';
+import { arrivee, entrer, escaleDe, etapeIci, expeditionOuverte, garderDuButin, nuitDe, partir, profiterDeLaHalte, rangerSac, rapporter, recevoirPrix, rentrer, repartir } from './moteur/expedition';
 import { graver, reprendre as rouvrir } from './moteur/memoire';
 import { Chasse } from './moteur/chasse';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { JAUGES, Rendu } from './rendu/rendu';
-import { armeOuverte, butDe, butOuvert, butsOuverts, decouvertes, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, gagesDe, monumentAllume, ajouter, persoOuvert, porter, porteurDe, lieuOuvert, quartiersOuverts, remettre, saluer, tournerBut, trouvailles } from './moteur/cite';
+import { armeOuverte, butDe, butOuvert, butsOuverts, decouvertes, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, gagesDe, monumentAllume, ajouter, persoOuvert, porter, porteurDe, lieuOuvert, etatDesLieux, nouveautes, quartiersOuverts, remettre, saluer, tournerBut, trouvailles } from './moteur/cite';
 import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
@@ -37,8 +41,11 @@ import { charger, ecrireCode, enregistrer, noterChute, nuitRangee, oublierNuit, 
 import type { Air } from './son/musique';
 import { Son } from './son/son';
 
-/** `mesure` : l'essai de fluidité des réglages. */
-type Etat = 'seuil' | 'jeu' | 'pause' | 'choix' | 'fin' | 'finale' | 'mesure';
+/**
+ * `carte`, `escale` : en expédition, entre deux nuits. On regarde le chemin, ou l'on choisit ce qu'une halte ou une nuit franchie propose.
+ * `mesure` : l'essai de fluidité des réglages.
+ */
+type Etat = 'seuil' | 'carte' | 'escale' | 'jeu' | 'pause' | 'choix' | 'fin' | 'finale' | 'mesure';
 
 const params = new URLSearchParams(location.search);
 const essai = params.has('essai');
@@ -69,12 +76,17 @@ const commandes = new Commandes(toile);
 const cite = new VueCite();
 /** Où tombe l'eau à l'écran, et la place laissée au-dessus des flèches (pixels). */
 const CADRES: Record<Vue, { eau: number; haut: number }> = {
-  premier: { eau: 0.67, haut: 196 }, seuil: { eau: 0.5, haut: 112 }, cite: { eau: 0.325, haut: 66 }, finale: { eau: 0.62, haut: 216 },
+  premier: { eau: 0.67, haut: 196 }, seuil: { eau: 0.5, haut: 112 }, cite: { eau: 0.325, haut: 66 }, expedition: { eau: 0.62, haut: 74 }, finale: { eau: 0.62, haut: 216 },
 };
+/** En expédition, la ville est le chemin : on s'en approche. */
+const SERRE = 1.7;
 let vue: Vue = 'premier';
 
+/** Où se tenait la ville la dernière fois qu'on a vu la carte : elle ne bouge pas derrière les cartes à choisir. */
+const rive = { eau: 0, milieu: 0.5 };
+
 /** Au seuil, la rive s'arrête au-dessus du panneau, quelle que soit la hauteur du téléphone. */
-function cadre(h: number): { eau: number; haut: number } {
+function cadre(l: number, h: number): { eau: number; haut: number; milieu?: number } {
   const c = CADRES[vue];
   const haut = c.haut + ecran.haut;
   const eau = c.eau + ecran.haut / 2 / h;
@@ -84,6 +96,14 @@ function cadre(h: number): { eau: number; haut: number } {
     const comptes = document.querySelector<HTMLElement>('.chemin');
     if (h <= 500) return { eau: 0.62, haut: 40 };
     if (mots && comptes) return { eau: (comptes.offsetTop - (h > 700 ? 98 : 64)) / h, haut: mots.offsetTop + mots.offsetHeight + 26 };
+  }
+  if (vue === 'expedition') {
+    const pied = document.querySelector<HTMLElement>('.expedition .pied');
+    const carte = document.querySelector<HTMLElement>('.expedition .ville');
+    const couche = h <= 500 && l > h; // le panneau est à côté : la ville se range derrière le chemin
+    if (pied) rive.eau = couche ? 0.86 : (pied.offsetTop - 12) / h;
+    if (carte) rive.milieu = couche ? (carte.offsetLeft + carte.offsetWidth / 2) / l : 0.5;
+    return { eau: Math.max(0.3, rive.eau || eau), haut, milieu: rive.milieu };
   }
   const panneau = vue === 'seuil' ? document.querySelector<HTMLElement>('.seuil .pied')?.offsetTop : undefined;
   if (!panneau) return { eau, haut };
@@ -105,8 +125,13 @@ let elan = 1;
 const RETENUE = 0.7;
 let retenue = 0;
 let finDans = 0;
-let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], gages: [], chemin: [], avances: [], retours: [], quartiers: [], buts: [], etoiles: [], pages: [] };
+let gains: Gains = { etincelles: 0, armes: [], profondeur: false, objets: [], gages: [], chemin: [], avances: [], retours: [], quartiers: [], buts: [], expedition: false, etoiles: [], pages: [] };
 let restee: Restee | null = null;
+/** Ce que la dernière étape a rapporté, et l'expédition refermée, s'il ne reste qu'à en faire le bilan. */
+let passage: Passage | null = null;
+let bout: Bout | null = null;
+/** Entre deux nuits, avec la ville sous les yeux. */
+const auBourg = (): boolean => etat === 'seuil' || etat === 'carte' || etat === 'escale';
 /** Clarté du ciel au-dessus de la cité, de 0 à 1. Une fois la lampe posée, il en reste toujours un peu. */
 let jour = 0;
 const AUBE_GARDEE = 0.4;
@@ -151,26 +176,11 @@ const ui = new Interface(document.querySelector('#interface')!, {
       arme: save.arme, perso: porteurDe(save), talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, decouvertes: decouvertes(save), quartier: save.quartier, but: butDe(save), veilles: save.fin ? 0 : save.veilles,
       pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
     });
-    if (!params.has('qualite') && !allege && allure.recommencer()) {
-      rendu.regler(allure.cran);
-      journal.changer(allure.cran, 0);
-    }
-    rendu.recommencer(partie);
-    accumulateur = 0;
-    gel = 0;
-    elan = 1;
-    retenue = RETENUE;
-    finDans = 0;
-    attenteChoix = 0;
-    etat = 'jeu';
-    ui.entrerEnJeu();
-    if (!calme()) leverRideau('lampe');
-    ui.indiquer('marcher');
-    ui.indiquer('lueur');
+    sortir();
     if (partie.but) {
       const { id } = partie.but;
       ui.nommer(BUTS[id].nom, BUTS[id].texte);
-      ui.indiquer(({ escorte: 'lou', siege: 'siege', chasse: 'pie' } as const)[id]);
+      ui.indiquer(CONSEILS[id]);
     } else if (save.nuits > 0) {
       ui.nommer(partie.quartier.nom, partie.derniere && save.veilles && !save.fin ? TEXTES.derniere.huile : partie.quartier.phrase);
       if (!partie.derniere) ui.indiquer('ailleurs');
@@ -187,7 +197,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     noter('reprise');
   },
   // souffler la mèche ne fait rien perdre : la nuit compte comme une autre
-  abandonner: () => (partie.blanche === null ? conclure(false, 0.01) : conclureBlanche(0.01)),
+  abandonner: () => (partie.etape ? finirEtape(0.01, true) : partie.blanche === null ? conclure(false, 0.01) : conclureBlanche(0.01)),
   rester() {
     if (!partie.rester()) return;
     son.reveiller();
@@ -200,8 +210,47 @@ const ui = new Interface(document.querySelector('#interface')!, {
     ui.nommer(TEXTES.blanche.lieu, TEXTES.blanche.phrase);
   },
   seuil() {
+    const deLaVille = auBourg();
     revenirAuSeuil();
-    if (!calme()) leverRideau('noir');
+    if (!calme() && !deLaVille) leverRideau('noir');
+  },
+  ouvrirExpedition() {
+    const deLaVille = auBourg();
+    ouvrirExpedition();
+    if (!calme() && !deLaVille) leverRideau('noir');
+  },
+  partirEnExpedition() {
+    son.reveiller();
+    partir(save, nouvelleGraine());
+    enregistrer(save);
+    ouvrirExpedition();
+  },
+  viser(id) {
+    const { quartier } = save.expedition!.carte[id]!;
+    if (quartier) emmenager(250, quartier);
+  },
+  avancer(id) {
+    const x = save.expedition;
+    if (!x || (x.ici === null && !entrer(x, id))) return;
+    son.reveiller();
+    enregistrer(save);
+    if (estHalte(etapeIci(x)!.genre)) ouvrirExpedition();
+    else sortirEnRoute();
+  },
+  seReposer(dormir) {
+    profiter(dormir);
+  },
+  prendre() {
+    recevoirPrix(save.expedition!, save, partie);
+    if (partie.phase === 'choix') return montrerCartes();
+    son.recevoirDon();
+    continuer();
+  },
+  arreterExpedition() {
+    const x = save.expedition!;
+    bout = { x, retour: rentrer(save), passage: null, rentre: true };
+    enregistrer(save);
+    ui.montrerRetour(bout);
   },
   choisir(id: IdCarte) {
     const { genre, murmure } = lireCarte(id, partie.niveaux);
@@ -210,6 +259,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     if (genre === 'offre') son.acheter();
     const suite = (): void => {
       if (partie.phase === 'choix') return ui.montrerChoix(partie); // le coffret avait une flamme de plus
+      if (etat === 'escale') return continuer();
       ui.fermer();
       if (genre !== 'evolution' && murmure) ui.dire(murmure);
       etat = 'jeu';
@@ -230,6 +280,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
   },
   refuser() {
     partie.refuser();
+    if (etat === 'escale') return continuer();
     ui.fermer();
     etat = 'jeu';
     elan = REPRISE;
@@ -409,11 +460,140 @@ function revenirAuSeuil(): void {
 
 let demenagement = 0;
 /** La rue où l'on descendra se prépare depuis la ville. `delai` : le temps de choisir (ms), pour ne pas bâtir tous les quartiers qu'on fait défiler. */
-function emmenager(delai = 0): void {
+function emmenager(delai = 0, ou: IdLieu = save.quartier): void {
   clearTimeout(demenagement);
   demenagement = window.setTimeout(() => {
-    if (etat === 'seuil') rendu.habiter(QUARTIERS[save.quartier]);
+    if (auBourg()) rendu.habiter(QUARTIERS[ou]);
   }, delai);
+}
+
+/** Le conseil de chaque but, la première fois qu'on le vit. */
+const CONSEILS = { escorte: 'lou', siege: 'siege', chasse: 'pie' } as const;
+
+/** Une nuit commence, depuis le bourg ou en route : de la précédente, il ne reste rien. */
+function sortir(): void {
+  if (!params.has('qualite') && !allege && allure.recommencer()) {
+    rendu.regler(allure.cran);
+    journal.changer(allure.cran, 0);
+  }
+  rendu.recommencer(partie);
+  accumulateur = 0;
+  gel = 0;
+  elan = 1;
+  retenue = RETENUE;
+  finDans = 0;
+  attenteChoix = 0;
+  etat = 'jeu';
+  ui.entrerEnJeu();
+  if (!calme()) leverRideau('lampe');
+  ui.indiquer('marcher');
+  ui.indiquer('lueur');
+}
+
+// ───────── l'expédition ─────────
+
+/** Montre l'expédition là où elle en est : avant le départ, devant la carte, ou dans une étape qu'on n'a pas finie. */
+function ouvrirExpedition(): void {
+  const x = save.expedition;
+  etat = 'carte';
+  if (!x) {
+    if (save.expeditions.butin.length) return choisirButin(ouvrirExpedition);
+    return ui.montrerExpedition(partie, { quoi: 'depart' });
+  }
+  partie = escaleDe(x, save);
+  const k = etapeIci(x);
+  if (x.prix || (k && estHalte(k.genre))) {
+    etat = 'escale';
+    if (x.prix) ui.montrerExpedition(partie, { quoi: 'franchie', passage });
+    else if (k!.genre === 'repos') ui.montrerExpedition(partie, { quoi: 'repos' });
+    else profiter(false);
+  } else if (!k && x.bagage && partie.solder()) {
+    // ses dernières gouttes valaient un niveau
+    etat = 'escale';
+    montrerCartes();
+  } else ui.montrerExpedition(partie, { quoi: 'chemin' });
+}
+
+/** La nuit d'une étape. */
+function sortirEnRoute(): void {
+  oublierNuit();
+  partie = nuitDe(save.expedition!, save);
+  sortir();
+  const { but, etape, quartier } = partie;
+  const id = but?.id ?? 'ronde';
+  if (etape!.gardien) ui.nommer(quartier.nom, TEXTES.expedition.haut);
+  else ui.nommer(BUTS[id].nom, BUTS[id].court ?? BUTS[id].texte);
+  if (but) ui.indiquer(CONSEILS[but.id]);
+}
+
+/** Des cartes à choisir loin de la nuit : ici, rien ne tourne, et ce qu'elles déclenchent ne regarde personne. */
+function montrerCartes(): void {
+  partie.relever();
+  if (partie.offrande !== 'coffret') return ui.montrerChoix(partie);
+  son.ouvrirCoffret(partie.flammes + 1);
+  ui.montrerCoffret(partie.flammes + 1, () => ui.montrerChoix(partie));
+}
+
+/** Prend ce que propose la halte. */
+function profiter(dormir: boolean): void {
+  if (profiterDeLaHalte(save.expedition!, partie, dormir)) return montrerCartes();
+  son.recevoirDon();
+  continuer();
+}
+
+/** Plus rien à choisir ici : on range ce qu'on a, et l'on regarde la carte. */
+function continuer(): void {
+  const x = save.expedition!;
+  if (x.ici === null) rangerSac(x, partie);
+  else repartir(x, partie);
+  passage = null;
+  enregistrer(save);
+  ouvrirExpedition();
+}
+
+/** La nuit d'une étape vient de finir : franchie, gagnée tout en haut, ou perdue. `rentre` : il a choisi de s'arrêter là. */
+function finirEtape(attente: number, rentre = false): void {
+  oublierNuit();
+  etat = 'fin';
+  finDans = attente;
+  commandes.lacher();
+  ui.quitterLeJeu();
+  const x = save.expedition!;
+  const { bilan } = x;
+  const avant = { lieux: etatDesLieux(save), objets: bilan.objets.length, pages: bilan.pages.length, etoiles: bilan.etoiles.length };
+  rapporter(x, save, partie);
+  const k = etapeIci(x)!;
+  const gagnee = x.prix;
+  if (gagnee && k.genre === 'gardien') repartir(x, partie);
+  bout = !gagnee || arrivee(x) ? { x, retour: rentrer(save), passage: null, rentre } : null;
+  passage = {
+    temps: partie.temps, ombres: partie.bilan.ombres, etincelles: partie.etincelles,
+    objets: bilan.objets.slice(avant.objets), pages: bilan.pages.slice(avant.pages), etoiles: bilan.etoiles.slice(avant.etoiles), ...nouveautes(avant.lieux, save),
+  };
+  if (bout) bout.passage = passage;
+  else {
+    const { titre, phrases } = TEXTES.expedition.franchie;
+    ui.nommer(titre, phrases[k.rang % phrases.length]!);
+  }
+  enregistrer(save);
+}
+
+/** La scène s'est tue : ce que l'étape a laissé, ou le bilan si l'expédition s'arrête là. */
+function apresEtape(): void {
+  if (!bout) {
+    ouvrirExpedition();
+    if (!calme()) leverRideau('noir');
+  } else if (save.expeditions.butin.length) choisirButin(() => ui.montrerRetour(bout!));
+  else ui.montrerRetour(bout);
+}
+
+function choisirButin(apres: () => void): void {
+  ui.montrerButin(save.expeditions.butin, (i) => {
+    garderDuButin(save, i);
+    son.recevoirDon();
+    lever();
+    apres();
+  });
 }
 
 function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 : 5.6) : 1.9): void {
@@ -423,6 +603,7 @@ function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 :
   commandes.lacher();
   ui.quitterLeJeu();
   const possibles = butsOuverts(save).length;
+  const enRoute = expeditionOuverte(save);
   save.nuits++;
   save.record = Math.max(save.record, partie.nbAllumes);
   const nuit = partie.nuit;
@@ -454,6 +635,7 @@ function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 :
     chemin: nouvelles(decouvertes(save)),
     quartiers: quartiersOuverts(save).filter((id) => !rouverts.includes(id)),
     buts: butsOuverts(save).slice(possibles),
+    expedition: !enRoute && expeditionOuverte(save),
     retours: IDS_HABITANTS.filter((id) => estRevenu(save, id) && !presents.includes(id)),
     pages, etoiles: [],
   };
@@ -513,7 +695,7 @@ function recevoir(e: Evenement): void {
       ui.nommer(r.nom, partie.silence ? TEXTES.silence : but?.id === 'escorte' && !reste ? TEXTES.escorte.porte : r.murmure);
       if (but?.id === 'siege') break;
       ui.indiquer('refuge');
-      if (reste === 1 && but?.id !== 'escorte') ui.indiquer('derniere');
+      if (reste === 1 && but?.id !== 'escorte' && partie.etape?.gardien !== false) ui.indiquer('derniere');
       break;
     }
     case 'eteint':
@@ -621,11 +803,16 @@ function recevoir(e: Evenement): void {
       } else attenteChoix = 0.38;
       break;
     case 'defaite':
-      if (partie.blanche === null) conclure(false);
+      if (partie.etape) finirEtape(1.9);
+      else if (partie.blanche === null) conclure(false);
       else conclureBlanche();
       break;
+    case 'franchie':
+      finirEtape(2.3);
+      break;
     case 'victoire':
-      conclure(true);
+      if (partie.etape) finirEtape(5.6);
+      else conclure(true);
       break;
     default:
   }
@@ -674,7 +861,7 @@ function surveiller(dt: number): void {
   if (allure.crans !== rendu.crans) allure = nouvelleAllure(); // la carte graphique a renoncé en route
   if (etat !== etatVu) allure.reprendre();
   etatVu = etat;
-  if ((etat !== 'jeu' && etat !== 'seuil') || !allure.suivre(dt)) return;
+  if ((etat !== 'jeu' && !auBourg()) || !allure.suivre(dt)) return;
   rendu.regler(allure.cran);
   journal.changer(allure.cran, etat === 'jeu' ? partie.temps : 0);
 }
@@ -684,10 +871,10 @@ let figees = 0;
 
 /** L'air du moment. La boîte se tait quand la Nuit gagne, et entre la dernière lampe et le gardien. */
 function air(): Air {
-  if (etat === 'seuil') return 'seuil';
+  if (auBourg()) return 'seuil';
   if (etat === 'finale' || partie.apaisee) return 'aube';
   if (etat === 'mesure') return 'rien';
-  if (partie.phase === 'victoire') return 'aube';
+  if (partie.phase === 'victoire') return partie.etape && !partie.etape.gardien ? 'rien' : 'aube'; // une étape franchie n'est pas encore l'aube
   if (partie.phase === 'defaite' || etat === 'fin') return 'rien';
   if (partie.gardien || partie.mere) return 'combat';
   if (partie.silence) return 'rien';
@@ -732,9 +919,10 @@ function image(maintenant: number): void {
     }
   } else if (etat === 'fin' && finDans > 0) {
     finDans -= dt;
-    if (partie.derniere) ui.animer(dt);
+    if (partie.derniere || partie.etape) ui.animer(dt);
     if (finDans <= 0) {
-      if (partie.derniere?.posee) {
+      if (partie.etape) apresEtape();
+      else if (partie.derniere?.posee) {
         etat = 'finale';
         ui.montrerFinale(gains.etincelles);
       } else if (partie.blanche !== null && restee) ui.montrerFinBlanche(restee);
@@ -745,16 +933,16 @@ function image(maintenant: number): void {
   const fige = etat === 'pause' || (etat === 'choix' && attenteChoix <= 0);
   // ce qui reste à préparer avance plus vite quand rien ne bouge
   rendu.hate = fige || etat === 'mesure' || (etat === 'jeu' && retenue > 0) ? 3 : 1;
-  if (etat === 'seuil' || etat === 'finale') {
+  if (auBourg() || etat === 'finale') {
     jour = etat === 'finale' ? Math.min(1, jour + dt / 9) : save.fin ? Math.max(AUBE_GARDEE, jour - dt / 2) : 0;
     rendu.peindre((c, l, h, dpr, refleter) => {
-      const { eau, haut } = cadre(h);
+      const { eau, haut, milieu } = cadre(l, h);
       cite.dessiner(c, l, h, dpr, dt, {
         lampes: save.lampes, aubes: save.victoires, etoiles: save.etoiles,
         habitants: IDS_HABITANTS.filter((id) => estRevenu(save, id)),
         monuments: IDS_MONUMENTS.filter((id) => monumentAllume(save, id)),
         jour, libre: etat === 'finale', qui: etat === 'finale' ? 'noctambre' : porteurDe(save),
-      }, eau, haut, refleter);
+      }, eau, haut, refleter, vue === 'expedition' ? SERRE : 1, milieu);
     });
   } else if (mesure) {
     mesure.avancer(reel);
@@ -800,7 +988,7 @@ window.addEventListener('keydown', (e) => {
     else if (etat === 'pause') document.querySelector<HTMLElement>('[data-reprendre]')?.click();
   }
   if (e.code === 'KeyM') ui.changerSon();
-  if (etat === 'choix' && /^Digit[1234]$/.test(e.code)) {
+  if ((etat === 'choix' || etat === 'escale') && /^Digit[1234]$/.test(e.code)) {
     document.querySelectorAll<HTMLElement>('.carte')[Number(e.code.slice(5)) - 1]?.click();
   }
 });

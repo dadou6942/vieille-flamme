@@ -13,8 +13,9 @@ import { IDS_TALENTS, TALENTS, talentsVides, type RangsTalents } from './donnees
 import { INDICES, type IdIndice } from './donnees/textes';
 import { appuis, VERRES } from './donnees/vitrail';
 import { armesOuvertes, butOuvert, persoOuvert, presagesOuverts, lieuOuvert } from './moteur/cite';
+import { aucuneExpedition, relire, relireExpeditions, type Expedition, type Expeditions } from './moteur/expedition';
 
-export const VERSION = 12;
+export const VERSION = 13;
 const CLE = 'dernier-lampiste';
 /** La partie remplacée par un code collé : de quoi revenir en arrière. */
 const CLE_AVANT = 'dernier-lampiste-avant';
@@ -92,6 +93,9 @@ export interface Sauvegarde {
   /** Qui jouait quand tout se découvrait en quatre nuits n'a rien perdu : ses nuits d'avance sur les découvertes, et les quartiers qu'il avait ouverts. */
   avance: number;
   acquis: IdQuartier[];
+  /** L'expédition en route, ou null ; et ce que la ville garde de toutes les autres. */
+  expedition: Expedition | null;
+  expeditions: Expeditions;
 }
 
 const malleVide = (): Sauvegarde['malle'] => Object.fromEntries(IDS_OBJETS.map((id) => [id, [0, 0, 0, 0]])) as Sauvegarde['malle'];
@@ -107,6 +111,7 @@ export const sauvegardeVide = (): Sauvegarde => ({
   etincelles: 0, talents: talentsVides(), lampes: 0, arme: 'lanterne', perso: 'noctambre', aubesDe: sansAubes(), profondeurMax: 1, profondeur: 1,
   malle: malleVide(), portes: rienPorte(), habitants: absents(), monuments: [], presage: null, quartier: 'cendres', rues: ruesVides(), but: 'ronde', buts: butsVides(),
   vitrail: [], etoiles: [], etoilesVues: 0, carnet: {}, armesAube: [], blanche: 0, fin: 0, veilles: 0, avance: 0, acquis: [],
+  expedition: null, expeditions: aucuneExpedition(),
 });
 
 type Brut = Record<string, unknown>;
@@ -166,6 +171,8 @@ const MIGRATIONS: Record<number, (s: Brut) => Brut> = {
       .filter(([, avant, seuil]) => lampes >= seuil || nombre(rues[avant]?.aubes, 0) > 0);
     return { ...s, avance: Math.max(0, [0, 6, 8, 18, 21][Math.min(4, nuits)]! - nuits), acquis: ouverts.map(([id]) => id) };
   },
+  // les expéditions s'ouvrent : personne n'en a encore fait
+  12: (s) => s,
 };
 
 /** Lit une sauvegarde, même abîmée ou ancienne. Ne lève jamais d'erreur. */
@@ -265,6 +272,8 @@ export function decoder(texte: string | null): Sauvegarde {
     veilles: Math.floor(nombre(s.veilles, 0)),
     avance: Math.floor(nombre(s.avance, 0)),
     acquis: IDS_QUARTIERS.filter((id) => Array.isArray(s.acquis) && s.acquis.includes(id)),
+    expedition: relire(s.expedition),
+    expeditions: relireExpeditions(s.expeditions),
   };
   // ce qu'on a choisi doit encore être ouvert
   lue.arme = armesOuvertes(lue).find((id) => id === s.arme) ?? vide.arme;
@@ -276,11 +285,14 @@ export function decoder(texte: string | null): Sauvegarde {
 }
 
 /** Une nuit interrompue, gravée par le moteur. Elle ne vaut que pour la version du jeu qui l'a écrite, et tant que cette nuit n'est pas comptée. */
-interface NuitRangee { version: string; nuits: number; /** Le jeu est tombé en la jouant : une deuxième chute, et on l'oublie. */ chute?: boolean; nuit: NuitGravee }
+interface NuitRangee { version: string; nuits: number; /** L'étape d'expédition qu'elle est, ou null. */ etape: string | null; /** Le jeu est tombé en la jouant : une deuxième chute, et on l'oublie. */ chute?: boolean; nuit: NuitGravee }
+
+/** Une étape se reconnaît à son expédition et à sa place sur la carte : ni l'une ni l'autre ne se comptent en nuits. */
+const etapeDe = ({ preparatifs }: NuitGravee, s: Sauvegarde): string | null => (preparatifs.etape ? `${s.expedition?.graine}/${s.expedition?.ici}` : null);
 
 export function rangerNuit(s: Sauvegarde, nuit: NuitGravee): void {
   try {
-    localStorage.setItem(CLE_NUIT, JSON.stringify({ version: __VERSION__, nuits: s.nuits, nuit } satisfies NuitRangee));
+    localStorage.setItem(CLE_NUIT, JSON.stringify({ version: __VERSION__, nuits: s.nuits, etape: etapeDe(nuit, s), nuit } satisfies NuitRangee));
   } catch {
     // sans place pour elle, la nuit reste jouable tant que le jeu est ouvert
   }
@@ -297,7 +309,7 @@ export function oublierNuit(): void {
 export function nuitRangee(s: Sauvegarde): NuitGravee | null {
   try {
     const n = JSON.parse(localStorage.getItem(CLE_NUIT) ?? 'null') as NuitRangee | null;
-    if (n && n.version === __VERSION__ && n.nuits === s.nuits) return n.nuit;
+    if (n && n.version === __VERSION__ && n.nuits === s.nuits && n.etape === etapeDe(n.nuit, s) && (!n.etape || (s.expedition !== null && !s.expedition.prix))) return n.nuit;
   } catch {
     // illisible : on repart du bourg
   }

@@ -183,7 +183,7 @@ describe('les habitants', () => {
 
   it('peuvent tous être satisfaits jusqu’au bout, par une très bonne nuit', () => {
     const s = avec({ lampes: 200 });
-    const parfaite = nuit({ ombres: 9999, veuves: 999, anciens: 99, fioles: 99, coffrets: 99, evolutions: 3, cire: 9999, lampes: 5, vieMin: 1, aube: true, profondeur: 9, presage: true, temps: 300, accords: 1, felees: 2, tues: { mime: 20 } });
+    const parfaite = nuit({ ombres: 9999, veuves: 999, anciens: 99, fioles: 99, coffrets: 99, evolutions: 3, cire: 9999, lampes: 5, vieMin: 1, aube: true, profondeur: 9, presage: true, temps: 300, accords: 1, felees: 2, tues: { mime: 20, veilleur: 1 } });
     s.etoiles = Array.from({ length: 10 }, (_, i) => i); // Honoré lit le ciel, et les aubes
     for (const r of Object.values(s.rues)) r.aubes = 1;
     for (let i = 0; i < 4; i++) {

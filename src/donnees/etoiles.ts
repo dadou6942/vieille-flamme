@@ -1,7 +1,8 @@
 import type { Sauvegarde } from '../sauvegarde';
 import { CARNET } from './carnet';
 import { HABITANTS, IDS_HABITANTS, type BilanNuit } from './cite';
-import type { IdPerso } from './personnages';
+import type { IdExploit } from './expedition';
+import { IDS_PERSOS, type IdPerso } from './personnages';
 import type { IdQuartier } from './quartier';
 
 /** Des défis. Chacun remet une étoile dans le ciel ; six étoiles font une constellation. */
@@ -23,6 +24,7 @@ const auLong = (nom: string, texte: string, but: number, compter: (s: Sauvegarde
 });
 const ailleurs = (nom: string, texte: string, id: IdQuartier): FicheEtoile => ({ nom, texte, faite: (s) => s.rues[id].aubes > 0 });
 const avec = (nom: string, texte: string, id: IdPerso): FicheEtoile => ({ nom, texte, faite: (s) => s.aubesDe[id] > 0 });
+const enRoute = (nom: string, texte: string, id: IdExploit): FicheEtoile => ({ nom, texte, faite: (s) => s.expeditions.exploits.includes(id) });
 
 export interface Constellation {
   nom: string;
@@ -117,6 +119,18 @@ export const CONSTELLATIONS: readonly Constellation[] = [
       alAube('Toutes ses branches', 'Vois l’aube d’un siège sans perdre une seule branche', (n) => n.but === 'siege' && n.intacte),
       auLong('Rendez-moi ça', 'Vois l’aube d’une chasse', 1, (s) => s.buts.chasse.aubes),
       alAube('À vol d’oiseau', 'Vois l’aube d’une chasse en moins de trois minutes et demie', (n) => n.but === 'chasse' && n.temps < 210),
+    ],
+  },
+  {
+    nom: 'L’Échelle', legende: 'Six barreaux, puis plus rien. Celui qui l’a posée là devait monter très haut.',
+    places: [[16, 66], [50, 66], [32, 35], [66, 35], [48, 4], [82, 4]], traits: [[0, 2], [2, 4], [1, 3], [3, 5], [0, 1], [2, 3], [4, 5]],
+    etoiles: [
+      auLong('Tout en haut', 'Réussis une expédition', 1, (s) => s.expeditions.reussies),
+      enRoute('D’une traite', 'Réussis une expédition sans t’arrêter chez Alice', 'sansRepos'),
+      enRoute('Le grand tour', 'Réussis une expédition en passant par les cinq quartiers', 'cinqQuartiers'),
+      enRoute('La tête dure', 'Réussis une expédition en franchissant deux nuits rudes', 'deuxRudes'),
+      enRoute('Trois flammes', 'Réussis une expédition avec trois armes évoluées', 'troisFlammes'),
+      auLong('Chacun son tour', 'Réussis une expédition avec les six personnages', IDS_PERSOS.length, (s) => IDS_PERSOS.filter((id) => s.expeditions.medailles[id] > 0).length),
     ],
   },
 ];
