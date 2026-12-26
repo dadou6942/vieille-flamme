@@ -31,6 +31,7 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 | 19. Des nuits au but différent | Trois autres nuits à côté de la ronde : ramener quelqu’un chez elle, tenir une seule lampe, rattraper des voleuses de flammes | En ligne (2.4) |
 | 20. Les silhouettes | Alice, Hugo, Rose, Lila, Jules et Lou redessinés, un par un, au choix de leur premier joueur | En ligne (2.4.1) |
 | 21. Les jouets | Six armes, huit objets de nuit et quatre objets d’armoire, chacun avec sa façon de jouer ; des nuits qui ne laissent pas tout trouver | En ligne (2.5) |
+| 22. Les découvertes | De la première nuit à la vingt-deuxième, presque chaque soir apporte une arme, un objet, un but, une ombre ou un quartier de plus | En ligne (2.6) |
 
 ## Jouer
 
@@ -46,27 +47,29 @@ Un jeu de survie en 2D, vu du dessus, pour téléphone. Tes armes frappent toute
 - **Tenir bon devant la ruée** : après la deuxième et la quatrième lampe, une foule arrive d’un seul côté. Un médaillon plein d’yeux dit lequel. Rompue, elle rend d’un coup toutes les gouttes laissées par terre.
 - **Marcher sur une fiole d’huile** : tout s’embrase autour. Il y en a une près de chaque lampe, et les gros ennemis en lâchent.
 
-Les huit premières armes et les six premiers objets se trouvent dès les deux premières nuits. Le reste arrive ensuite, un peu à chaque nuit :
+Six armes et six objets se trouvent dès la première nuit. Le reste arrive ensuite, un à la fois, jusqu’à la fin de l’histoire. Le bilan de chaque nuit dit ce qui vient :
 
 | Arme | Dès la | Ce qu’elle demande | Évolue avec | Devient |
 |---|---|---|---|---|
-| **Feu d’artifice** | 3<sup>e</sup> nuit | Rassembler la foule : la fusée tombe où elle est la plus serrée | Allumettes | Bouquet final |
-| **Cerceau** | 3<sup>e</sup> | Longer les murs : chaque rebond le rend plus fort | Briquet | Cerceau de feu |
-| **Cerf-volant** | 4<sup>e</sup> | Tourner : il fauche au bout de sa ficelle | Bonnes semelles | Dragon de papier |
-| **Boîte à musique** | 4<sup>e</sup> | S’éclipser : les ombres vont à elle, puis elle claque | Boule à neige | Le dernier bal |
-| **Soldats de plomb** | 5<sup>e</sup> | Tenir une place : ils restent où tu es passé | Bandoulière | Petite armée |
-| **Marionnettes** | 5<sup>e</sup> | Vaincre : des ombres tombées se relèvent de ton côté | Veilleuse | Théâtre d’ombres |
+| **Souffle de feu** | 2<sup>e</sup> nuit | Marcher vers les ombres : il souffle droit devant, et les pavés brûlent | Huile de colère | Lance-flammes |
+| **Chien** | 4<sup>e</sup> | Suivre sa course : il mord devant toi, mais fond loin de toi | Main tendue | Meute |
+| **Cerceau** | 6<sup>e</sup> | Longer les murs : chaque rebond le rend plus fort | Briquet | Cerceau de feu |
+| **Feu d’artifice** | 9<sup>e</sup> | Rassembler la foule : la fusée tombe où elle est la plus serrée | Allumettes | Bouquet final |
+| **Cerf-volant** | 13<sup>e</sup> | Tourner : il fauche au bout de sa ficelle | Bonnes semelles | Dragon de papier |
+| **Soldats de plomb** | 16<sup>e</sup> | Tenir une place : ils restent où tu es passé | Bandoulière | Petite armée |
+| **Boîte à musique** | 19<sup>e</sup> | S’éclipser : les ombres vont à elle, puis elle claque | Boule à neige | Le dernier bal |
+| **Marionnettes** | 22<sup>e</sup> | Vaincre : des ombres tombées se relèvent de ton côté | Veilleuse | Théâtre d’ombres |
 
 | Objet | Dès la | Ce qu’il change |
 |---|---|---|
-| **Briquet** | 2<sup>e</sup> nuit | Chaque goutte ramassée lance une étincelle |
-| **Boule à neige** | 2<sup>e</sup> | Dans ton cercle, les ombres ralentissent, gèlent, et se brisent au premier coup |
-| **Allumettes** | 3<sup>e</sup> | Tes coups mettent parfois le feu, et il saute d’ombre en ombre |
-| **Bouillotte** | 3<sup>e</sup> | La vie revient peu à peu |
-| **Chardon** | 4<sup>e</sup> | Ce qui te touche se blesse, d’autant plus que tu as de vie |
-| **Veilleuse** | 4<sup>e</sup> | La lampe que tu tiens, et celles que tu as rallumées, tirent |
-| **Bandoulière** | 5<sup>e</sup> | Une quatrième arme |
-| **Poches vides** | 5<sup>e</sup> | Plus de nouvelle arme, mais chaque place vide renforce les tiennes |
+| **Briquet** | 3<sup>e</sup> nuit | Chaque goutte ramassée lance une étincelle |
+| **Bouillotte** | 5<sup>e</sup> | La vie revient peu à peu |
+| **Boule à neige** | 7<sup>e</sup> | Dans ton cercle, les ombres ralentissent, gèlent, et se brisent au premier coup |
+| **Allumettes** | 8<sup>e</sup> | Tes coups mettent parfois le feu, et il saute d’ombre en ombre |
+| **Chardon** | 11<sup>e</sup> | Ce qui te touche se blesse, d’autant plus que tu as de vie |
+| **Bandoulière** | 14<sup>e</sup> | Une quatrième arme |
+| **Veilleuse** | 17<sup>e</sup> | La lampe que tu tiens, et celles que tu as rallumées, tirent |
+| **Poches vides** | 20<sup>e</sup> | Plus de nouvelle arme, mais chaque place vide renforce les tiennes |
 
 Dès qu’un habitant a vu sa première demande remplie, il peut prendre la lampe. On choisit qui sort sur l’accueil, en touchant le portrait :
 
@@ -81,7 +84,7 @@ Dès qu’un habitant a vu sa première demande remplie, il peut prendre la lamp
 
 Chacun a aussi trois **savoir-faire**, des cartes que nul autre ne peut prendre, proposées aux niveaux 4, 9 et 14.
 
-À partir de la deuxième nuit, les cinq lampes changent de place, et l’on croise du monde :
+À partir de la deuxième nuit, les cinq lampes changent de place, et l’on croise du monde. Les Sœurs attendent la cinquième nuit, et le Porte-ombres la huitième :
 
 - **Une procession** mène un coffre à travers la rue. Marcher près d’elle rallume ses bougies une par une, et elle le laisse. Le lui prendre la change en Pleureuses.
 - **Un marchand** attend sous un porche. Il ne prend que de la vie, et l’on peut toujours passer son chemin.
@@ -96,18 +99,18 @@ Et à partir de la troisième, la Nuit ne demande plus toujours la même chose. 
 |---|---|---|
 | **La ronde** | 1<sup>re</sup> | Rallumer cinq lampes, dans l’ordre qu’on veut |
 | **L’escorte** | 3<sup>e</sup> | Ramener Lou chez elle. Elle marche en dormant, seulement si l’on reste avec elle, et rallume les lampes en passant. Les ombres en veulent à sa lanterne ; soufflée, elle se rallume en restant près d’elle. Le gardien barre la rue au milieu du chemin, et la fin se court |
-| **Le siège** | 5<sup>e</sup> | Garder une seule lampe, à cinq branches. Chaque branche allumée appelle un assaut ; entre deux, il faut aller chercher l’huile de la suivante et laisser la lampe seule. À bout de flamme, elle perd une branche |
-| **La chasse** | 7<sup>e</sup> | Reprendre leurs flammes à cinq pies. Elles changent de lampe quand on approche, et leur cri réveille la rue, mais chaque vol les fatigue |
+| **Le siège** | 6<sup>e</sup> | Garder une seule lampe, à cinq branches. Chaque branche allumée appelle un assaut ; entre deux, il faut aller chercher l’huile de la suivante et laisser la lampe seule. À bout de flamme, elle perd une branche |
+| **La chasse** | 10<sup>e</sup> | Reprendre leurs flammes à cinq pies. Elles changent de lampe quand on approche, et leur cri réveille la rue, mais chaque vol les fatigue |
 
-Quand le bourg a retrouvé assez de lampes, ou dès qu’une aube s’est levée sur le quartier d’avant, on peut descendre ailleurs :
+Quand le bourg a retrouvé assez de lampes, on peut descendre ailleurs. Il en faut moins si une aube s’est levée sur le quartier d’avant :
 
-| Quartier | Lampes | Ce que la rue y fait | Qui attend sous la cinquième |
-|---|---|---|---|
-| **Cendrefond** | 0 | Rien que la Nuit | Cœur-Creux |
-| **Noyelune** | 20 | On ne passe que par les ponts ; l’eau monte à heures fixes, et des mains en sortent | Le Nocher Noir |
-| **Sifflenoir** | 45 | Des trains passent encore, à l’heure. Les rails chantent avant | Le Maître des Rails |
-| **Tombeglas** | 75 | Les cloches tombées répondent quand on se bat près d’elles | Grandglas |
-| **Hauteronce** | 110 | Des statues approchent, mais jamais dans ta lumière | La Reine des Ronces |
+| Quartier | Lampes | Après une aube | Ce que la rue y fait | Qui attend sous la cinquième |
+|---|---|---|---|---|
+| **Cendrefond** | 0 | 0 | Rien que la Nuit | Cœur-Creux |
+| **Noyelune** | 20 | 5 | On ne passe que par les ponts ; l’eau monte à heures fixes, et des mains en sortent | Le Nocher Noir |
+| **Sifflenoir** | 45 | 27 | Des trains passent encore, à l’heure. Les rails chantent avant | Le Maître des Rails |
+| **Tombeglas** | 75 | 45 | Les cloches tombées répondent quand on se bat près d’elles | Grandglas |
+| **Hauteronce** | 110 | 66 | Des statues approchent, mais jamais dans ta lumière | La Reine des Ronces |
 
 Le train et les cloches frappent aussi les ombres : le danger de la rue est une arme pour qui sait l’attendre.
 
@@ -203,7 +206,7 @@ Les règles actuelles :
 - **Les demandes se comptent toutes seules en jouant**, plusieurs nuits s’il le faut. Elles se relisent pendant la pause.
 - **L’équipement ne remplace pas la marche.** Les pouvoirs qui figent, repoussent ou soignent s’usent quand on s’installe loin des lampes. Un test le vérifie, tout équipé en Légendaire.
 - **Les nuits 1 et 2 n’ont pas changé.** À partir de la troisième, la Nuit durcit de plus en plus vite, pour garder un adversaire à qui a tout. Le pilote `curieux`, équipement et talents au plus haut, gagne environ deux nuits sur trois en difficulté 5, une sur deux en difficulté 6, et aucune en difficulté 8 (14 essais chacune).
-- **Les derniers rangs de talents coûtent plus cher** : tout s’achetait en une dizaine de nuits. Les talents déjà pris restent acquis.
+- **Les derniers rangs de talents coûtent plus cher** : tout s’achetait en une dizaine de nuits. Les talents déjà pris restent acquis. (Depuis la 2.6, encore un peu plus : voir plus bas.)
 - **Une sauvegarde de l’étape 2 est reprise telle quelle**, avec en cadeau un objet par nuit déjà jouée, huit au plus.
 - **Cœur-Creux a une histoire.** Elle se lit dans ce que dit Rose, à qui veut bien l’aider.
 
@@ -408,6 +411,18 @@ Voici ce que donnent ces idées. Douze nuits simulées par case, en difficulté 
 | La Boîte à musique, et la Boule à neige | 6 | 3 |
 | Quatre armes, n’importe lesquelles | 5 | 2 |
 | Le Chardon, et encaisser | 4 | 5 |
+
+### Étaler les découvertes
+
+Neuf parties entières jouées par le pilote automatique, de la première nuit à la fin de l’histoire, ont montré où le jeu s’essoufflait. Toutes les armes et tous les objets de nuit se trouvaient dès la quatrième, tous les buts à la sixième, les cinq quartiers entre la quatrième et la dixième, et tous les talents s’achetaient entre la sixième et la quatorzième. L’histoire, elle, finit entre la vingt-cinquième et la trentième. Il restait donc quinze à vingt nuits où l’on n’attendait plus que des lampes.
+
+- **Une découverte à la fois.** Chaque arme et chaque objet de nuit a son soir, jusqu’à la vingt-deuxième nuit. Les buts, les ombres et les quartiers remplissent les trous : il n’y a jamais deux nuits de suite sans rien de neuf, et un essai le vérifie. Ce qui est neuf est toujours à trouver dès le soir où il s’ouvre.
+- **Rien n’arrive trop tôt.** L’objet qui fait évoluer une arme se découvre toujours avant elle, et l’on a pu trouver une arme en chemin avant de pouvoir partir avec.
+- **Une promesse à la fin de chaque nuit.** Le bilan montre ce qui s’ouvre et ce que cela fait. Quand rien ne s’ouvre, il montre l’ombre de la prochaine découverte, et dit dans combien de nuits.
+- **Les quartiers s’ouvrent l’un après l’autre.** Une aube ouvrait aussitôt le suivant : le plus rapide des joueurs simulés les avait tous en quatre nuits, sans en avoir goûté un seul. L’aube compte toujours, mais elle ne fait plus que baisser le nombre de lampes demandé.
+- **Les deux derniers rangs de talents coûtent plus cher.** Tout est acheté entre la dixième et la vingt-quatrième nuit, selon le joueur simulé. Les premiers n’ont presque pas bougé : le début de partie reste le même.
+- **Personne ne perd rien.** Une partie commencée avant garde tout ce que les anciennes règles avaient ouvert : armes, objets, buts, quartiers et talents (`avance` et `acquis` dans la sauvegarde). La première nuit, et les nuits de qui avait déjà tout, se jouent exactement comme avant : douze d’entre elles, rejouées dans les deux versions, donnent le même résultat au signe près.
+- **Ce qui manque à la mesure.** Le pilote ne choisit jamais d’épreuve. Ses parties ne disent donc rien de ce que Rose fait durer.
 
 ### Les quartiers
 

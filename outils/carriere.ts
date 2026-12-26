@@ -7,7 +7,7 @@ import { IDS_HABITANTS, MONUMENTS } from '../src/donnees/cite';
 import { GRADES, IDS_OBJETS, OBJETS } from '../src/donnees/objets';
 import { IDS_TALENTS, prixTalent } from '../src/donnees/talents';
 import { Alea } from '../src/moteur/alea';
-import { ajouter, armesOuvertes, butDe, compterNuit, estPorte, fondre, fontesPossibles, monumentsPrets, prixComplement, porter, portes, remettre, saluer, tournerBut, trouvailles } from '../src/moteur/cite';
+import { ajouter, armesOuvertes, butDe, compterNuit, decouvertes, estPorte, fondre, fontesPossibles, monumentsPrets, prixComplement, porter, portes, remettre, saluer, tournerBut, trouvailles } from '../src/moteur/cite';
 import { Partie, PAS } from '../src/moteur/partie';
 import { sauvegardeVide } from '../src/sauvegarde';
 import { choisirCarte, Pilote, REACTION, voir, type Style } from './pilote';
@@ -21,7 +21,7 @@ let minutes = 0;
 for (let n = 1; n <= nuits; n++) {
   const profondeur = s.profondeur;
   const armes = armesOuvertes(s);
-  const p = new Partie(debut * 100 + n, { arme: armes[n % armes.length], talents: s.talents, profondeur, pieces: portes(s), nuits: s.nuits, but: butDe(s) });
+  const p = new Partie(debut * 100 + n, { arme: armes[n % armes.length], talents: s.talents, profondeur, pieces: portes(s), nuits: s.nuits, decouvertes: decouvertes(s), but: butDe(s) });
   const pilote = new Pilote(style, n);
   let entree = { x: 0, y: 0 };
   for (let i = 0; p.temps < 780 && p.phase !== 'defaite' && p.phase !== 'victoire'; i++) {

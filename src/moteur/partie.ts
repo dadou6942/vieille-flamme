@@ -66,6 +66,8 @@ export interface Preparatifs {
   perso?: IdPerso;
   /** Nuits déjà vécues. La toute première reste la plus simple ; ensuite, la Nuit a plus d'un tour. */
   nuits?: number;
+  /** Nuits qui comptent pour les découvertes. Absent : celles qu'on a vécues. */
+  decouvertes?: number;
   /** Nuits déjà passées sur la Grand-Place sans voir le jour. */
   veilles?: number;
   /** Ce que la nuit demande. La première et la dernière sont toujours des rondes. */
@@ -220,7 +222,7 @@ export class Partie {
   private halte = { x: 0, y: 0, t: 0 };
 
   constructor(readonly graine: number, readonly preparatifs: Preparatifs = {}) {
-    const { perso = 'noctambre', talents = talentsVides(), pieces = [], vitrail = [], quartier = 'cendres', nuits = 0, veilles = 0 } = preparatifs;
+    const { perso = 'noctambre', talents = talentsVides(), pieces = [], vitrail = [], quartier = 'cendres', nuits = 0, decouvertes = nuits, veilles = 0 } = preparatifs;
     let { arme = 'lanterne', profondeur = 1, presage = null } = preparatifs;
     this.alea = new Alea(graine);
     const q = (this.quartier = QUARTIERS[quartier]);
@@ -260,7 +262,7 @@ export class Partie {
     this.niveaux[arme] = 1 + this.pouvoirs.avance;
     // un tirage à part : ce qu'on trouve ne change ni les lampes, ni ceux qui viennent
     const sort = new Alea(graine ^ 0x5f3759df);
-    this.etalage = etaler(arme, nuits, (source, n) => sort.tirer(source, n));
+    this.etalage = etaler(arme, decouvertes, (source, n) => sort.tirer(source, n));
     this.stats = this.calculer();
     this.vie = this.stats.vieMax;
     this.relances = this.talents.relance + (this.dons.has('idee') ? 1 : 0);
@@ -286,7 +288,7 @@ export class Partie {
     for (const m of mimes) this.faireNaitre('mime', m.x, m.y);
     this.coffrets = this.alea.tirer(but === 'escorte' ? leLong([q.depart, ...lampes], q.coffrets) : q.coffrets, COFFRET.nombre + this.pouvoirs.coffret + (this.dons.has('coffret') ? 1 : 0)).map((c) => ({ ...c, pris: false }));
     if (nuits > 0 && !derniere) {
-      const connus = (['sonneur', 'jumelle', 'porteur'] as const).slice(0, nuits);
+      const connus = (['sonneur', 'jumelle', 'porteur'] as const).filter((k) => decouvertes >= VISITEURS.des[k]);
       this.visiteurs = this.alea.tirer(connus, connus.length);
     }
     if (but === 'escorte') this.but = new Escorte(this);

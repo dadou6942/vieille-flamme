@@ -71,12 +71,14 @@ export const TEXTES = {
   debloquee: (nom: string): string => `Tu peux maintenant partir avec : ${nom}`,
   gage: (noms: string[]) => `${noms.length > 1 ? 'Nouveaux' : 'Nouveau'} dans ton armoire : ${noms.join(' et ')}`,
   enChemin: 'À trouver dès la prochaine nuit',
+  aVenir: (arme: boolean, n: number): string => `Encore ${n > 1 ? `${n} nuits` : 'une nuit'} avant ${arme ? 'une nouvelle arme' : 'un nouvel objet'}`,
   evolueAvec: 'évolue avec :',
   profondeur: (n: number): string => `Difficulté ${n}`,
   ou: {
     titre: 'Où aller',
     changer: (nom: string): string => `Quartier : ${nom}. Changer`,
-    ferme: (n: number, avant: string): string => `Encore ${n} lampe${n > 1 ? 's' : ''}, ou une aube ${avant}`,
+    /** `avant` : le quartier d'où l'on vient, tant qu'il attend son aube. Une fois qu'elle s'y lève, il ne faudra plus que `apres` lampes. */
+    ferme: (n: number, avant = '', apres = 0): string => `Encore ${n} lampe${n > 1 ? 's' : ''}${avant && `, ou ${apres > 0 ? `${apres} après ` : ''}une aube ${avant}`}`,
     aubes: (n: number): string => (n === 0 ? 'Aucune aube encore' : `${n} aube${n > 1 ? 's' : ''}`),
     neuf: 'Nouveau',
     moins: 'Moins difficile',

@@ -1,5 +1,5 @@
 import { ACCORDS, type IdAccord } from '../donnees/accords';
-import { estAmelioration, estArme, estFelee, estOffre, estSavoir, lireCarte, nomPorte, placesDArmes, type IdAmelioration, type IdCarte } from '../donnees/ameliorations';
+import { aVenir, estAmelioration, estArme, estFelee, estOffre, estSavoir, lireCarte, nomPorte, placesDArmes, type IdAmelioration, type IdCarte } from '../donnees/ameliorations';
 import { ARMES, EMPLACEMENTS, IDS_ARMES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, type IdArme } from '../donnees/armes';
 import { BUTS, IDS_BUTS, type IdBut } from '../donnees/buts';
 import { CARNET } from '../donnees/carnet';
@@ -16,7 +16,7 @@ import { PRESAGES } from '../donnees/presages';
 import { IDS_QUARTIERS, QUARTIERS, type IdLieu, type IdQuartier } from '../donnees/quartier';
 import { GRANDS, INDICES, TEXTES, type IdIndice } from '../donnees/textes';
 import { VERRES } from '../donnees/vitrail';
-import { armeOuverte, avanceeDe, butNeuf, butOuvert, butsOuverts, citeAppelle, demandeDe, demandePrete, derniereOuverte, estRevenu, lampesManquantes, lieuOuvert, malleAppelle, monumentsPrets, persoOuvert, persosOuverts, peutPoser, porteurDe, prochainMonument, quartierNeuf, quartierOuvert, quartiersOuverts, quiConfie, recueilAppelle, sansAube, vitrailOuvert } from '../moteur/cite';
+import { armeOuverte, avanceeDe, butNeuf, butOuvert, butsOuverts, citeAppelle, decouvertes, demandeDe, demandePrete, derniereOuverte, estRevenu, lampesManquantes, lieuOuvert, malleAppelle, monumentsPrets, persoOuvert, persosOuverts, peutPoser, porteurDe, prochainMonument, quartierAvant, quartierNeuf, quartierOuvert, quartiersOuverts, quiConfie, recueilAppelle, sansAube, vitrailOuvert } from '../moteur/cite';
 import type { Partie } from '../moteur/partie';
 import type { Sauvegarde } from '../sauvegarde';
 import { ouvrirVitrail, type ActionsPages } from './pages';
@@ -445,8 +445,8 @@ export class Interface {
     const tuile = (id: IdBut): string => {
       const ouvert = butOuvert(s, id);
       return `
-        <li><button data-but="${id}" class="${butNeuf(s, id) ? 'neuf' : ''}" aria-pressed="${s.quartier !== 'place' && s.but === id}" ${ouvert ? '' : 'aria-disabled="true"'} ${ouvert ? '' : `aria-label="${BUTS[id].nom}, ${minuscule(Q.ferme(BUTS[id].ouverture - s.nuits))}"`}>
-          <span class="tuile">${ICONES_BUTS[id]}${ouvert ? '' : CADENAS}</span><b>${ouvert ? BUTS[id].nom : Q.ferme(BUTS[id].ouverture - s.nuits)}</b>
+        <li><button data-but="${id}" class="${butNeuf(s, id) ? 'neuf' : ''}" aria-pressed="${s.quartier !== 'place' && s.but === id}" ${ouvert ? '' : 'aria-disabled="true"'} ${ouvert ? '' : `aria-label="${BUTS[id].nom}, ${minuscule(Q.ferme(BUTS[id].ouverture - decouvertes(s)))}"`}>
+          <span class="tuile">${ICONES_BUTS[id]}${ouvert ? '' : CADENAS}</span><b>${ouvert ? BUTS[id].nom : Q.ferme(BUTS[id].ouverture - decouvertes(s))}</b>
         </button></li>`;
     };
     const quoi = (): string => {
@@ -457,12 +457,13 @@ export class Interface {
     const ligne = (id: IdQuartier): string => {
       const q = QUARTIERS[id];
       const ouvert = quartierOuvert(s, id);
-      const avant = IDS_QUARTIERS[IDS_QUARTIERS.indexOf(id) - 1];
+      const avant = quartierAvant(id);
+      const ferme = avant && s.rues[avant].aubes === 0 ? O.ferme(q.ouverture - s.lampes, QUARTIERS[avant].ou, q.apresAube - s.lampes) : O.ferme(q.apresAube - s.lampes);
       const etat = ouvert ? (quartierNeuf(s, id) ? `<b class="nouveau">${O.neuf}</b>` : `<b>${O.aubes(s.rues[id].aubes)}</b>`) : '';
       return `
         <li><button class="lieu-dit" data-quartier="${id}" aria-pressed="${s.quartier === id}" ${ouvert ? '' : 'aria-disabled="true"'}>
           <span class="gravure">${VIGNETTES[id]}</span>
-          <span><strong>${q.nom}</strong><small>${ouvert ? q.danger : O.ferme(q.ouverture - s.lampes, avant ? QUARTIERS[avant].ou : '')}</small>${etat}</span>
+          <span><strong>${q.nom}</strong><small>${ouvert ? q.danger : ferme}</small>${etat}</span>
           ${ouvert ? `<i class="choix-fait">${COCHE}</i>` : `<i class="cadenas">${CADENAS}</i>`}
         </button></li>`;
     };
@@ -806,6 +807,7 @@ export class Interface {
     });
     // toujours dire ce que la prochaine nuit peut apporter
     const suivante = PAR_LAMPES.find((id) => !armeOuverte(id, s));
+    const promesse = gains.chemin.length ? null : aVenir(decouvertes(s));
     const but = !nouvelles.length && !suivis.length && suivante ? TEXTES.verrou(ARMES[suivante].nom, ARMES[suivante].depart! - s.lampes) : '';
     const e = el(`
       <section class="ecran voile fin ${victoire ? 'victoire' : ''}">
@@ -823,7 +825,8 @@ export class Interface {
           ${gains.objets.length ? `<div class="seuil-laisse"><small>${TEXTES.seuilLaisse}</small><div>${gains.objets.map((o) => vignette(o)).join('')}</div></div>` : ''}
           ${suivis.length ? `<ul class="attentes">${suivis.join('')}</ul>` : ''}
           ${nouvelles.map((n) => `<p class="nouvelle">${n}</p>`).join('')}
-          ${gains.chemin.length ? `<div class="en-chemin"><small>${TEXTES.enChemin}</small><ul>${gains.chemin.map((id) => `<li class="${estArme(id) ? 'arme' : PASSIFS[id].famille}"><span class="tuile">${ICONES[id]}</span>${nomPorte(id, 1)}</li>`).join('')}</ul></div>` : ''}
+          ${gains.chemin.map((id) => `<div class="decouverte ${estArme(id) ? 'arme' : PASSIFS[id].famille}"><span class="tuile">${ICONES[id]}</span><p><small>${TEXTES.enChemin}</small><b>${nomPorte(id, 1)}</b>${(estArme(id) ? ARMES[id] : PASSIFS[id]).effet}</p></div>`).join('')}
+          ${promesse ? `<div class="decouverte a-venir"><span class="tuile">${ICONES[promesse.id]}</span><p>${TEXTES.aVenir(estArme(promesse.id), promesse.dans)}</p></div>` : ''}
           ${but ? `<p class="but">${but}</p>` : ''}
         </div>
         <div class="actions">

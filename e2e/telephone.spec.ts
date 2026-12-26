@@ -437,7 +437,7 @@ test('on choisit où descendre, et chaque quartier a sa rue et son gardien', asy
 });
 
 test('la nuit change de but : on le choisit, il se nomme, et l’aube en propose un autre', async ({ page }) => {
-  await revenirAvec(page, { version: VERSION, nuits: 5, lampes: 30, but: 'ronde' });
+  await revenirAvec(page, { version: VERSION, nuits: 8, lampes: 30, but: 'ronde' });
   const partir = page.locator('.destination');
   await partir.tap();
   const feuille = page.getByRole('dialog', { name: 'Cette nuit' });
@@ -466,9 +466,11 @@ test('la nuit change de but : on le choisit, il se nomme, et l’aube en propose
     Object.assign(p.but!, { etape: 'rentree', t: 9 });
   });
   await expect(page.getByText('Demain, elle dira qu’elle a rêvé de toi.')).toBeVisible({ timeout: 9000 });
-  // la sixième nuit en ouvre une autre : c'est elle qu'on propose
+  // la neuvième nuit en ouvre une autre : c'est elle qu'on propose
   await expect(page.getByText('Une nouvelle nuit s’ouvre : La chasse')).toBeVisible();
-  expect(await lireSave(page)).toMatchObject({ nuits: 6, victoires: 1, but: 'chasse', buts: { escorte: { nuits: 1, aubes: 1 }, ronde: { nuits: 0, aubes: 0 } } });
+  // rien d'autre à trouver ce soir : le bilan dit ce qui vient, et n'en montre que l'ombre
+  await expect(page.locator('.a-venir')).toContainText('Encore une nuit avant un nouvel objet');
+  expect(await lireSave(page)).toMatchObject({ nuits: 9, victoires: 1, but: 'chasse', buts: { escorte: { nuits: 1, aubes: 1 }, ronde: { nuits: 0, aubes: 0 } } });
   await expect(page.locator('[data-jouer]')).toContainText('Prochaine nuit : La chasse');
 });
 
@@ -621,7 +623,7 @@ test('deux armes évoluées en réveillent une troisième', async ({ page }) => 
   await expect(page.locator('.eveils')).toContainText('Midi');
 });
 
-test('un jouet se prend au départ, on sait avec quoi il évolue, et la fin annonce les suivants', async ({ page }) => {
+test('un jouet se prend au départ, on sait avec quoi il évolue, et la fin annonce le suivant', async ({ page }) => {
   await revenirAvec(page, { version: VERSION, nuits: 2, lampes: 80, but: 'ronde' });
   await page.getByRole('button', { name: /^Arme de départ/ }).tap();
   await expect(page.getByRole('button', { name: /^Marionnettes/ })).toContainText('Encore 30 lampes à rallumer');
@@ -648,11 +650,13 @@ test('un jouet se prend au départ, on sait avec quoi il évolue, et la fin anno
   await expect(recette).toHaveClass(/la/);
   await expect(page.locator('.porte ul').first().locator('li')).toHaveCount(4); // la Bandoulière porte une quatrième arme
   await page.getByRole('button', { name: 'Reprendre' }).tap();
-  // la troisième nuit vécue en ouvre quatre de plus
+  // la troisième nuit vécue en ouvre un de plus : le bilan le montre, et dit ce qu'il fait
   await page.evaluate(() => { (window as unknown as Prise).lampiste.partie.toucher(999, 0, 0); });
-  const chemin = page.locator('.en-chemin');
-  await expect(chemin).toContainText('À trouver dès la prochaine nuit');
-  await expect(chemin.locator('li')).toHaveText(['Cerf-volant', 'Boîte à musique', 'Chardon', 'Veilleuse']);
+  const neuf = page.locator('.decouverte');
+  await expect(neuf).toHaveCount(1);
+  await expect(neuf).toContainText('À trouver dès la prochaine nuit');
+  await expect(neuf).toContainText('Chien');
+  await expect(neuf).toContainText('Court devant, mord les ombres, et revient');
 });
 
 test('le ciel, le carnet et le vitrail s’ouvrent dans le recueil, et un verre se pose', async ({ page }) => {

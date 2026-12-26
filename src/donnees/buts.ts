@@ -19,8 +19,8 @@ export interface FicheBut {
 export const BUTS: Record<IdBut, FicheBut> = {
   ronde: { nom: 'La ronde', texte: 'Rallume cinq lampes, dans l’ordre que tu veux.', ouverture: 0 },
   escorte: { nom: 'L’escorte', texte: 'Lou marche en dormant. Ramène-la chez elle.', ouverture: 2 },
-  siege: { nom: 'Le siège', texte: 'Une seule lampe. Va chercher son huile, et garde-la.', ouverture: 4 },
-  chasse: { nom: 'La chasse', texte: 'Des pies ont volé les flammes. Reprends-les.', ouverture: 6 },
+  siege: { nom: 'Le siège', texte: 'Une seule lampe. Va chercher son huile, et garde-la.', ouverture: 5 },
+  chasse: { nom: 'La chasse', texte: 'Des pies ont volé les flammes. Reprends-les.', ouverture: 9 },
 };
 
 /** Ce que les ombres font à une flamme qu'on garde. Les petites s'y consument en la touchant ; les grosses y reviennent. */

@@ -17,7 +17,7 @@ export const CLOCHES: Quartier = {
   ou: 'à Tombeglas',
   danger: 'Les cloches tombées répondent aux combats',
   gardien: 'bourdon',
-  ouverture: 75,
+  ouverture: 75, apresAube: 45,
   nuit: [76, 144, 204],
   sol: 'pre',
   largeur: 2800,

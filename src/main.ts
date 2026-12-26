@@ -17,7 +17,7 @@ import { Chasse } from './moteur/chasse';
 import { PAS, Partie } from './moteur/partie';
 import type { Evenement } from './moteur/types';
 import { JAUGES, Rendu } from './rendu/rendu';
-import { armeOuverte, butDe, butOuvert, butsOuverts, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, gagesDe, monumentAllume, ajouter, persoOuvert, porter, porteurDe, lieuOuvert, quartiersOuverts, remettre, saluer, tournerBut, trouvailles } from './moteur/cite';
+import { armeOuverte, butDe, butOuvert, butsOuverts, decouvertes, poserVerre, releverEtoiles, remplirCarnet, compterNuit, estRevenu, fondre, fontesPossibles, gagesDe, monumentAllume, ajouter, persoOuvert, porter, porteurDe, lieuOuvert, quartiersOuverts, remettre, saluer, tournerBut, trouvailles } from './moteur/cite';
 import { Alea } from './moteur/alea';
 import { IDS_HABITANTS, IDS_MONUMENTS } from './donnees/cite';
 import type { Piece } from './donnees/objets';
@@ -148,7 +148,7 @@ const ui = new Interface(document.querySelector('#interface')!, {
     son.reveiller();
     oublierNuit();
     partie = new Partie(nouvelleGraine(), {
-      arme: save.arme, perso: porteurDe(save), talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, quartier: save.quartier, but: butDe(save), veilles: save.fin ? 0 : save.veilles,
+      arme: save.arme, perso: porteurDe(save), talents: save.talents, profondeur: save.profondeur, presage: save.presage, vitrail: save.vitrail, nuits: save.nuits, decouvertes: decouvertes(save), quartier: save.quartier, but: butDe(save), veilles: save.fin ? 0 : save.veilles,
       pieces: Object.values(save.portes).filter((p): p is Piece => p !== null),
     });
     if (!params.has('qualite') && !allege && allure.recommencer()) {
@@ -451,7 +451,7 @@ function conclure(victoire: boolean, attente = victoire ? (partie.derniere ? 7 :
     armes: IDS_ARMES.filter((id) => armeOuverte(id, save) && !ouvertes.includes(id)),
     profondeur: victoire && !partie.derniere && partie.profondeur === save.profondeurMax,
     objets, gages, avances,
-    chemin: nouvelles(save.nuits),
+    chemin: nouvelles(decouvertes(save)),
     quartiers: quartiersOuverts(save).filter((id) => !rouverts.includes(id)),
     buts: butsOuverts(save).slice(possibles),
     retours: IDS_HABITANTS.filter((id) => estRevenu(save, id) && !presents.includes(id)),

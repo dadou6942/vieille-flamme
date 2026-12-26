@@ -35,7 +35,7 @@ export const CANAUX: Quartier = {
   ou: 'à Noyelune',
   danger: 'L’eau monte, et des mains en sortent',
   gardien: 'passeur',
-  ouverture: 20,
+  ouverture: 20, apresAube: 5,
   nuit: [66, 140, 214],
   largeur: 2700,
   hauteur: 2500,

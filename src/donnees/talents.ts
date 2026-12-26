@@ -21,8 +21,8 @@ const E = {
   flair: { cire: 0.06 },
 } satisfies Partial<Record<IdTalent, Effets>>;
 
-/** Les premiers rangs se prennent dès la première nuit ; les derniers accompagnent les nuits profondes. */
-const RANGS = [12, 22, 45, 100, 200];
+/** Les premiers rangs se prennent dès la première nuit ; les derniers demandent plusieurs nuits chacun, jusqu'à la fin de l'histoire. */
+const RANGS = [12, 22, 50, 150, 400];
 
 export const TALENTS: Record<IdTalent, FicheTalent> = {
   coeur: { nom: 'Vie', effet: `${E.coeur.vieMax} de vie en plus`, prix: RANGS, effets: E.coeur },
@@ -31,8 +31,8 @@ export const TALENTS: Record<IdTalent, FicheTalent> = {
   jambes: { nom: 'Vitesse', effet: `Tu marches ${pc(E.jambes.vitesse)} plus vite`, prix: RANGS, effets: E.jambes },
   patience: { nom: 'Allumage', effet: `Les lampes prennent ${pc(E.patience.tenue)} plus vite`, prix: RANGS, effets: E.patience },
   flair: { nom: 'Récolte', effet: `Les gouttes comptent ${pc(E.flair.cire)} de plus`, prix: RANGS, effets: E.flair },
-  relance: { nom: 'Relance', effet: 'Une fois de plus par nuit, tu peux changer les trois cartes', prix: [18, 60, 150] },
-  souffle: { nom: 'Seconde chance', effet: 'Une fois par nuit, tu te relèves avec la moitié de ta vie', prix: [120] },
+  relance: { nom: 'Relance', effet: 'Une fois de plus par nuit, tu peux changer les trois cartes', prix: [18, 70, 250] },
+  souffle: { nom: 'Seconde chance', effet: 'Une fois par nuit, tu te relèves avec la moitié de ta vie', prix: [150] },
 };
 
 export const IDS_TALENTS = Object.keys(TALENTS) as IdTalent[];

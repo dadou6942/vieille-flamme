@@ -77,7 +77,7 @@ describe('ce que la nuit demande', () => {
   });
 
   it('s’ouvre au fil des nuits', () => {
-    const ouverts = (nuits: number): IdBut[] => butsOuverts({ nuits });
+    const ouverts = (nuits: number): IdBut[] => butsOuverts({ nuits, avance: 0 });
     expect(ouverts(0)).toEqual(['ronde']);
     expect(ouverts(BUTS.escorte.ouverture)).toEqual(['ronde', 'escorte']);
     expect(ouverts(BUTS.chasse.ouverture)).toEqual(IDS_BUTS);

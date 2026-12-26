@@ -126,6 +126,8 @@ export const VISITEURS = {
   plancher: 18,
   /** Ombres ordinaires qui ne viennent pas, pour chacun. */
   poids: { sonneur: 2, jumelle: 3, porteur: 6 },
+  /** Nuits à avoir vécues pour croiser chacun. */
+  des: { sonneur: 1, jumelle: 4, porteur: 7 },
 } as const;
 
 /** La Mère des Veuves : elle vient sous la troisième lampe. Vaincue, elle laisse un coffret. */

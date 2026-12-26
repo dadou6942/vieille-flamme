@@ -74,8 +74,9 @@ export interface Quartier {
   danger: string;
   /** Qui attend sous la cinquième lampe. */
   gardien: TypeEnnemi;
-  /** Lampes à rallumer, toutes nuits comptées, pour y entrer. Une aube dans le quartier d'avant l'ouvre aussi. */
+  /** Lampes à rallumer, toutes nuits comptées, pour y entrer ; et combien, une fois qu'une aube s'est levée sur le quartier d'avant. */
   ouverture: number;
+  apresAube: number;
   /** Couleur de la nuit, multipliée sur les pierres. */
   nuit: readonly [number, number, number];
   /** Sur quoi l'on marche. Des pavés, sauf mention contraire. */

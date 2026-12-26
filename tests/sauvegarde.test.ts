@@ -30,7 +30,7 @@ describe('la sauvegarde', () => {
 
   it.each([1, 2])('fait relire les indices à qui a connu les règles de la version %i', (version) => {
     const s = decoder(JSON.stringify({ version, son: false, nuits: 5, victoires: 2, record: 3, meilleurTemps: 80, indicesVus: ['cire', 'coup'] }));
-    expect(sansMalle(s)).toEqual(sansMalle({ ...sauvegardeVide(), son: false, nuits: 5, ...auxCendres(5), record: 3, lampes: 3, etincelles: 20 }));
+    expect(sansMalle(s)).toEqual(sansMalle({ ...sauvegardeVide(), son: false, nuits: 5, avance: 16, ...auxCendres(5), record: 3, lampes: 3, etincelles: 20 }));
   });
 
   it('garde les réglages de l’étape précédente, et compte ses nuits en étincelles', () => {
@@ -81,6 +81,7 @@ describe('la sauvegarde', () => {
     expect(s.rues).toEqual({ ...sauvegardeVide().rues, cendres: { nuits: 9, aubes: 2 } });
     expect(s.quartier).toBe('cendres');
     expect(quartiersOuverts(s)).toEqual(['cendres', 'canaux']);
+    expect(s.acquis).toEqual(['canaux']);
     const choisir = (quartier: string): string => decoder(JSON.stringify({ ...s, quartier })).quartier;
     expect(choisir('canaux')).toBe('canaux');
     expect(choisir('gare')).toBe('cendres');
@@ -94,7 +95,7 @@ describe('la sauvegarde', () => {
     expect(s.but).toBe('escorte');
     expect(s.buts).toEqual({ ...sauvegardeVide().buts, ronde: { nuits: 14, aubes: 5 } });
     // trop tôt pour elle
-    expect(decoder(JSON.stringify({ ...avant, version: 10, nuits: 1 })).but).toBe('ronde');
+    expect(decoder(JSON.stringify({ ...avant, version: 10, nuits: 0 })).but).toBe('ronde');
     // un but fermé, inconnu, ou des comptes impossibles
     const lire = (x: object): Sauvegarde => decoder(JSON.stringify({ ...sauvegardeVide(), ...x }));
     expect(lire({ nuits: 3, but: 'siege' }).but).toBe('ronde');

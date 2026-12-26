@@ -14,7 +14,7 @@ import { INDICES, type IdIndice } from './donnees/textes';
 import { appuis, VERRES } from './donnees/vitrail';
 import { armesOuvertes, butOuvert, persoOuvert, presagesOuverts, lieuOuvert } from './moteur/cite';
 
-export const VERSION = 11;
+export const VERSION = 12;
 const CLE = 'dernier-lampiste';
 /** La partie remplacée par un code collé : de quoi revenir en arrière. */
 const CLE_AVANT = 'dernier-lampiste-avant';
@@ -89,6 +89,9 @@ export interface Sauvegarde {
   fin: number;
   /** Nuits passées sur la Grand-Place sans voir le jour : la suivante sera un peu plus claire. */
   veilles: number;
+  /** Qui jouait quand tout se découvrait en quatre nuits n'a rien perdu : ses nuits d'avance sur les découvertes, et les quartiers qu'il avait ouverts. */
+  avance: number;
+  acquis: IdQuartier[];
 }
 
 const malleVide = (): Sauvegarde['malle'] => Object.fromEntries(IDS_OBJETS.map((id) => [id, [0, 0, 0, 0]])) as Sauvegarde['malle'];
@@ -103,7 +106,7 @@ export const sauvegardeVide = (): Sauvegarde => ({
   version: VERSION, son: true, reglages: reglagesDeBase(), nuits: 0, victoires: 0, record: 0, meilleurTemps: null, indicesVus: [],
   etincelles: 0, talents: talentsVides(), lampes: 0, arme: 'lanterne', perso: 'noctambre', aubesDe: sansAubes(), profondeurMax: 1, profondeur: 1,
   malle: malleVide(), portes: rienPorte(), habitants: absents(), monuments: [], presage: null, quartier: 'cendres', rues: ruesVides(), but: 'ronde', buts: butsVides(),
-  vitrail: [], etoiles: [], etoilesVues: 0, carnet: {}, armesAube: [], blanche: 0, fin: 0, veilles: 0,
+  vitrail: [], etoiles: [], etoilesVues: 0, carnet: {}, armesAube: [], blanche: 0, fin: 0, veilles: 0, avance: 0, acquis: [],
 });
 
 type Brut = Record<string, unknown>;
@@ -153,6 +156,15 @@ const MIGRATIONS: Record<number, (s: Brut) => Brut> = {
     const rues = Object.values((s.rues ?? {}) as Record<string, Brut | null>);
     const somme = (k: string): number => rues.reduce((n, r) => n + nombre(r?.[k], 0), 0);
     return { ...s, but: 'escorte', buts: { ronde: { nuits: somme('nuits'), aubes: somme('aubes') } } };
+  },
+  // les découvertes s'étalent jusqu'à la fin de l'histoire : tout ce que les règles d'avant avaient ouvert le reste
+  11: (s) => {
+    const nuits = Math.floor(nombre(s.nuits, 0));
+    const lampes = nombre(s.lampes, 0);
+    const rues = (s.rues ?? {}) as Record<string, Brut | null>;
+    const ouverts = ([['canaux', 'cendres', 20], ['gare', 'canaux', 45], ['cloches', 'gare', 75], ['jardins', 'cloches', 110]] as const)
+      .filter(([, avant, seuil]) => lampes >= seuil || nombre(rues[avant]?.aubes, 0) > 0);
+    return { ...s, avance: Math.max(0, [0, 6, 8, 18, 21][Math.min(4, nuits)]! - nuits), acquis: ouverts.map(([id]) => id) };
   },
 };
 
@@ -251,6 +263,8 @@ export function decoder(texte: string | null): Sauvegarde {
     blanche: nombre(s.blanche, 0),
     fin: Math.floor(nombre(s.fin, 0)),
     veilles: Math.floor(nombre(s.veilles, 0)),
+    avance: Math.floor(nombre(s.avance, 0)),
+    acquis: IDS_QUARTIERS.filter((id) => Array.isArray(s.acquis) && s.acquis.includes(id)),
   };
   // ce qu'on a choisi doit encore être ouvert
   lue.arme = armesOuvertes(lue).find((id) => id === s.arme) ?? vide.arme;

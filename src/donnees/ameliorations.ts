@@ -43,8 +43,15 @@ export function estProposable(id: IdAmelioration, n: Niveaux): boolean {
 const des = (id: IdAmelioration): number => (estArme(id) ? ARMES[id].des : PASSIFS[id].des) ?? 0;
 /** Ce qu'on trouve en chemin après tant de nuits. La Nuit n'ouvre pas tous ses tiroirs le premier soir. */
 export const connues = (nuits: number): IdAmelioration[] => IDS_AMELIORATIONS.filter((id) => des(id) <= nuits);
+/** Après tant de nuits, tout peut se trouver. */
+export const DERNIERE_DECOUVERTE = Math.max(...IDS_AMELIORATIONS.map(des));
 /** Ce qui vient de s'ouvrir, juste après tant de nuits. */
 export const nouvelles = (nuits: number): IdAmelioration[] => IDS_AMELIORATIONS.filter((id) => des(id) === nuits && nuits > 0);
+/** La prochaine découverte après tant de nuits, et combien il en reste à vivre avant elle. */
+export function aVenir(nuits: number): { id: IdAmelioration; dans: number } | null {
+  const [id] = IDS_AMELIORATIONS.filter((k) => des(k) > nuits).sort((a, b) => des(a) - des(b));
+  return id ? { id, dans: des(id) - nuits } : null;
+}
 
 /** Une nuit ne laisse pas tout trouver, pour que deux nuits ne se ressemblent pas : tant d'armes, et tant d'objets. */
 export const ETALAGE = { armes: 8, objets: 9 } as const;

@@ -12,7 +12,7 @@ export const GARE: Quartier = {
   ou: 'à Sifflenoir',
   danger: 'Des trains passent encore, à l’heure',
   gardien: 'chef',
-  ouverture: 45,
+  ouverture: 45, apresAube: 27,
   nuit: [96, 108, 226],
   largeur: 2800,
   hauteur: 2560,

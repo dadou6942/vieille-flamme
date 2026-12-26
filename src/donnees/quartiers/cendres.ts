@@ -10,7 +10,7 @@ export const CENDRES: Quartier = {
   ou: 'à Cendrefond',
   danger: 'Rien que la Nuit',
   gardien: 'veilleur',
-  ouverture: 0,
+  ouverture: 0, apresAube: 0,
   nuit: [88, 122, 230],
   largeur: 2900,
   hauteur: 2600,

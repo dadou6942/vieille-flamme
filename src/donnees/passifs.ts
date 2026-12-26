@@ -121,7 +121,7 @@ export const PASSIFS: Record<IdPassif, FichePassif> = {
     suite: 'Ses étincelles frappent plus fort',
     niveauMax: 4,
     effets: {},
-    des: 1,
+    des: 2,
   },
   neige: {
     famille: 'lumiere',
@@ -131,7 +131,7 @@ export const PASSIFS: Record<IdPassif, FichePassif> = {
     suite: 'Elles ralentissent encore, et gèlent plus vite',
     niveauMax: 4,
     effets: {},
-    des: 1,
+    des: 6,
   },
   allumettes: {
     famille: 'puissance',
@@ -141,7 +141,7 @@ export const PASSIFS: Record<IdPassif, FichePassif> = {
     suite: `${pc(MANIERES.allumettes.chance)} de tes coups en plus mettent le feu`,
     niveauMax: 4,
     effets: {},
-    des: 2,
+    des: 7,
   },
   bouillotte: {
     famille: 'vie',
@@ -151,7 +151,7 @@ export const PASSIFS: Record<IdPassif, FichePassif> = {
     suite: `1 de vie en plus toutes les ${1 / MANIERES.bouillotte} secondes`,
     niveauMax: 4,
     effets: {},
-    des: 2,
+    des: 4,
   },
   chardon: {
     famille: 'vie',
@@ -161,7 +161,7 @@ export const PASSIFS: Record<IdPassif, FichePassif> = {
     suite: 'Il pique plus fort',
     niveauMax: 4,
     effets: {},
-    des: 3,
+    des: 10,
   },
   veilleuse: {
     famille: 'lumiere',
@@ -171,7 +171,7 @@ export const PASSIFS: Record<IdPassif, FichePassif> = {
     suite: 'Les lampes tirent plus fort',
     niveauMax: 4,
     effets: {},
-    des: 3,
+    des: 16,
   },
   bandouliere: {
     famille: 'puissance',
@@ -180,7 +180,7 @@ export const PASSIFS: Record<IdPassif, FichePassif> = {
     effet: 'Tu peux porter une quatrième arme',
     niveauMax: 1,
     effets: {},
-    des: 4,
+    des: 13,
   },
   poches: {
     famille: 'puissance',
@@ -190,7 +190,7 @@ export const PASSIFS: Record<IdPassif, FichePassif> = {
     suite: `Chaque place d’arme vide compte ${pc(MANIERES.poches)} de plus`,
     niveauMax: 4,
     effets: {},
-    des: 4,
+    des: 19,
   },
 };
 

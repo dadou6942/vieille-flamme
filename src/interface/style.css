@@ -823,16 +823,19 @@ h1, h2 { font: 400 1em/1.05 var(--titre); text-wrap: balance; }
 .seuil-laisse .objet:nth-child(5) { animation-delay: 0.36s; }
 .seuil-laisse .objet:nth-child(n + 6) { animation-delay: 0.45s; }
 .nouvelle { font-weight: 700; font-size: calc(15.5px * var(--t)); line-height: 1.25; color: var(--ambre-clair); text-wrap: balance; }
-.en-chemin small { display: block; margin-bottom: 9px; font-size: calc(13.5px * var(--t)); line-height: 1; color: var(--brume); }
-.en-chemin ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.en-chemin li { font-weight: 700; font-size: calc(13px * var(--t)); line-height: 1.1; text-wrap: balance; animation: monter 0.42s both var(--ressort); }
-.en-chemin li:nth-child(2) { animation-delay: 0.09s; }
-.en-chemin li:nth-child(3) { animation-delay: 0.18s; }
-.en-chemin li:nth-child(4) { animation-delay: 0.27s; }
-.en-chemin .tuile { --c: #8ea4e8; width: 48px; height: 48px; margin: 0 auto 6px; border-radius: 14px; }
-.en-chemin .arme .tuile { --c: var(--ambre); }
-.en-chemin .vie .tuile { --c: var(--sang); }
-.en-chemin .lumiere .tuile { --c: #ffe6a8; }
+.decouverte { display: grid; grid-template-columns: 54px 1fr; align-items: center; gap: 13px; margin: 0 -5px; padding: 10px 12px 10px 10px; border-radius: 18px; background: rgba(12, 18, 44, 0.5); text-align: left; animation: monter 0.42s 0.2s both var(--ressort); }
+.decouverte .tuile { --c: #8ea4e8; width: 54px; height: 54px; border-radius: 16px; }
+.decouverte.arme .tuile { --c: var(--ambre); }
+.decouverte.vie .tuile { --c: var(--sang); }
+.decouverte.lumiere .tuile { --c: #ffe6a8; }
+.decouverte p { font-size: calc(14px * var(--t)); line-height: 1.22; color: var(--brume); text-wrap: pretty; }
+.decouverte small { display: block; font-size: calc(13px * var(--t)); line-height: 1.15; }
+.decouverte b { display: block; margin: 2px 0; font-size: calc(17px * var(--t)); line-height: 1.12; color: var(--ambre-clair); }
+/* ce qu'on trouvera plus tard : on n'en voit que l'ombre */
+.a-venir { grid-template-columns: 40px 1fr; padding-block: 8px; }
+.a-venir .tuile { width: 40px; height: 40px; border-radius: 12px; }
+.a-venir .illu { filter: brightness(0); opacity: 0.72; }
+.a-venir p { font-weight: 600; font-size: calc(15px * var(--t)); }
 .but { font-size: calc(15px * var(--t)); line-height: 1.25; color: var(--brume); text-wrap: balance; }
 .fin .actions { gap: 9px; margin-top: 14px; }
 .fin .second small { display: block; margin-top: 2px; font-weight: 500; font-size: calc(13.5px * var(--t)); line-height: 1.15; color: var(--ambre-clair); }

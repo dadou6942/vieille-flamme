@@ -96,10 +96,14 @@ export function saluer(s: Sauvegarde, id: IdMonument): boolean {
 
 // ───────────────────────── les quartiers ─────────────────────────
 
-/** Un quartier s'ouvre quand assez de lampes brillent, ou dès qu'une aube s'est levée sur le précédent. */
-export function quartierOuvert(s: Pick<Sauvegarde, 'lampes' | 'rues'>, id: IdQuartier): boolean {
-  const avant = IDS_QUARTIERS[IDS_QUARTIERS.indexOf(id) - 1];
-  return !avant || s.lampes >= QUARTIERS[id].ouverture || s.rues[avant].aubes > 0;
+type Rues = Pick<Sauvegarde, 'lampes' | 'rues' | 'acquis'>;
+/** Le quartier d'où l'on vient quand on entre dans celui-ci. */
+export const quartierAvant = (id: IdQuartier): IdQuartier | undefined => IDS_QUARTIERS[IDS_QUARTIERS.indexOf(id) - 1];
+/** Un quartier s'ouvre quand assez de lampes brillent. Il en faut moins quand une aube s'est levée sur le précédent. */
+export function quartierOuvert(s: Rues, id: IdQuartier): boolean {
+  const avant = quartierAvant(id);
+  const { ouverture, apresAube } = QUARTIERS[id];
+  return !avant || s.acquis.includes(id) || s.lampes >= (s.rues[avant].aubes > 0 ? apresAube : ouverture);
 }
 /** La dernière nuit : toute la cité est rallumée, et chaque quartier a vu l'aube. */
 export const derniereOuverte = (s: Pick<Sauvegarde, 'lampes' | 'rues'>): boolean => lampesManquantes(s) === 0 && sansAube(s).length === 0;
@@ -107,26 +111,29 @@ export const derniereOuverte = (s: Pick<Sauvegarde, 'lampes' | 'rues'>): boolean
 export const lampesManquantes = (s: Pick<Sauvegarde, 'lampes'>): number => Math.max(0, Math.max(...IDS_MONUMENTS.map((id) => MONUMENTS[id].lampes)) - s.lampes);
 /** Les quartiers qui attendent encore leur première aube. */
 export const sansAube = (s: Pick<Sauvegarde, 'rues'>): IdQuartier[] => IDS_QUARTIERS.filter((id) => s.rues[id].aubes === 0);
-export const lieuOuvert = (s: Pick<Sauvegarde, 'lampes' | 'rues'>, id: IdLieu): boolean => (id === 'place' ? derniereOuverte(s) : quartierOuvert(s, id));
-export const quartiersOuverts = (s: Pick<Sauvegarde, 'lampes' | 'rues'>): IdQuartier[] => IDS_QUARTIERS.filter((id) => quartierOuvert(s, id));
+export const lieuOuvert = (s: Rues, id: IdLieu): boolean => (id === 'place' ? derniereOuverte(s) : quartierOuvert(s, id));
+export const quartiersOuverts = (s: Rues): IdQuartier[] => IDS_QUARTIERS.filter((id) => quartierOuvert(s, id));
 /** Ouvert, mais on n'y est jamais allé. */
 export const quartierNeuf = (s: Sauvegarde, id: IdQuartier): boolean => id !== 'cendres' && quartierOuvert(s, id) && s.rues[id].nuits === 0;
 
 // ───────────────────────── ce que la nuit demande ─────────────────────────
 
-export const butOuvert = (s: Pick<Sauvegarde, 'nuits'>, id: IdBut): boolean => s.nuits >= BUTS[id].ouverture;
-export const butsOuverts = (s: Pick<Sauvegarde, 'nuits'>): IdBut[] => IDS_BUTS.filter((id) => butOuvert(s, id));
+type Nuits = Pick<Sauvegarde, 'nuits' | 'avance'>;
+/** Les nuits qui comptent pour les découvertes : celles qu'on a vécues, et l'avance de qui avait commencé avant qu'elles s'étalent. */
+export const decouvertes = (s: Nuits): number => s.nuits + s.avance;
+export const butOuvert = (s: Nuits, id: IdBut): boolean => decouvertes(s) >= BUTS[id].ouverture;
+export const butsOuverts = (s: Nuits): IdBut[] => IDS_BUTS.filter((id) => butOuvert(s, id));
 /** Ouvert, mais on n'en a jamais vécu. */
-export const butNeuf = (s: Pick<Sauvegarde, 'nuits' | 'buts'>, id: IdBut): boolean => id !== 'ronde' && butOuvert(s, id) && s.buts[id].nuits === 0;
+export const butNeuf = (s: Nuits & Pick<Sauvegarde, 'buts'>, id: IdBut): boolean => id !== 'ronde' && butOuvert(s, id) && s.buts[id].nuits === 0;
 /** Ce que la prochaine nuit demandera vraiment : la première et la dernière n'ont que leur forme à elles. */
 export const butDe = (s: Pick<Sauvegarde, 'nuits' | 'quartier' | 'but'>): IdBut => (s.nuits === 0 || s.quartier === 'place' ? 'ronde' : s.but);
 
 /** Compte une nuit qui vient de finir, et choisit la suivante : une aube mène à un autre but, une nuit perdue se retente. */
-export function tournerBut(s: Pick<Sauvegarde, 'nuits' | 'but' | 'buts'>, vecu: IdBut, aube: boolean): void {
+export function tournerBut(s: Nuits & Pick<Sauvegarde, 'but' | 'buts'>, vecu: IdBut, aube: boolean): void {
   s.buts[vecu].nuits++;
   if (aube) s.buts[vecu].aubes++;
   const ouverts = butsOuverts(s);
-  const neuf = ouverts.find((id) => BUTS[id].ouverture === s.nuits && butNeuf(s, id));
+  const neuf = ouverts.find((id) => BUTS[id].ouverture === decouvertes(s) && butNeuf(s, id));
   if (neuf) s.but = neuf; // il vient de s'ouvrir : on le propose tout de suite
   else if (aube) s.but = ouverts.find((id) => butNeuf(s, id)) ?? ouverts[(ouverts.indexOf(vecu) + 1) % ouverts.length]!;
 }

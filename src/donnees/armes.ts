@@ -127,7 +127,7 @@ export const ARMES: Record<IdArme, FicheArme> = {
       effet: 'Quatre chiens, et chaque morsure laisse une brûlure',
       avec: 'gant',
     },
-    depart: 26, des: 1,
+    depart: 26, des: 3,
   },
 
   /* Les jouets restés dans la rue. Chacun est une autre façon de marcher. */
@@ -143,7 +143,7 @@ export const ARMES: Record<IdArme, FicheArme> = {
       effet: 'Trois fusées, et chacune en lâche cinq autres',
       avec: 'allumettes',
     },
-    depart: 44, des: 2,
+    depart: 44, des: 8,
   },
   cerceau: {
     nom: 'Cerceau',
@@ -156,7 +156,7 @@ export const ARMES: Record<IdArme, FicheArme> = {
       effet: 'Quatre grands cerceaux, qui mettent le feu à tout ce qu’ils renversent',
       avec: 'briquet',
     },
-    depart: 32, des: 2,
+    depart: 32, des: 5,
   },
   cerfvolant: {
     nom: 'Cerf-volant',
@@ -169,7 +169,7 @@ export const ARMES: Record<IdArme, FicheArme> = {
       effet: 'Un long dragon te suit, et met le feu à tout ce qu’il frôle',
       avec: 'semelles',
     },
-    depart: 60, des: 3,
+    depart: 60, des: 12,
   },
   boite: {
     nom: 'Boîte à musique',
@@ -182,7 +182,7 @@ export const ARMES: Record<IdArme, FicheArme> = {
       effet: 'Toute la rue vient danser, et elle claque deux fois',
       avec: 'neige',
     },
-    depart: 96, des: 3,
+    depart: 96, des: 18,
   },
   soldats: {
     nom: 'Soldats de plomb',
@@ -195,7 +195,7 @@ export const ARMES: Record<IdArme, FicheArme> = {
       effet: 'Huit soldats qui tirent ensemble, et leurs balles traversent tout',
       avec: 'bandouliere',
     },
-    depart: 76, des: 4,
+    depart: 76, des: 15,
   },
   marionnettes: {
     nom: 'Marionnettes',
@@ -208,7 +208,7 @@ export const ARMES: Record<IdArme, FicheArme> = {
       effet: 'Toute une troupe, et chacune éclate en quittant la scène',
       avec: 'veilleuse',
     },
-    depart: 110, des: 4,
+    depart: 110, des: 21,
   },
 };
 

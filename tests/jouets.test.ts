@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ETALAGE, armesVides, connues, estArme, estProposable, etaler, IDS_AMELIORATIONS, lireCarte, niveauxVides, nouvelles, placesDArmes } from '../src/donnees/ameliorations';
+import { DERNIERE_DECOUVERTE, ETALAGE, armesVides, connues, estArme, estProposable, etaler, IDS_AMELIORATIONS, lireCarte, niveauxVides, nouvelles, placesDArmes } from '../src/donnees/ameliorations';
 import { ARMES, ARTIFICE, BOITE, CERCEAU, CERFVOLANT, IDS_ARMES, MARIONNETTES, NIVEAU_EVOLUE, NIVEAU_MAX_ARME, SOLDATS, type IdArme } from '../src/donnees/armes';
 import { IDS_PASSIFS, MANIERES, PASSIFS, type IdPassif } from '../src/donnees/passifs';
 import { STAGNATION } from '../src/donnees/vagues';
@@ -369,12 +369,12 @@ describe('ce qu’une nuit laisse trouver', () => {
     const premier = connues(0);
     for (const id of ['artifice', 'cerceau', 'cerfvolant', 'boite', 'soldats', 'marionnettes', 'briquet', 'neige', 'poches', 'bandouliere'] as const) expect(premier).not.toContain(id);
     expect(nouvelles(0)).toEqual([]);
-    const ouvertes = [1, 2, 3, 4, 5, 6].flatMap(nouvelles);
+    const ouvertes = Array.from({ length: DERNIERE_DECOUVERTE }, (_, i) => nouvelles(i + 1)).flat();
     expect([...premier, ...ouvertes].sort()).toEqual([...IDS_AMELIORATIONS].sort());
   });
 
   it('huit armes et neuf objets, et chaque arme y a de quoi évoluer', () => {
-    for (let g = 0; g < 80; g++) for (const nuits of [0, 1, 2, 3, 4, 9]) {
+    for (let g = 0; g < 80; g++) for (const nuits of [0, 1, 2, 3, 5, 8, 9, 15, 18, 21, 40]) {
       const depart = IDS_ARMES[g % IDS_ARMES.length]!;
       const ids = etaler(depart, nuits, tirage(g * 10 + nuits));
       expect(new Set(ids).size).toBe(ids.length);
@@ -383,7 +383,10 @@ describe('ce qu’une nuit laisse trouver', () => {
       expect(armes.length).toBeLessThanOrEqual(ETALAGE.armes);
       for (const id of armes) expect(ids).toContain(ARMES[id].evolution.avec);
       for (const id of nouvelles(nuits)) expect(ids).toContain(id); // ce qui vient de s'ouvrir se montre tout de suite
-      if (nuits >= 4) expect([armes.length, ids.length - armes.length]).toEqual([ETALAGE.armes, ETALAGE.objets]);
+      // tant qu'il y a de quoi : tout ce qu'on connaît, l'arme avec laquelle on part, et l'objet qui va avec
+      const dehors = [...new Set([...connues(nuits), depart, ARMES[depart].evolution.avec])];
+      expect(armes.length).toBe(Math.min(ETALAGE.armes, dehors.filter(estArme).length));
+      expect(ids.length - armes.length).toBe(Math.min(ETALAGE.objets, dehors.filter((id) => !estArme(id)).length));
     }
   });
 

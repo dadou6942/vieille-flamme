@@ -16,7 +16,7 @@ export const JARDINS: Quartier = {
   ou: 'à Hauteronce',
   danger: 'Des statues bougent, hors de ta lumière',
   gardien: 'tailleuse',
-  ouverture: 110,
+  ouverture: 110, apresAube: 66,
   nuit: [114, 116, 226],
   sol: 'gravier',
   largeur: 2800,
